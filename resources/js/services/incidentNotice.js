@@ -13,7 +13,7 @@ function pageFeature() {
     for (const feature of ["maps", "calendars"]) {
         if (new RegExp(`^/studio/worlds/\\d+/${feature}$`).test(path)) return `world.${feature}`;
     }
-    if (/^\/studio\/worlds(?:\/\d+)?$/.test(path)) return "world.systems";
+    if (/^\/studio\/worlds(?:\/\d+(?:\/magic)?)?$/.test(path)) return "world.systems";
     if (/^\/studio\/manuscripts\/\d+$/.test(path)) return "manuscripts.writing";
     if (/^\/studio\/manuscripts\/\d+\/compile$/.test(path)) return "manuscripts.compile";
     if (/^\/studio\/manuscripts\/\d+\/publishing$/.test(path)) return "manuscripts.publishing";

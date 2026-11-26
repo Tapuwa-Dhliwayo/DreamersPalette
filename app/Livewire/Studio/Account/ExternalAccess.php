@@ -9,7 +9,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.studio')]
-#[Title('External access')]
+#[Title('Apps that can read your writing')]
 class ExternalAccess extends Component
 {
     public ExternalAccessForm $form;

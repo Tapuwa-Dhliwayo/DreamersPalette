@@ -2,7 +2,7 @@
     <x-studio.header active="write">
         <x-slot:context><a href="{{ route('studio.manuscript', $manuscript) }}">← {{ $manuscript->title }}</a></x-slot:context>
     </x-studio.header>
-    <main id="studio-main" class="manuscript-library"><h1 class="studio-page-title">Manuscript details</h1>
+    <main id="studio-main" class="manuscript-library"><h1 class="studio-page-title">Book details</h1>
         <form wire:submit="save" class="studio-form manuscript-details-form">
             <p role="status">{{ $notice }}</p>
             @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>

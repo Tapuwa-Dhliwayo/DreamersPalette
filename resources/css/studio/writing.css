@@ -1,0 +1,149 @@
+/* Book bar, merged editor bar, chapter list and versions (Phase 2 and 6). Selectors carry an extra class so they
+   win over the older rules in studio.css without reordering that file. */
+
+/* Book bar */
+.studio-manuscript-bar.book-bar {
+    height:auto;
+    min-height:52px;
+    padding:6px 20px;
+    gap:16px;
+}
+.book-title-menu { min-width:0; }
+.book-title {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    max-width:min(34ch,40vw);
+    padding:6px 8px;
+    border-radius:8px;
+    font-family:ui-serif,Georgia,serif;
+    font-size:17px;
+    font-weight:600;
+    color:var(--studio-ink);
+}
+.book-title:hover { background:var(--studio-surface); }
+.book-title span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.book-title svg { width:14px; flex:none; color:var(--studio-body); }
+.book-bar .studio-tabs { height:44px; gap:20px; }
+.book-bar-links { display:flex; align-items:center; gap:4px; }
+.book-bar-links a {
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:6px 10px;
+    border-radius:8px;
+    font-size:13px;
+    color:var(--studio-body);
+    white-space:nowrap;
+}
+.book-bar-links a:hover { background:var(--studio-surface); color:var(--studio-ink); }
+.book-bar-links svg { width:14px; }
+.book-bar .book-bar-status { margin-left:auto; white-space:nowrap; }
+.book-menu-mobile { display:none; }
+.book-menu-status { display:flex; align-items:center; gap:8px; padding:6px 8px; font-size:12px; color:var(--studio-body); }
+
+/* Editor bar: formatting | save state | tools */
+.studio-writing .writing-toolbar {
+    gap:10px;
+    padding:8px 20px;
+    min-height:48px;
+}
+.writing-format, .writing-tools-right { display:flex; align-items:center; gap:2px; }
+.writing-format button, .writing-tools-right > button, .writing-view {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    min-width:32px;
+    min-height:32px;
+    padding:4px 8px;
+    border-radius:8px;
+    font-size:13px;
+    color:var(--studio-body);
+}
+.writing-format button:hover:not(:disabled), .writing-tools-right > button:hover:not(:disabled), .writing-view:hover { background:var(--studio-surface); color:var(--studio-ink); }
+.writing-format button:disabled, .writing-tools-right > button:disabled { opacity:.4; cursor:default; }
+.writing-format svg, .writing-tools-right svg { width:15px; }
+.writing-tools-right > button[aria-pressed=true] { background:var(--studio-surface); color:var(--studio-ink); }
+.studio-writing .writing-save {
+    margin:0 auto;
+    display:inline-flex;
+    gap:6px;
+    font-size:12px;
+    white-space:nowrap;
+}
+.writing-retry { text-decoration:underline; color:var(--studio-danger); }
+
+/* Chapter list */
+.chapter-list-heading h2 { font-size:13px; font-weight:600; }
+.chapter-list .chapter-move { gap:0; }
+.chapter-list .chapter-move button { padding:5px; border-radius:6px; }
+.chapter-list .chapter-move button:hover:not(:disabled) { background:var(--studio-line); }
+.chapter-list .chapter-list-row.selected .chapter-move { opacity:0; pointer-events:none; }
+.chapter-list .chapter-list-row:hover .chapter-move,
+.chapter-list .chapter-list-row:focus-within .chapter-move { opacity:1; pointer-events:auto; }
+@media (hover:none) {
+    /* Touch has no hover, so the controls stay, but quiet: titles read first, the open chapter keeps full-strength controls. */
+    .chapter-list .chapter-move, .chapter-list .chapter-list-row.selected .chapter-move { opacity:.55; pointer-events:auto; background:transparent; color:var(--studio-body); }
+    .chapter-list .chapter-move button { background:transparent; }
+    .chapter-list .chapter-list-row.selected .chapter-move { opacity:1; }
+}
+
+/* Versions */
+.version-marker {
+    display:inline-block;
+    margin-left:6px;
+    padding:1px 8px;
+    border-radius:10px;
+    background:var(--studio-surface);
+    color:var(--studio-body);
+    font-size:11px;
+    font-weight:600;
+    vertical-align:middle;
+}
+.version-marker-live { background:color-mix(in srgb,var(--studio-success) 16%,transparent); color:var(--studio-success); }
+.finished-draft-row .draft-row-actions { flex-wrap:wrap; justify-content:flex-end; align-items:center; }
+
+/* Publish page */
+.release-site { display:flex; align-items:flex-start; gap:16px; padding:14px 0; border-top:1px solid var(--studio-line); }
+.release-site-body { min-width:0; display:grid; gap:6px; }
+.release-site-body p { margin:0; font-size:14px; color:var(--studio-body); }
+.release-site-body .release-reader-link { padding:0; color:var(--studio-accent); }
+.release-site-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.release-site-actions p { flex-basis:100%; }
+.release-cover-image { width:56px; aspect-ratio:2/3; flex:none; object-fit:cover; border-radius:6px; background:var(--studio-surface); border:1px solid var(--studio-line); }
+.release-cover-empty { display:flex; align-items:center; justify-content:center; color:var(--studio-body); }
+.release-cover-empty svg { width:20px; }
+
+@media(max-width:1000px) {
+    .book-bar-links a { padding:6px 8px; }
+}
+@media(max-width:760px) {
+    .studio-manuscript-bar.book-bar { padding:6px 12px; gap:8px; }
+    .book-bar-links a { font-size:0; gap:0; }
+    .book-bar-links svg { width:16px; }
+}
+
+/* Mobile: the title menu carries everything but Publish */
+@media(max-width:640px) {
+    .studio-manuscript-bar.book-bar { flex-wrap:nowrap; }
+    .book-bar .studio-tabs, .book-bar-links, .book-bar .book-bar-status, .book-bar .book-bar-save { display:none; }
+    .book-title { max-width:60vw; }
+    .book-bar .book-bar-publish { margin-left:auto; }
+    .book-menu-mobile { display:block; }
+    .writing-format, .writing-assist, .writing-focus { display:none; }
+    .studio-writing .writing-toolbar {
+        flex-wrap:nowrap;
+        gap:6px;
+        padding:6px 10px;
+        min-height:44px;
+    }
+    .studio-writing .writing-save { order:2; width:auto; margin:0 0 0 auto; font-size:12px; overflow:hidden; text-overflow:ellipsis; }
+    .writing-tools-right { order:1; }
+    .writing-document { padding-top:18px; }
+    .writing-document-heading .studio-eyebrow { display:none; }
+}
+
+/* Keep the chapter title off the prose, on desktop and phones. */
+.writing-document-heading { margin-bottom:1.25rem; }
+@media(max-width:640px) { .writing-document-heading { margin-bottom:1rem; } }

@@ -7,7 +7,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.studio')]
-#[Title('Account security')]
+#[Title('Sign-in & security')]
 class Security extends Component
 {
     public function render()

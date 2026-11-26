@@ -11,7 +11,7 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.studio')]
-#[Title('Account')]
+#[Title('Settings')]
 class Profile extends Component
 {
     use WithFileUploads;

@@ -18,7 +18,7 @@ export default function WritingActivityChart({ series, growth = false }) {
     const points = known.map((day) => `${series.length > 1 ? series.indexOf(day) / (series.length - 1) * 1000 : 500},${150 - day.total / maximum * 135}`).join(" ")
 
     return (
-        <section className="writing-chart" aria-label={growth ? "Manuscript size over time" : "Daily words added and removed"}>
+        <section className="writing-chart" aria-label={growth ? "Book size over time" : "Daily words added and removed"}>
             <div className="writing-chart-readout" aria-live="polite">
                 {inspected && (
                     <>
@@ -35,7 +35,7 @@ export default function WritingActivityChart({ series, growth = false }) {
                             viewBox="0 0 1000 170"
                             preserveAspectRatio="none"
                             role="img"
-                            aria-label={`Manuscript size: ${formatNumber(known[0].total)} to ${formatNumber(known.at(-1).total)} words across recorded days`}
+                            aria-label={`Book size: ${formatNumber(known[0].total)} to ${formatNumber(known.at(-1).total)} words across recorded days`}
                         >
                             <line x1="0" y1="150" x2="1000" y2="150" stroke="var(--author-line)" />
                             <polyline points={points} fill="none" stroke="var(--author-accent)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
@@ -48,7 +48,7 @@ export default function WritingActivityChart({ series, growth = false }) {
                                 />
                             )}
                         </svg>
-                    ) : <p>No manuscript size history yet.</p>}
+                    ) : <p>No book size history yet.</p>}
                 </div>
             ) : (
                 <>

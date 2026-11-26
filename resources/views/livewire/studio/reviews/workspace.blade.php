@@ -2,7 +2,7 @@
     <x-studio.header active="reviews">
         <x-slot:context>@can('manage', $grant)<a href="{{ route('studio.manuscript.review-access', $grant->manuscript_id) }}">Review access</a>@endcan</x-slot:context>
     </x-studio.header>
-    <div class="compile-heading"><div><h1>{{ $grant->draft->manuscript_title }}</h1><p>{{ $grant->draft->name }} · Locked review copy</p></div></div>
+    <div class="compile-heading"><div><h1>{{ $grant->draft->manuscript_title }}</h1><p>{{ $grant->draft->name }} · Saved version for feedback</p></div></div>
     <div class="world-development" :class="{ 'browse-open': browse }"><aside class="world-browser" aria-label="Review chapters"><div class="world-section-heading"><h2>Chapters</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close chapter browse"><flux:icon.x-mark /></button></div><div class="development-entries">@foreach($chapters as $listed)<button wire:click="selectChapter({{ $listed->id }})" @click="browse = false" @class(['active' => $listed->id === $chapterId])>{{ $listed->title }}</button>
     @endforeach</div></aside>
     <main id="studio-main" class="world-document development-document" :inert="browse"><button class="development-browse-toggle" @click="browse = true"><flux:icon.bars-3 variant="micro" />Browse chapters</button><p role="status">{{ $notice }}</p>@error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Studio\Worlds;
 
+use App\Livewire\Concerns\OffersUndoArchive;
 use App\Livewire\Forms\Worlds\AlignmentForm;
 use App\Livewire\Forms\Worlds\ArcForm;
 use App\Livewire\Forms\Worlds\BeatForm;
@@ -24,6 +25,8 @@ use Livewire\Component;
 #[Layout('layouts.studio')]
 class Development extends Component
 {
+    use OffersUndoArchive;
+
     public World $world;
 
     public EntryForm $entryForm;
@@ -86,6 +89,7 @@ class Development extends Component
         $this->authorize('view', $world);
         abort_unless(in_array($this->section, self::SECTIONS, true), 404);
         $this->world = $world;
+        auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => $this->section]);
     }
 
     public function changeSection(string $section): void
@@ -130,6 +134,9 @@ class Development extends Component
         $this->authorize('update', $this->world);
         $record = $this->records()->withTrashed()->whereKey($id)->firstOrFail();
         $record->setArchived($archive, Auth::id(), $revision);
+        if ($archive) {
+            $this->offerUndo($record->refresh(), 'archiveRecord', [$id, $record->revision, false]);
+        }
         $this->selected = null;
         $this->notice = $archive ? 'Archived. Links and finished drafts are retained.' : 'Restored';
     }
@@ -339,6 +346,7 @@ class Development extends Component
         $beats = $entry instanceof StoryArc ? $entry->beats()->when($this->archivedChildren, fn ($query) => $query->onlyTrashed())->with('event')->get() : collect();
 
         return view('livewire.studio.worlds.development', [
+            'archivedCount' => $this->records()->onlyTrashed()->count(),
             'editingCalendarEvent' => $this->editingKind === 'event' && $this->editingId ? $this->world->events()->find($this->editingId) : null,
             'types' => WorldEntryType::orderBy('name')->get(),
             'entries' => $entries, 'entry' => $entry,

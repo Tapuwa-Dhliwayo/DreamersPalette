@@ -8,7 +8,7 @@ const MANUSCRIPT_AUTOSAVE_INTERVAL = 5 * 60 * 1000;
 Alpine.data('manuscriptEditor', (initial) => ({
     chapterId: null, chapterNumber: 0, canWrite: initial.can_write, manuscriptId: initial.manuscript_id, userId: initial.user_id,
     title: '', content: '', summary: '', revision: 1, draftNumber: 1, manuscriptRevision: initial.manuscript_revision,
-    dirty: false, busy: false, undoing: false, conflict: false, error: '', status: 'Saved to server',
+    dirty: false, busy: false, undoing: false, conflict: false, error: '', status: 'Saved',
     mode: 'write', focus: false, chaptersOpen: false, previewHtml: '',
     worldCatalogue: [], selection: '', selectionStart: 0, selectionTools: false, selectionX: 0, selectionY: 0, assistOpen: false, assistStatus: '', suggestions: [],
     writerId: crypto.randomUUID(), recovery: null, showRecovery: false, serverText: '', sequence: 0,
@@ -30,6 +30,7 @@ Alpine.data('manuscriptEditor', (initial) => ({
         window.removeEventListener('beforeunload', this.beforeLeave);
         window.removeEventListener('keydown', this.escapeFocus);
     },
+    savedLabel() { return `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`; },
     recoveryKey() { return `dreamers:studio:${this.userId}:${this.manuscriptId}:${this.chapterId}:draft-${this.draftNumber}`; },
     load(chapter) {
         this.worldCatalogue = chapter.world_catalogue || [];
@@ -38,7 +39,7 @@ Alpine.data('manuscriptEditor', (initial) => ({
         this.dirty = false; this.conflict = false; this.pendingSave = null; this.error = ''; this.recovery = null;
         this.selection = ''; this.selectionTools = false;
         this.previewSequence++; this.sequence = 0; this.assistOpen = false; this.assistSequence++;
-        this.status = 'Saved to server'; this.serverText = this.content;
+        this.status = 'Saved'; this.serverText = this.content;
         if (!this.chapterId) return;
         try {
             const local = JSON.parse(localStorage.getItem(this.recoveryKey()) || 'null');
@@ -59,7 +60,7 @@ Alpine.data('manuscriptEditor', (initial) => ({
     },
     changed() {
         if (!this.canWrite) return;
-        this.dirty = true; this.sequence++; this.status = 'Changes on this device';
+        this.dirty = true; this.sequence++; this.status = 'Unsaved changes';
         this.assistOpen = false; this.assistSequence++; this.selection = '';
         this.checkpoint();
         clearTimeout(this.previewTimer);
@@ -93,11 +94,11 @@ Alpine.data('manuscriptEditor', (initial) => ({
                     draft_number: this.draftNumber, request_uuid: crypto.randomUUID() };
                 const request = this.pendingSave;
                 this.checkpoint();
-                this.status = 'Saving to server…';
+                this.status = 'Saving…';
                 const response = await this.$wire.saveChapter(request.chapterId, request);
                 if (!response.ok) {
                     this.conflict = Boolean(response.conflict); this.error = response.message;
-                    this.status = this.conflict ? 'Review newer server writing' : 'Not saved to server';
+                    this.status = this.conflict ? 'Review newer server writing' : 'Not saved';
                     // Validation failures have no accepted write; a corrected buffer gets a fresh request.
                     this.pendingSave = null; return false;
                 }
@@ -114,7 +115,7 @@ Alpine.data('manuscriptEditor', (initial) => ({
                         const local = JSON.parse(localStorage.getItem(this.recoveryKey()) || 'null');
                         if (local?.writer_id === this.writerId) localStorage.removeItem(this.recoveryKey());
                     } catch { /* Server acknowledgement remains authoritative. */ }
-                    this.error = ''; this.status = 'Saved to server';
+                    this.error = ''; this.status = this.savedLabel();
                 } else {
                     this.checkpoint(); this.status = 'Newer changes on this device';
                 }
@@ -125,7 +126,7 @@ Alpine.data('manuscriptEditor', (initial) => ({
             return true;
         } catch {
             this.checkpoint(); this.error = 'The save could not be confirmed. Your local writing is retained. Check your connection or session, then retry.';
-            this.status = 'Not saved to server'; return false;
+            this.status = 'Not saved'; return false;
         } finally { this.busy = false; }
     },
     async switchChapter(id) {
@@ -172,7 +173,7 @@ Alpine.data('manuscriptEditor', (initial) => ({
     },
     discardRecovery() {
         this.recovery = null; try { localStorage.removeItem(this.recoveryKey()); } catch { /* No server content is changed. */ }
-        this.status = 'Saved to server';
+        this.status = 'Saved';
     },
     async compareServer() {
         try {
@@ -418,6 +419,14 @@ Livewire.hook('request', ({ fail }) => {
             // Non-incident responses retain Livewire's normal handling.
         }
     });
+});
+
+// wire:navigate swaps the page without a beforeunload, so the unsaved-form warning the world pages
+// raise on a real unload is asked again here. History (back/forward) cannot be cancelled cleanly.
+document.addEventListener('livewire:navigate', (event) => {
+    if (event.detail?.history) return;
+    const hasUnsavedForm = [...document.querySelectorAll('[x-data]')].some((el) => Alpine.$data(el)?.dirty === true);
+    if (hasUnsavedForm && !window.confirm('You have unsaved changes. Leave this page?')) event.preventDefault();
 });
 
 Livewire.start();

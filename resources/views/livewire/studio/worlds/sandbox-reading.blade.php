@@ -46,7 +46,7 @@
     @if($turn->status==='completed' && $turn->mode!=='summary' && ($turn->request_context['response_contract'] ?? 0)<3 && !empty($turn->proposals['ideas']))<flux:button size="sm" icon="document-plus" wire:click="restructureSavedTurn({{ $turn->id }})" wire:loading.attr="disabled">Restructure saved output</flux:button><p class="sandbox-help">Uses the original connection and saved content. Accepted records remain unchanged until a new review.</p>@endif
     @if($turn->proposals['continuation']['has_more'] ?? false)<section class="sandbox-notice"><strong>Partial batch</strong><p>Completed: {{ $turn->proposals['continuation']['completed_scope'] }}</p><p>Next: {{ $turn->proposals['continuation']['next_scope'] }}</p><flux:button size="sm" wire:click="continueStructuredTurn({{ $turn->id }})" wire:loading.attr="disabled">Continue this draft</flux:button></section>@endif
     <details wire:ignore.self wire:key="source-disclosure-{{ $turn->id }}"><summary>Sources consulted · {{ $turn->created_at->asDateTime() }}</summary>
-        @if($turn->request_context['recovery'] ?? null)<p>Prepared from a saved response or thought. Original source citations are retained; the novel was not reread.</p>@endif
+        @if($turn->request_context['recovery'] ?? null)<p>Prepared from a saved response or thought. Original source citations are retained; the book was not reread.</p>@endif
         <p>{{ $turn->reading_depth === 'whole' ? 'Whole-source reading' : 'Focused investigation' }} · {{ count($turn->request_context['passages'] ?? $turn->context_manifest['source_collection'] ?? []) }} chapters available</p>
         <p>World records: {{ count($turn->context_manifest['records'] ?? []) }} · Reviewed naming conventions: {{ count($turn->context_manifest['conventions'] ?? []) }}</p>
         @if(($turn->context_manifest['coverage_status']['omitted_notes_count'] ?? count($turn->context_manifest['coverage_status']['omitted_notes'] ?? [])) > 0)
@@ -69,7 +69,7 @@
                 @if(!$ranges && count($reading->passages)>0)<button class="sandbox-text-action" wire:click="openSource({{ $reading->id }})">Inspect available source</button>@endif
             </article>
         @endforeach
-        @if($turn->mode === 'summary')<p>This request summarises the discussion. It does not reread the manuscript collection.</p>@endif
+        @if($turn->mode === 'summary')<p>This request summarises the discussion. It does not reread the book.</p>@endif
         @foreach($turn->context_manifest['records'] ?? [] as $record)<p>{{ $catalogue[$record['key']]['name'] ?? $record['key'] }} · revision {{ $record['revision'] }}</p>@endforeach
     </details>
 </div>

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Studio\Worlds;
 
+use App\Livewire\Concerns\OffersUndoArchive;
 use App\Livewire\Forms\Worlds\InvestigationForm;
 use App\Livewire\Forms\Worlds\KnowledgeForm;
 use App\Models\World;
@@ -15,6 +16,8 @@ use Livewire\Component;
 #[Layout('layouts.studio')]
 class Reasoning extends Component
 {
+    use OffersUndoArchive;
+
     public World $world;
 
     public InvestigationForm $investigationForm;
@@ -48,6 +51,7 @@ class Reasoning extends Component
         $this->authorize('view', $world);
         abort_unless(in_array($this->section, ['investigations', 'knowledge'], true), 404);
         $this->world = $world;
+        auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => $this->section]);
     }
 
     private function records(?string $section = null)
@@ -167,7 +171,11 @@ class Reasoning extends Component
     public function archiveRecord(int $id, int $revision, bool $archive): void
     {
         $this->authorize('update', $this->world);
-        $this->records()->withTrashed()->findOrFail($id)->setArchived($archive, auth()->id(), $revision);
+        $record = $this->records()->withTrashed()->findOrFail($id);
+        $record->setArchived($archive, auth()->id(), $revision);
+        if ($archive) {
+            $this->offerUndo($record->refresh(), 'archiveRecord', [$id, $record->revision, false]);
+        }
         $this->selected = $archive ? null : $id;
         $this->archived = $archive;
         $this->notice = $archive ? 'Archived' : 'Restored';
@@ -197,6 +205,6 @@ class Reasoning extends Component
             ->get()
             ->sortBy(fn ($fact) => sprintf('%020d:%020d', $fact->manuscript_id, $fact->revealChapter?->position ?? PHP_INT_MAX));
 
-        return view('livewire.studio.worlds.reasoning', ['records' => $records, 'record' => $record, 'choices' => $choices, 'events' => $this->world->events()->withTrashed()->get(), 'manuscripts' => $manuscripts, 'revealOrder' => $revealOrder]);
+        return view('livewire.studio.worlds.reasoning', ['archivedCount' => $this->records()->onlyTrashed()->count(), 'records' => $records, 'record' => $record, 'choices' => $choices, 'events' => $this->world->events()->withTrashed()->get(), 'manuscripts' => $manuscripts, 'revealOrder' => $revealOrder]);
     }
 }

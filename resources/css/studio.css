@@ -1,6 +1,10 @@
 @import 'tailwindcss';
 @import './author-tokens.css';
+@import './app-frame.css';
 @import './sandbox.css';
+@import './studio/worlds.css';
+@import './studio/lists.css';
+@import './studio/writing.css';
 @import '../../vendor/livewire/flux/dist/flux.css';
 @source '../views/layouts/studio.blade.php';
 @source '../views/livewire/studio';
@@ -35,7 +39,7 @@
 }
 .studio-body {
     margin:0;
-    background:var(--studio-canvas);
+    background-color:var(--studio-canvas);
     color:var(--studio-ink);
     font-family:ui-sans-serif,system-ui,sans-serif;
     font-size:14px;
@@ -69,56 +73,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .studio-skip:focus {
     top:12px;
 }
-.studio-header {
-    position:relative;
-    z-index:30;
-    height:60px;
-    display:flex;
-    align-items:center;
-    gap:20px;
-    border-bottom:1px solid var(--studio-line);
-    padding:0 24px;
-    background:var(--studio-white);
-}
-.studio-brand {
-    font-family:ui-serif,Georgia,serif;
-    font-size:21px;
-    line-height:1.2;
-    font-weight:600;
-    text-decoration:none;
-    white-space:nowrap;
-}
-.studio-brand span {
-    display:block;
-    font-family:ui-sans-serif,system-ui;
-    font-size:12px;
-    line-height:1.6;
-    font-weight:500;
-    color:var(--studio-body);
-    margin-top:3px;
-}
-.studio-header-links {
-    display:flex;
-    align-items:center;
-    gap:2px;
-    margin-left:auto;
-    font-size:13px;
-    color:var(--studio-body);
-}
-.studio-header-links a {
-    padding:6px 10px;
-    border-radius:8px;
-    white-space:nowrap;
-}
-.studio-header-links a:hover {
-    background:var(--studio-surface);
-    color:var(--studio-ink);
-}
-.studio-header-links a[aria-current=page] {
-    background:var(--studio-selected-fill);
-    color:var(--studio-accent);
-    font-weight:600;
-}
 .studio-header-context {
     min-width:0;
     max-width:32vw;
@@ -134,19 +88,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     color:var(--studio-ink);
     text-decoration:underline;
 }
-.studio-header-menu {
-    display:none;
-    margin-left:auto;
-}
-.studio-header-menu-button {
-    display:grid;
-    place-items:center;
-    width:36px;
-    height:36px;
-    border-radius:8px;
-    border:1px solid var(--studio-border);
-    background:var(--studio-white);
-}
 @media(min-width:761px) {
     .studio-header-context-menu {
         display:none;
@@ -157,13 +98,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     padding:8px;
     font-size:14px;
     color:var(--studio-ink);
-}
-.studio-header-user {
-    border-left:1px solid var(--studio-line);
-    padding-left:16px;
-    font-size:13px;
-    color:var(--studio-body);
-    white-space:nowrap;
 }
 .studio-muted {
     color:var(--studio-body);
@@ -985,9 +919,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     .writing-document {
         padding:35px;
     }
-    .studio-header-user {
-        display:none;
-    }
     .writing-toolbar {
         gap:12px;
         padding:12px 20px;
@@ -1011,25 +942,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     }
 }
 @media(max-width:760px) {
-    .studio-header {
-        height:56px;
-        padding:0 16px;
-        gap:12px;
-    }
-    .studio-brand {
-        font-size:17px;
-    }
-    .studio-header {
-        gap:8px;
-    }
     .studio-header-context,.studio-activity-label {
         display:none;
-    }
-    .studio-header-links {
-        display:none;
-    }
-    .studio-header-menu {
-        display:block;
     }
     .studio-manuscript-bar {
         height:auto;
@@ -1192,22 +1106,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     margin-bottom:6px;
 }
 
-/* The studio sits inside the same application frame as the dashboard. */
-.studio-body {
-    --studio-frame-gap:64px;
-    min-height:100dvh;
-    padding:32px;
-}
-.studio-shell {
-    display:flex;
-    flex-direction:column;
-    max-width:1600px;
-    height:calc(100dvh - var(--studio-frame-gap));
-    margin:0 auto;
-    overflow:hidden;
-    border-radius:16px;
-    box-shadow:0 4px 8px rgb(0 0 0 / 12%);
-}
+/* The studio sits inside the shared application frame (app-frame.css). */
 .studio-shell > div {
     flex:1;
     display:flex;
@@ -1233,10 +1132,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     height:auto;
 }
 @media(max-width:760px) {
-    .studio-body {
-        --studio-frame-gap:32px;
-        padding:16px;
-    }
     .studio-chapters {
         position:absolute;
         top:0;
@@ -1830,22 +1725,6 @@ a.thinking-subject:hover { text-decoration: underline; text-underline-offset: 4p
    The lighthouse in the atmosphere image shows through the shell and its
    chrome. Every surface where the author reads or writes stays opaque.
    ========================================================================== */
-.studio-body {
-    background-color:var(--studio-canvas);
-    background-image:var(--studio-atmosphere);
-    background-size:cover;
-    background-position:72% 33%;
-    background-attachment:fixed;
-}
-.studio-shell {
-    border:1px solid rgb(255 255 255 / .6);
-    background:rgb(250 250 250 / .55);
-    backdrop-filter:blur(14px) saturate(1.05);
-    -webkit-backdrop-filter:blur(14px) saturate(1.05);
-}
-.studio-header {
-    background:rgb(255 255 255 / .7);
-}
 .studio-manuscript-bar,.world-tools,.studio-chapters,.world-browser,.compile-options,.compile-heading,.world-sandbox-body {
     background:rgb(255 255 255 / .55);
 }

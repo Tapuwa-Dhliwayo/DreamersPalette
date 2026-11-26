@@ -75,11 +75,7 @@ export const router = createBrowserRouter([
     /* ---------- DASHBOARD (PROTECTED) ---------- */
     {
         path: "/dashboard",
-        element: (
-            <ProtectedRoute>
-                <DashboardLayout />
-            </ProtectedRoute>
-        ),
+        element: <DashboardLayout />,
         children: [
             { index: true, element: <DashboardHome /> },
             {

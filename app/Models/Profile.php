@@ -20,7 +20,21 @@ class Profile extends Model
 
     protected function casts(): array
     {
-        return ['user_id' => 'integer', 'created_at' => 'immutable_datetime', 'two_factor_confirmed_at' => 'immutable_datetime'];
+        return ['user_id' => 'integer', 'created_at' => 'immutable_datetime', 'two_factor_confirmed_at' => 'immutable_datetime', 'last_opened' => 'array'];
+    }
+
+    /**
+     * Merge where the author now is into last_opened (keys: world_id, world_section).
+     * A null value clears that key, e.g. when a world is opened from a book with no world.
+     */
+    public function rememberOpened(array $place): void
+    {
+        $merged = array_filter([...($this->last_opened ?? []), ...$place], fn ($value) => $value !== null);
+        if ($merged === ($this->last_opened ?? [])) {
+            return;
+        }
+        $this->last_opened = $merged;
+        $this->saveQuietly();
     }
 
     public function user(): BelongsTo

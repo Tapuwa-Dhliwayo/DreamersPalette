@@ -4,9 +4,11 @@ namespace App\Livewire\Studio;
 
 use App\Services\Operations\IncidentMonitor;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.studio')]
+#[Title('System problems')]
 class Incidents extends Component
 {
     public string $notice = '';
@@ -20,8 +22,8 @@ class Incidents extends Component
     {
         $this->authorize('incidents.manage');
         $this->notice = $monitor->resolve($id)
-            ? 'Incident resolved. The feature is available again.'
-            : 'That incident is no longer open.';
+            ? 'Problem resolved. The feature is available again.'
+            : 'That problem is no longer open.';
     }
 
     public function pause(string $id, IncidentMonitor $monitor): void
@@ -29,7 +31,7 @@ class Incidents extends Component
         $this->authorize('incidents.manage');
         $this->notice = $monitor->pause($id)
             ? 'Feature paused for all users.'
-            : 'That incident is not being watched.';
+            : 'That problem is not being watched.';
     }
 
     public function render(IncidentMonitor $monitor)

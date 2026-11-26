@@ -10,24 +10,59 @@ import { can } from "@/services/authService"
 import { formatDate } from "@/utils/formatDate"
 import { formatNumber } from "@/utils/formatNumber"
 
+const RESUME_GROUPS = [["Book", "Books"], ["Poem", "Poems"], ["World", "Worlds"]]
+
 function ResumeList({ resume }) {
     return (
         <section>
             <h3>Resume your work</h3>
             <div className="dashboard-resume">
-                {resume.map((work) => (
-                    <a key={`${work.type}-${work.url}`} href={work.url}>
-                        <span>
-                            <strong>{work.title}</strong>
-                            <small>{work.type} · {work.detail}</small>
-                        </span>
-                        <span className="dashboard-resume-date">
-                            {formatDate(work.updated_at)}{" "}
-                            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 12 12 4M4 4h8v8" /></svg>
-                        </span>
-                    </a>
-                ))}
-                {resume.length === 0 && <p>No recent work yet. Create a manuscript or poem to begin.</p>}
+                {RESUME_GROUPS.map(([type, heading]) => {
+                    const works = resume.filter((work) => work.type === type)
+                    return works.length > 0 && (
+                        <div key={type}>
+                            <h4 className="mt-4 mb-1 text-xs font-medium text-neutral-600">{heading}</h4>
+                            {works.map((work) => (
+                                <a key={work.url} href={work.url}>
+                                    <span>
+                                        <strong>{work.title}</strong>
+                                        <small>{work.detail}</small>
+                                    </span>
+                                    <span className="dashboard-resume-date">
+                                        {formatDate(work.updated_at)}{" "}
+                                        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 12 12 4M4 4h8v8" /></svg>
+                                    </span>
+                                </a>
+                            ))}
+                        </div>
+                    )
+                })}
+                {resume.length === 0 && <p>No recent work yet. Start a book or poem to begin.</p>}
+            </div>
+        </section>
+    )
+}
+
+function ContinueWriting({ place }) {
+    return (
+        <section className="dashboard-continue" aria-label="Continue writing">
+            <div>
+                <h3>Continue writing</h3>
+                <p><strong>{place.book_title}</strong>{place.chapter_title && <> · {place.chapter_title}</>}</p>
+                <small>Last edited {formatDate(place.edited_at)}</small>
+            </div>
+            <a className="dashboard-continue-button" href={place.url}>Continue</a>
+        </section>
+    )
+}
+
+function SharedForFeedback({ shared }) {
+    return (
+        <section aria-label="Books shared with you for feedback">
+            <h3>Books shared with you for feedback</h3>
+            <div className="dashboard-resume">
+                {shared.map((entry) => <a key={entry.url} href={entry.url}><strong>{entry.title}</strong></a>)}
+                {shared.length === 0 && <p>Nothing has been shared with you yet.</p>}
             </div>
         </section>
     )
@@ -42,7 +77,7 @@ function AttentionList({ attention }) {
                     <strong>{entry.title}</strong>
                     <small>{entry.detail} →</small>
                 </a>
-            )) : <p>No releases or editorial suggestions waiting for review.</p>}
+            )) : <p>No versions to publish or editorial suggestions waiting.</p>}
         </section>
     )
 }
@@ -123,21 +158,21 @@ function WritingGoal({ project, weekAdded, saving, loading, error, notice, onSub
 function ManuscriptList({ manuscripts }) {
     return (
         <section>
-            <h3>Active manuscripts</h3>
+            <h3>Active books</h3>
             <div className="dashboard-manuscripts">
                 {manuscripts.map((manuscript) => (
                     <a key={manuscript.id} href={manuscript.url}>
                         <div>
                             <strong>{manuscript.title}</strong>
-                            <small>{manuscript.world || "No linked world"} · Draft {manuscript.draft_number}</small>
+                            <small>{manuscript.world || "No linked world"} · Draft {manuscript.draft_number} · writing</small>
                         </div>
                         <div>
                             <strong>{formatNumber(manuscript.words)} words</strong>
-                            <small>{manuscript.chapters.length} chapters · {manuscript.finished_drafts} finished drafts</small>
+                            <small>{manuscript.chapters.length} chapters · {manuscript.finished_drafts} saved {manuscript.finished_drafts === 1 ? "version" : "versions"}</small>
                         </div>
                     </a>
                 ))}
-                {!manuscripts.length && <p>No active manuscripts.</p>}
+                {!manuscripts.length && <p>No active books.</p>}
             </div>
         </section>
     )
@@ -155,7 +190,7 @@ function Milestones({ activity }) {
                     </span>
                     <time>{formatDate(entry.at)}</time>
                 </a>
-            )) : <p>Finished drafts and published releases will appear here.</p>}
+            )) : <p>Saved versions and publishing will appear here.</p>}
         </section>
     )
 }
@@ -232,13 +267,14 @@ export default function DashboardHome() {
         }
     }
 
+    const reviewerOnly = can(user, "reviews.view") && !can(user, "manuscripts.view")
+    const hasWriting = overview ? overview.writing.period.added + overview.writing.period.removed > 0 : false
     const project = overview?.manuscripts.find((manuscript) => String(manuscript.id) === manuscriptId)
     const createLinks = [
-        { permission: "manuscripts.create", label: "Manuscript", url: "/studio" },
+        { permission: "manuscripts.create", label: "Book", url: "/studio?create=1" },
         { permission: "poems.create", label: "Poem", url: "/dashboard/poems/new" },
         { permission: "collections.create", label: "Collection", url: "/dashboard/collections/new" },
-        { permission: "books.create", label: "Novel", url: "/dashboard/books/new" },
-        { permission: "worlds.create", label: "World", url: "/studio/worlds" },
+        { permission: "worlds.create", label: "World", url: "/studio/worlds?create=1" },
     ].filter((link) => can(user, link.permission))
 
     return (
@@ -247,8 +283,8 @@ export default function DashboardHome() {
                 <h2>Your writing desk</h2>
                 {createLinks.length > 0 && (
                     <details className="dashboard-create">
-                        <summary>＋ Create</summary>
-                        <nav aria-label="Create writing">
+                        <summary>New ▾</summary>
+                        <nav aria-label="Start something new">
                             {createLinks.map((link) => <a key={link.label} href={link.url}>{link.label}</a>)}
                         </nav>
                     </details>
@@ -263,19 +299,21 @@ export default function DashboardHome() {
             {!overview && loading && <DashboardSkeleton />}
             {overview && (
                 <>
+                    {overview.continue && <ContinueWriting place={overview.continue} />}
+                    {reviewerOnly && <SharedForFeedback shared={overview.shared_for_feedback} />}
                     <div className="dashboard-desk-grid">
                         <ResumeList resume={overview.resume} />
                         <AttentionList attention={overview.attention} />
                     </div>
-                    {!error && (overview.manuscripts.length > 0 ? (
+                    {!error && !reviewerOnly && (overview.manuscripts.length > 0 ? (
                         <section className="dashboard-writing" aria-busy={loading}>
                             <div className="dashboard-section-heading">
                                 <h3>Writing activity</h3>
                                 <div className="dashboard-filters">
                                     <label>
-                                        Manuscript
-                                        <Select aria-label="Manuscript" value={manuscriptId} disabled={savingGoal} onChange={(event) => filter(setManuscriptId, event.target.value)}>
-                                            <option value="">All manuscripts</option>
+                                        Book
+                                        <Select aria-label="Book" value={manuscriptId} disabled={savingGoal} onChange={(event) => filter(setManuscriptId, event.target.value)}>
+                                            <option value="">All books</option>
                                             {overview.manuscripts.map((manuscript) => <option key={manuscript.id} value={manuscript.id}>{manuscript.title}</option>)}
                                         </Select>
                                     </label>
@@ -290,14 +328,18 @@ export default function DashboardHome() {
                                 </div>
                             </div>
                             {loading && <p role="status">Updating writing activity…</p>}
-                            <WritingTotals writing={overview.writing} />
-                            <div className="dashboard-chart-modes" role="group" aria-label="Writing chart">
-                                <button type="button" aria-pressed={chart === "activity"} onClick={() => setChart("activity")}>Words added & removed</button>
-                                <button type="button" aria-pressed={chart === "growth"} onClick={() => setChart("growth")}>Manuscript size</button>
-                            </div>
-                            <WritingActivityChart series={overview.writing.series} growth={chart === "growth"} />
+                            {hasWriting ? (
+                                <>
+                                    <WritingTotals writing={overview.writing} />
+                                    <div className="dashboard-chart-modes" role="group" aria-label="Writing chart">
+                                        <button type="button" aria-pressed={chart === "activity"} onClick={() => setChart("activity")}>Words added & removed</button>
+                                        <button type="button" aria-pressed={chart === "growth"} onClick={() => setChart("growth")}>Book size</button>
+                                    </div>
+                                    <WritingActivityChart series={overview.writing.series} growth={chart === "growth"} />
+                                </>
+                            ) : <p>No writing recorded in the last {days} days.</p>}
                             <p className="dashboard-tracking-note">
-                                {overview.writing.tracking_since ? `Recorded since ${overview.writing.tracking_since}.` : "Activity starts with your next manuscript save."} Counts compare words between saved versions, including pasted or assisted text. Moving existing words is excluded; restoration and archiving affect size only. Days use {overview.writing.timezone}.
+                                {overview.writing.tracking_since ? `Recorded since ${overview.writing.tracking_since}.` : "Activity starts with your next save."} Counts compare words between saves, including pasted or assisted text. Moving existing words is excluded; restoration and archiving affect size only. Days use {overview.writing.timezone}.
                             </p>
                             {project && (
                                 <div className="dashboard-project-detail">
@@ -316,12 +358,12 @@ export default function DashboardHome() {
                         </section>
                     ) : (
                         <section className="dashboard-writing">
-                            <h3>Manuscript activity</h3>
-                            <p>Create a manuscript in the writing studio to track chapter counts, daily writing and manuscript growth.</p>
-                            {can(user, "manuscripts.view") && <a href="/studio">Open writing studio →</a>}
+                            <h3>Writing activity</h3>
+                            <p>Start a book to track chapter counts, daily writing and book growth.</p>
+                            {can(user, "manuscripts.view") && <a href="/studio">Open your books →</a>}
                         </section>
                     ))}
-                    <ManuscriptList manuscripts={overview.manuscripts} />
+                    {!reviewerOnly && <ManuscriptList manuscripts={overview.manuscripts} />}
                     <div className="dashboard-desk-grid dashboard-bottom">
                         <Milestones activity={overview.recent_activity} />
                         <PublishingOverview publishing={overview.publishing} />

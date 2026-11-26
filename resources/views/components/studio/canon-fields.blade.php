@@ -1,6 +1,6 @@
 @props(['fields', 'entryTypes', 'catalogue', 'proposalNames'=>[], 'context'=>[]])
 @php
-    $labels = ['notes_md' => 'Notes', 'truth_md' => 'Established truth', 'question_md' => 'Question', 'type_id' => 'Entry type', 'source_key' => 'From', 'target_key' => 'To', 'is_dependency' => 'Dependency','is_mutual'=>'Mutual relationship','is_resolved'=>'Resolved','person_id'=>'Character','manuscript_id'=>'Manuscript','calendar_id'=>'Calendar','calendar_day'=>'Calendar day','reveal_chapter_id'=>'Reveal chapter','open_questions_md'=>'Open questions','conclusion_md'=>'Conclusion','children_mode'=>'Child-list handling','keep_previous_name'=>'Keep previous name as alias','source_name'=>'From','target_name'=>'To'];
+    $labels = ['notes_md' => 'Notes', 'truth_md' => 'Established truth', 'question_md' => 'Question', 'type_id' => 'Entry type', 'source_key' => 'From', 'target_key' => 'To', 'is_dependency' => 'Dependency','is_mutual'=>'Mutual relationship','is_resolved'=>'Resolved','person_id'=>'Character','manuscript_id'=>'Book','calendar_id'=>'Calendar','calendar_day'=>'Calendar day','reveal_chapter_id'=>'Reveal chapter','open_questions_md'=>'Open questions','conclusion_md'=>'Conclusion','children_mode'=>'Child-list handling','keep_previous_name'=>'Keep previous name as alias','source_name'=>'From','target_name'=>'To'];
 @endphp
 <x-studio.proposal-structure :fields="array_replace(collect($context)->only(['criteria','pins'])->all(), collect($fields)->all())" :catalogue="$catalogue" :proposal-names="$proposalNames" />
 

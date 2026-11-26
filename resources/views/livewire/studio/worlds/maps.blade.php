@@ -1,9 +1,8 @@
 <div x-data="{ browse: false }">
-    <x-studio.header active="worlds" />
+    <x-studio.header active="worlds" :world="$world" />
     <x-studio.world-tools :world="$world" active="maps" />
     <div class="world-development" :class="{ 'browse-open': browse }">
         <aside class="world-browser" aria-label="Maps"><div class="world-section-heading"><h2>Maps</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>
-            <flux:select label="Show" wire:model.live.boolean="archived"><option value="false">Active</option><option value="true">Archived</option></flux:select>
             @can('update', $world)<flux:button icon="plus" variant="primary" wire:click="edit">New map</flux:button>
             
 @endcan
@@ -13,6 +12,7 @@
 @empty
 <p class="world-empty">No maps yet</p>
             @endforelse</div>
+                    <x-studio.archived-link :count="$archivedCount" :archived="$archived" />
         </aside>
         <main id="studio-main" class="world-document development-document" :inert="browse">
             <button class="development-browse-toggle" @click="browse = true"><flux:icon.bars-3 variant="micro" />Browse maps</button><p role="status">{{ $notice }}</p>

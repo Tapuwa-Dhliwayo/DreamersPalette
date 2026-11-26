@@ -1,6 +1,7 @@
 import { useAuth } from "@/hooks/useAuth"
 import { can } from "@/services/authService"
 import { formatDate } from "@/utils/formatDate"
+import { sendToStudioWhenAllManaged } from "@/utils/studioManaged"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import PublishingEmptyState from "@/components/dashboard/PublishingEmptyState"
@@ -40,9 +41,11 @@ export default function Books() {
         try {
             setLoading(true)
             setError("")
-            setBooks(await getMyBooks())
+            const bookData = await getMyBooks()
+            if (sendToStudioWhenAllManaged(bookData)) return
+            setBooks(bookData)
         } catch (err) {
-            setError(err.message || "Novels could not be loaded.")
+            setError(err.message || "Books could not be loaded.")
         } finally {
             setLoading(false)
         }
@@ -52,12 +55,12 @@ export default function Books() {
         try {
             setPending(true)
             await Promise.all(archiveTargets.map((item) => archiveBook(item.id)))
-            setStatus(`${archiveTargets.length} ${archiveTargets.length === 1 ? "novel was" : "novels were"} moved to Trash.`)
+            setStatus(`${archiveTargets.length} ${archiveTargets.length === 1 ? "book was" : "books were"} moved to Trash.`)
             setArchiveTargets([])
             list.setSelectedIds([])
             await loadBooks()
         } catch (err) {
-            setError(err.message || "The selected novels could not be archived.")
+            setError(err.message || "The selected books could not be archived.")
         } finally {
             setPending(false)
         }
@@ -67,7 +70,7 @@ export default function Books() {
         try {
             setPending(true)
             await Promise.all(publishTargets.map((item) => toggleBookPublish(item.id, !item.is_published)))
-            setStatus(`${publishTargets.length} ${publishTargets.length === 1 ? "novel was" : "novels were"} updated.`)
+            setStatus(`${publishTargets.length} ${publishTargets.length === 1 ? "book was" : "books were"} updated.`)
             setPublishTargets([])
             list.setSelectedIds([])
             await loadBooks()
@@ -85,10 +88,10 @@ export default function Books() {
             <ListPanelHeader>
                 <header className="flex items-center justify-between gap-4">
                     <div>
-                        <h2 className="text-2xl font-semibold tracking-tight">Novels</h2>
+                        <h2 className="text-2xl font-semibold tracking-tight">Books</h2>
                         <p className="mt-1 text-sm text-neutral-600">Manage long-form work and cover imagery.</p>
                     </div>
-                    {canCreate && <Button onClick={() => navigate(DASHBOARD_ROUTES.BOOK_NEW)}>New Novel</Button>}
+                    {canCreate && <Button onClick={() => navigate(DASHBOARD_ROUTES.BOOK_NEW)}>New book</Button>}
                 </header>
 
                 <ContentListToolbar
@@ -99,6 +102,7 @@ export default function Books() {
                     selectedCount={list.selectedIds.length}
                     pending={pending}
                     onBulkPublish={canPublish ? () => setPublishTargets(selectedItems.filter((item) => item.capabilities?.publish && !item.is_published)) : undefined}
+                    onBulkUnpublish={canPublish ? () => setPublishTargets(selectedItems.filter((item) => item.capabilities?.publish && item.is_published)) : undefined}
                     onBulkArchive={canArchive ? () => setArchiveTargets(selectedItems.filter((item) => item.capabilities?.archive)) : undefined}
                 />
 
@@ -111,14 +115,14 @@ export default function Books() {
 
                 {!loading && list.filteredItems.length === 0 && (
                     <PublishingEmptyState>
-                        <h3 className="text-lg font-medium">No novels found</h3>
-                        <p className="mt-2 text-sm text-neutral-600">Adjust the search or begin a new novel.</p>
-                        {canCreate && <Button className="mt-5" onClick={() => navigate(DASHBOARD_ROUTES.BOOK_NEW)}>Create Novel</Button>}
+                        <h3 className="text-lg font-medium">No books found</h3>
+                        <p className="mt-2 text-sm text-neutral-600">Adjust the search or begin a new book.</p>
+                        {canCreate && <Button className="mt-5" onClick={() => navigate(DASHBOARD_ROUTES.BOOK_NEW)}>Create book</Button>}
                     </PublishingEmptyState>
                 )}
 
                 {!loading && list.filteredItems.length > 0 && (
-                    <ContentList selectable={canPublish || canArchive} items={list.visibleItems} selectedIds={list.selectedIds} onToggleAll={list.toggleAll}>
+                    <ContentList selectable={canPublish || canArchive} noun="book" total={list.filteredItems.length} items={list.visibleItems} selectedIds={list.selectedIds} onToggleAll={list.toggleAll}>
                         {list.visibleItems.map((book) => (
                             <ContentListRow
                                 key={book.id}
@@ -133,7 +137,7 @@ export default function Books() {
                                 onPublish={() => setPublishTargets([book])}
                                 pending={pending}
                             >
-                                {book.is_studio_managed && <a className="publishing-managed-link" href={book.studio_manuscript_id && !book.studio_manuscript_archived ? `/studio/manuscripts/${book.studio_manuscript_id}` : "/studio"}>{book.studio_manuscript_archived ? "Restore manuscript" : "Open manuscript"} <span aria-hidden="true">↗</span></a>}
+                                {book.is_studio_managed && <a className="publishing-managed-link" href={book.studio_manuscript_id && !book.studio_manuscript_archived ? `/studio/manuscripts/${book.studio_manuscript_id}` : "/studio"}>{book.studio_manuscript_archived ? "Restore book" : "Open book"} <span aria-hidden="true">↗</span></a>}
                             </ContentListRow>
                         ))}
                     </ContentList>
@@ -146,8 +150,8 @@ export default function Books() {
 
             <ConfirmDialog
                 open={archiveTargets.length > 0}
-                title={`Move ${archiveTargets.length === 1 ? "novel" : `${archiveTargets.length} novels`} to Trash?`}
-                description="Selected novels will be unpublished and can be restored from Trash."
+                title={`Move ${archiveTargets.length === 1 ? "book" : `${archiveTargets.length} books`} to Trash?`}
+                description="Selected books will be unpublished and can be restored from Trash."
                 confirmLabel="Move to Trash"
                 busy={pending}
                 onClose={() => setArchiveTargets([])}
@@ -155,7 +159,7 @@ export default function Books() {
             />
             <ConfirmDialog
                 open={publishTargets.length > 0}
-                title={publishTargets[0]?.is_published ? "Unpublish novel?" : `Publish ${publishTargets.length === 1 ? "novel" : `${publishTargets.length} novels`}?`}
+                title={publishTargets[0]?.is_published ? "Unpublish book?" : `Publish ${publishTargets.length === 1 ? "book" : `${publishTargets.length} books`}?`}
                 description="This changes what readers can see immediately."
                 confirmLabel={publishTargets[0]?.is_published ? "Unpublish" : "Publish"}
                 variant="primary"

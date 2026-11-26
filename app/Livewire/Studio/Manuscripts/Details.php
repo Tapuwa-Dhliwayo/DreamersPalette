@@ -5,9 +5,11 @@ namespace App\Livewire\Studio\Manuscripts;
 use App\Livewire\Forms\Studio\ManuscriptDetailsForm;
 use App\Models\Manuscript;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.studio')]
+#[Title('Book details')]
 class Details extends Component
 {
     public Manuscript $manuscript;

@@ -1,9 +1,10 @@
 <div x-data="{ browse: false }">
-<x-studio.header active="worlds" /><x-studio.world-tools :world="$world" active="calendars" />
-<div class="world-development" :class="{ 'browse-open': browse }"><aside class="world-browser" aria-label="Calendars"><div class="world-section-heading"><h2>Calendars</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div><flux:select label="Show" wire:model.live.boolean="archived"><option value="false">Active</option><option value="true">Archived</option></flux:select>@can('update',$world)<flux:button icon="plus" variant="primary" wire:click="edit">New calendar</flux:button>
+<x-studio.header active="worlds" :world="$world" /><x-studio.world-tools :world="$world" active="calendars" />
+<div class="world-development" :class="{ 'browse-open': browse }"><aside class="world-browser" aria-label="Calendars"><div class="world-section-heading"><h2>Calendars</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>@can('update',$world)<flux:button icon="plus" variant="primary" wire:click="edit">New calendar</flux:button>
 @endcan<div class="development-entries">@forelse($calendars as $listed)<button wire:click="select({{ $listed->id }})" @click="browse = false">{{ $listed->name }}</button>
 @empty<p class="world-empty">No calendars yet</p>
-@endforelse</div></aside>
+@endforelse</div>            <x-studio.archived-link :count="$archivedCount" :archived="$archived" />
+        </aside>
 <main id="studio-main" class="world-document development-document" :inert="browse"><button class="development-browse-toggle" @click="browse = true"><flux:icon.bars-3 variant="micro" />Browse calendars</button><p role="status">{{ $notice }}</p>@error('conflict')<p class="studio-alert">{{ $message }}</p>
 @enderror
 @if($calendar)<div class="world-entry-heading"><h1>{{ $calendar->name }}</h1>@can('update',$world)<div class="studio-heading-actions">@if(!$calendar->trashed())<flux:button icon="pencil-square" wire:click="edit({{ $calendar->id }})">Edit calendar</flux:button>

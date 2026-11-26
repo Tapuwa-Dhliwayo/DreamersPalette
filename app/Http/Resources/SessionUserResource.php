@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\AppNavigation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -16,6 +17,7 @@ class SessionUserResource extends JsonResource
             'roles' => $this->getRoleNames()->values(),
             'permissions' => $this->getAllPermissions()->pluck('name')->sort()->values(),
             'profile' => $this->profile?->only(['id', 'display_name', 'bio', 'avatar_url']),
+            'navigation' => AppNavigation::for($this->resource),
             'continue_to' => $this->pendingClientAuthorisation($request),
         ];
     }

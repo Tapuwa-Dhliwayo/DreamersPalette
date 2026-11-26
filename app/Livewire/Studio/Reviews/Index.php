@@ -4,9 +4,11 @@ namespace App\Livewire\Studio\Reviews;
 
 use App\Models\ReviewGrant;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.studio')]
+#[Title('Editorial feedback')]
 class Index extends Component
 {
     public function render()

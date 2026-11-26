@@ -14,5 +14,5 @@
         @endif
     </article>
 @empty
-    <p>No sandbox ideas have been made canon in this exercise.</p>
+    <p>No sandbox ideas have been made canon in this session.</p>
 @endforelse

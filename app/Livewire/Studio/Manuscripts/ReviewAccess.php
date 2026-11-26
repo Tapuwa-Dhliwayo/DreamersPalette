@@ -9,9 +9,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.studio')]
+#[Title('Editorial feedback')]
 class ReviewAccess extends Component
 {
     public Manuscript $manuscript;
@@ -32,7 +34,7 @@ class ReviewAccess extends Component
         $fields = $this->form->validate();
         $reviewer = User::where('email', trim($fields['email']))->whereNotNull('email_verified_at')->first();
         if (! $reviewer || ! $reviewer->can('reviews.view') || $reviewer->id === auth()->id()) {
-            throw ValidationException::withMessages(['form.email' => 'Choose another verified account enabled for editorial review.']);
+            throw ValidationException::withMessages(['form.email' => 'Choose another verified account enabled for editorial feedback.']);
         }
         DB::transaction(function () use ($fields, $reviewer): void {
             $manuscript = Manuscript::whereKey($this->manuscript->id)->lockForUpdate()->firstOrFail();

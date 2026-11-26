@@ -109,7 +109,7 @@ export default function ChapterEditorPage() {
             Number.isNaN(chapterNumber) ||
             chapterNumber < 1
         ) {
-            setValidationError("Choose a novel, enter a title, and use a chapter number of 1 or greater.")
+            setValidationError("Choose a book, enter a title, and use a chapter number of 1 or greater.")
             return
         }
 
@@ -155,9 +155,9 @@ export default function ChapterEditorPage() {
 
     if (studioBook) return (
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto">
-            <h2 className="text-2xl font-semibold">This novel uses the manuscript studio</h2>
+            <h2 className="text-2xl font-semibold">This book is written in the studio</h2>
             <p>Chapters are edited and published from its manuscript. This copy is read-only; any recovered local writing is available to copy below.</p>
-            <a className="inline-flex min-h-11 items-center rounded-xl bg-neutral-900 px-4 text-sm font-medium text-white" href={studioBook.studio_manuscript_id && !studioBook.studio_manuscript_archived ? `/studio/manuscripts/${studioBook.studio_manuscript_id}` : "/studio"}>{studioBook.studio_manuscript_archived ? "Restore from manuscript library" : "Open manuscript studio"}</a>
+            <a className="inline-flex min-h-11 items-center rounded-xl bg-neutral-900 px-4 text-sm font-medium text-white" href={studioBook.studio_manuscript_id && !studioBook.studio_manuscript_archived ? `/studio/manuscripts/${studioBook.studio_manuscript_id}` : "/studio"}>{studioBook.studio_manuscript_archived ? "Restore from your books" : "Open book in the studio"}</a>
             {form.content_md && <textarea aria-label="Saved or recovered chapter Markdown" readOnly value={form.content_md} rows={16} className="w-full rounded-lg border border-neutral-300 p-4 font-mono text-sm" />}
         </div>
     )
@@ -203,7 +203,7 @@ export default function ChapterEditorPage() {
             <details className="publishing-details" open={!isEditMode}>
                 <summary>Chapter details</summary>
                 <div className="publishing-fields">
-                <FormField label="Novel" htmlFor="chapter-book" required>
+                <FormField label="Book" htmlFor="chapter-book" required>
                     <Select
                         id="chapter-book"
                         value={form.book_id}

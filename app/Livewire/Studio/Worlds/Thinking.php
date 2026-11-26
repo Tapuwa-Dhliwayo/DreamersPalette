@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Studio\Worlds;
 
+use App\Livewire\Concerns\OffersUndoArchive;
 use App\Livewire\Forms\Worlds\ComparisonForm;
 use App\Livewire\Forms\Worlds\RelationshipForm;
 use App\Models\World;
@@ -15,6 +16,8 @@ use Livewire\Component;
 #[Layout('layouts.studio')]
 class Thinking extends Component
 {
+    use OffersUndoArchive;
+
     public World $world;
 
     public RelationshipForm $relationshipForm;
@@ -49,6 +52,7 @@ class Thinking extends Component
         $this->authorize('view', $world);
         abort_unless(in_array($this->section, ['relationships', 'comparisons'], true), 404);
         $this->world = $world;
+        auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => $this->section]);
     }
 
     private function records(?string $section = null)
@@ -198,7 +202,11 @@ class Thinking extends Component
     public function archiveRecord(int $id, int $revision, bool $archive): void
     {
         $this->authorize('update', $this->world);
-        $this->records()->withTrashed()->findOrFail($id)->setArchived($archive, auth()->id(), $revision);
+        $record = $this->records()->withTrashed()->findOrFail($id);
+        $record->setArchived($archive, auth()->id(), $revision);
+        if ($archive) {
+            $this->offerUndo($record->refresh(), 'archiveRecord', [$id, $record->revision, false]);
+        }
         $this->selected = $archive ? null : $id;
         if (! $archive) {
             $this->archived = false;
@@ -238,6 +246,7 @@ class Thinking extends Component
         }
 
         return view('livewire.studio.worlds.thinking', [
+            'archivedCount' => $this->records()->onlyTrashed()->count(),
             'records' => $records,
             'record' => $record,
             'catalogue' => $catalogue,

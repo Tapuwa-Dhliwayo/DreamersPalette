@@ -24,7 +24,7 @@ window.addEventListener("load", () => {
 
 ReactDOM.createRoot(document.getElementById("root")).render(
     <React.StrictMode>
-        <Suspense fallback={<div>Loading...</div>}>
+        <Suspense fallback={null}>
             <>
                 <RouterProvider router={router} />
                 <Analytics />

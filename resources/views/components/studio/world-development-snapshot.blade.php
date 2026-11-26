@@ -1,5 +1,5 @@
 @props(['snapshot', 'manuscript' => null, 'draft' => null])
-@foreach(['entries' => 'Encyclopedia', 'people' => 'Characters', 'events' => 'Timeline', 'arcs' => 'Arcs', 'alignments' => 'Alignment charts', 'relationships' => 'Relationships', 'comparisons' => 'Comparisons', 'maps' => 'Maps', 'calendars' => 'Calendars', 'investigations' => 'Investigations', 'knowledge' => 'Knowledge'] as $group => $label)
+@foreach(['entries' => 'Encyclopedia', 'people' => 'Characters', 'events' => 'Timeline', 'arcs' => 'Arcs', 'alignments' => 'Alignment charts', 'relationships' => 'Relationships', 'comparisons' => 'Comparisons', 'maps' => 'Maps', 'calendars' => 'Calendars', 'investigations' => 'Open questions', 'knowledge' => 'Who knows what'] as $group => $label)
     @if(count($snapshot[$group] ?? []))
         <details class="world-rule-details"><summary>{{ $label }} · {{ count($snapshot[$group]) }}</summary>
             @foreach($snapshot[$group] as $record)
@@ -47,7 +47,7 @@
                         @foreach($record['knowers'] as $knower)
                         <h4>{{ $knower['name'] }} · {{ $knower['event_title'] ?: 'Not dated' }}</h4><x-studio.markdown :text="$knower['belief']" />
                         @endforeach
-                        <p>Reader reveal: {{ $record['reveal_chapter']['title'] ?? 'Not scheduled' }}</p>
+                        <p>When readers learn it: {{ $record['reveal_chapter']['title'] ?? 'Not scheduled' }}</p>
                     @endif
                     @if($group === 'calendars')
                         @foreach($record['months'] as $month)<p>{{ $month['name'] }} · {{ $month['days'] }} days</p>

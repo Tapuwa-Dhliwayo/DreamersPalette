@@ -26,11 +26,11 @@
         <div class="comparison-controls">
             <flux:input label="Find comparison" icon="magnifying-glass" wire:model.live.debounce.250ms="search" />
             <flux:select label="Comparison" wire:model.live.number="selected" :disabled="$records->isEmpty()">@if($records->isEmpty())<option value="">No comparisons</option>@endif@foreach($records as $listed)<option value="{{ $listed->id }}">{{ $listed->title }}</option>@endforeach</flux:select>
-            <flux:select label="Show" wire:model.live.boolean="archived"><option value="false">Active</option><option value="true">Archived</option></flux:select>
+            <x-studio.archived-link :count="$archivedCount" :archived="$archived" />
         </div>
         @if($record)
             <div class="world-entry-heading"><h2>{{ $record->title }}</h2>@can('update', $world)<div class="studio-heading-actions">@if(!$record->trashed())<flux:button size="sm" icon="pencil-square" wire:click="edit({{ $record->id }})">Edit comparison</flux:button>@endif<flux:button size="sm" :icon="$record->trashed() ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveRecord({{ $record->id }}, {{ $record->revision }}, {{ $record->trashed() ? 'false' : 'true' }})">{{ $record->trashed() ? 'Restore' : 'Archive' }}</flux:button></div>@endcan</div>
-            @if($record->trashed())<p class="studio-alert">Archived. Finished drafts retain their saved copy.</p>@endif
+            @if($record->trashed())<p class="studio-alert">Archived. Saved book versions keep their own copy.</p>@endif
             <p class="comparison-summary">{{ count($record->subjects) }} subjects · {{ count($record->criteria) }} criteria</p>
             <div class="comparison-desktop comparison-scroll" role="region" aria-label="{{ $record->title }} comparison" tabindex="0">
                 <table class="world-comparison"><thead><tr><th scope="col">Subject</th>@foreach($record->criteria as $criterion)<th scope="col">{{ $criterion }}</th>@endforeach</tr></thead><tbody>

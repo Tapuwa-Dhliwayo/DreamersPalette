@@ -8,9 +8,11 @@ use App\Services\ManuscriptDraftService;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.studio')]
+#[Title('Restore version')]
 class RestoreDraft extends Component
 {
     public Manuscript $manuscript;

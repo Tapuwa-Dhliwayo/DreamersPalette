@@ -10,10 +10,12 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 use Throwable;
 
 #[Layout('layouts.studio')]
+#[Title('Export')]
 class Compile extends Component
 {
     public Manuscript $manuscript;

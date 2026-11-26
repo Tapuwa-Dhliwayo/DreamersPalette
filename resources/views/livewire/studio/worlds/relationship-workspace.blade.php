@@ -5,7 +5,6 @@
     <div class="relationships-filters">
         <flux:input label="Search connections" icon="magnifying-glass" wire:model.live.debounce.250ms="search" :disabled="$editing" />
         <flux:select label="Connected to" wire:model.live="subjectFilter" :disabled="$editing"><option value="">All subjects</option>@foreach($catalogue as $subject)<option value="{{ $subject['key'] }}">{{ $subject['name'] }} · {{ $subject['type'] }}</option>@endforeach</flux:select>
-        <flux:select label="Show" wire:model.live.boolean="archived" :disabled="$editing"><option value="false">Active</option><option value="true">Archived</option></flux:select>
     </div>
     @if($notice)<p class="development-notice" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
@@ -21,6 +20,7 @@
                 @empty
                     <x-studio.empty-state icon="share" title="No connections">{{ $search || $subjectFilter ? 'No relationships match these filters.' : 'Connect two subjects, describe their relationship, and choose whether it has a direction or is mutual.' }}</x-studio.empty-state>
                 @endforelse
+                <x-studio.archived-link :count="$archivedCount" :archived="$archived" :disabled="$editing" />
             </section>
         </div>
         <aside id="relationship-inspector" x-ref="relationshipInspector" tabindex="-1" class="relationship-inspector" aria-label="Connection details">
@@ -41,7 +41,7 @@
                 </form>
             @elseif($record)
                 <div class="relationship-inspector-heading"><h2>Connection details</h2>@can('update', $world)<div class="studio-heading-actions">@if(!$record->trashed())<flux:button size="sm" icon="pencil-square" wire:click="edit({{ $record->id }})">Edit</flux:button>@endif<flux:button size="sm" :icon="$record->trashed() ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveRecord({{ $record->id }}, {{ $record->revision }}, {{ $record->trashed() ? 'false' : 'true' }})">{{ $record->trashed() ? 'Restore' : 'Archive' }}</flux:button></div>@endcan</div>
-                @if($record->trashed())<p class="studio-alert">Archived. Finished drafts retain their saved copy.</p>@endif
+                @if($record->trashed())<p class="studio-alert">Archived. Saved book versions keep their own copy.</p>@endif
                 <div class="relationship-endpoints"><x-studio.world-subject :world="$world" :catalogue="$catalogue" :subject-key="$record->source_key" :name="$record->source_name" /><span aria-label="{{ $record->is_mutual ? 'mutual' : 'to' }}">{{ $record->is_mutual ? '↔' : '→' }}</span><x-studio.world-subject :world="$world" :catalogue="$catalogue" :subject-key="$record->target_key" :name="$record->target_name" /></div>
                 <p class="relationship-description">{{ $record->displayLabel() }}</p>
                 <dl class="relationship-facts"><div><dt>Direction</dt><dd>{{ $record->is_mutual ? 'Mutual · both subjects' : 'From '.$record->source_name.' to '.$record->target_name }}</dd></div>@if($record->period)<div><dt>When this applies</dt><dd>{{ $record->period }}</dd></div>@endif @if($record->is_dependency)<div><dt>Dependency</dt><dd>{{ $record->source_name }} depends on {{ $record->target_name }}</dd></div>@endif</dl>

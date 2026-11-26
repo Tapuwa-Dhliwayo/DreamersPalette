@@ -1,0 +1,101 @@
+/* World group bar */
+.world-bar {
+    display:flex;
+    flex-shrink:0;
+    align-items:center;
+    gap:2px;
+    padding:6px 16px;
+    border-bottom:1px solid var(--studio-line);
+}
+.world-bar-home {
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:6px 8px;
+    border-radius:8px;
+    color:var(--studio-ink);
+    font-size:13px;
+    font-weight:600;
+    white-space:nowrap;
+    max-width:14rem;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    cursor:pointer;
+}
+.world-bar-home:hover, .world-bar-home[aria-expanded=true] { background:var(--studio-surface); }
+.world-bar-divider { width:1px; height:20px; margin:0 6px; background:var(--studio-line); flex-shrink:0; }
+.world-bar-groups { display:flex; align-items:center; gap:2px; }
+.world-bar-group.is-active { background:var(--studio-selected-fill); color:var(--studio-accent); }
+.world-bar-mobile { display:none; margin-left:auto; }
+[data-flux-menu-item].is-active { color:var(--studio-accent); font-weight:600; }
+@media (max-width:639px) {
+    .world-bar { padding:6px 12px; }
+    .world-bar-divider, .world-bar-groups { display:none; }
+    .world-bar-mobile { display:block; }
+    .world-bar-home { max-width:60%; }
+}
+
+/* World home */
+/* Studio pages scroll inside their own main (the frame is fixed-height); the side padding centres a 1100px column and keeps the scrollbar at the frame edge. */
+.world-home { display:grid; align-content:start; gap:1.5rem; width:100%; flex:1; min-height:0; overflow-y:auto; padding:1.5rem max(1rem, calc((100% - 1100px) / 2)) 3rem; }
+.world-home-heading { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:1rem; }
+.world-home-heading h1 { font-family:ui-serif,Georgia,serif; font-size:1.75rem; line-height:1.2; }
+.world-home-heading p { color:var(--studio-muted, #6b7280); max-width:60ch; margin-top:.35rem; }
+.world-home-columns { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:1.5rem; align-items:start; }
+.world-home-section h2 { font-size:.8rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--studio-muted, #6b7280); margin-bottom:.5rem; }
+.world-home-list { display:grid; border:1px solid var(--studio-line); border-radius:10px; overflow:hidden; background:#fff; }
+.world-home-list > * + * { border-top:1px solid var(--studio-line); }
+.world-home-row { display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; padding:.55rem .85rem; font-size:14px; }
+a.world-home-row:hover { background:var(--studio-surface); }
+.world-home-row > span { min-width:0; }
+.world-home-label { flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media(max-width:640px) { .world-home-row:has(.world-home-label) { flex-direction:column; align-items:stretch; gap:.15rem; } }
+.world-home-row small { color:var(--studio-muted, #6b7280); white-space:nowrap; font-size:12px; }
+.world-home-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.world-home-group { border:1px solid var(--studio-line); border-radius:10px; background:#fff; overflow:hidden; }
+.world-home-group h3 { display:flex; align-items:center; gap:.5rem; padding:.6rem .85rem; font-size:14px; font-weight:600; border-bottom:1px solid var(--studio-line); background:var(--studio-surface); }
+.world-home-tool { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.5rem .85rem; font-size:14px; }
+.world-home-tool:hover { background:var(--studio-surface); }
+.world-home-tool .count { font-variant-numeric:tabular-nums; font-size:13px; color:var(--studio-muted, #6b7280); }
+.world-home-tool .count.is-empty { color:var(--studio-accent); font-weight:600; }
+@media (max-width:760px) {
+    .world-home-columns { grid-template-columns:1fr; }
+}
+
+/* World search */
+.world-search { position:relative; width:100%; }
+.world-search-results { position:absolute; z-index:30; inset-inline:0; top:calc(100% + 4px); border:1px solid var(--studio-border); border-radius:10px; background:#fff; box-shadow:0 8px 24px rgb(0 0 0 / .12); max-height:22rem; overflow:auto; }
+.world-search-results a { display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; padding:.5rem .85rem; font-size:14px; }
+.world-search-results a:hover, .world-search-results a:focus-visible, .world-search-results a:first-child { background:var(--studio-surface); }
+.world-search-results small { color:var(--studio-muted, #6b7280); font-size:12px; white-space:nowrap; }
+.world-search-results p { padding:.6rem .85rem; font-size:14px; color:var(--studio-muted, #6b7280); }
+
+/* Sandbox start */
+.sandbox-begin { display:grid; gap:1.5rem; max-width:760px; width:100%; margin:0 auto; padding:1.5rem 1rem 3rem; align-content:start; overflow:auto; }
+.sandbox-begin h2 { font-family:ui-serif,Georgia,serif; font-size:1.5rem; line-height:1.25; }
+.sandbox-begin-form { display:grid; gap:.75rem; }
+.sandbox-begin-chips { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; font-size:13px; }
+.sandbox-chip { display:inline-flex; align-items:center; gap:.25rem; padding:.15rem .25rem .15rem .6rem; border-radius:999px; background:var(--studio-selected-fill); color:var(--studio-accent); }
+.sandbox-chip button { width:22px; height:22px; border-radius:50%; line-height:1; }
+.sandbox-chip button:hover { background:rgb(0 0 0 / .08); }
+.sandbox-begin-options > summary { cursor:pointer; font-size:14px; padding:.25rem 0; }
+.sandbox-begin-options-body { display:grid; gap:.75rem; padding-top:.5rem; }
+.sandbox-sessions h2 { font-size:.8rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; font-family:inherit; color:var(--studio-muted, #6b7280); margin-bottom:.5rem; }
+.sandbox-session-row { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; width:100%; padding:.6rem .85rem; text-align:left; font-size:14px; }
+.sandbox-session-row:hover { background:var(--studio-surface); }
+.sandbox-session-row strong { font-weight:600; }
+.sandbox-session-row small { color:var(--studio-muted, #6b7280); font-size:12px; white-space:nowrap; }
+.sandbox-session-title { font-family:ui-serif,Georgia,serif; font-size:17px; font-weight:600; padding:0 .5rem; max-width:26rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Sandbox start: compact "Add" control sitting in the chip row. */
+.sandbox-add { position:relative; }
+.sandbox-add-button { display:inline-flex; align-items:center; gap:.2rem; padding:.2rem .6rem; border:1px dashed var(--studio-border); border-radius:999px; color:var(--studio-accent); font-size:13px; }
+.sandbox-add-button:hover { background:var(--studio-selected-fill); }
+.sandbox-add-menu { position:absolute; z-index:30; top:calc(100% + 4px); left:0; width:min(20rem,calc(100vw - 2rem)); padding:.4rem; border:1px solid var(--studio-border); border-radius:10px; background:#fff; box-shadow:0 8px 24px rgb(0 0 0 / .12); }
+.sandbox-add-menu input { width:100%; padding:.35rem .5rem; border:1px solid var(--studio-border); border-radius:6px; font-size:14px; }
+.sandbox-add-menu ul { max-height:14rem; overflow:auto; margin-top:.3rem; }
+.sandbox-add-menu li button { display:flex; width:100%; justify-content:space-between; gap:.75rem; padding:.4rem .5rem; border-radius:6px; font-size:14px; text-align:left; }
+.sandbox-add-menu li button:hover, .sandbox-add-menu li button:focus-visible { background:var(--studio-surface); }
+.sandbox-add-menu small { color:var(--studio-muted, #6b7280); font-size:12px; white-space:nowrap; }
+.sandbox-begin-actions { display:flex; align-items:center; gap:1rem; }
+.sandbox-begin-actions .sandbox-text-action { display:inline-flex; align-items:center; gap:.35rem; white-space:nowrap; }

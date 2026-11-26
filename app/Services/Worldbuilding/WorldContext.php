@@ -43,7 +43,7 @@ class WorldContext
             'person' => 'people','entry' => 'entries','event' => 'timeline','arc' => 'arcs','alignment' => 'alignments','relationship' => 'relationships','comparison' => 'comparisons', 'calendar' => 'calendars','investigation' => 'investigations','knowledge' => 'knowledge',default => $kind,
         };
         $route = match ($kind) {
-            'calendar' => 'studio.world.calendars', 'system' => 'studio.world', 'map' => 'studio.world.maps', 'relationship','comparison' => 'studio.world.thinking', 'knowledge','investigation' => 'studio.world.reasoning', default => 'studio.world.develop',
+            'calendar' => 'studio.world.calendars', 'system' => 'studio.world.magic', 'map' => 'studio.world.maps', 'relationship','comparison' => 'studio.world.thinking', 'knowledge','investigation' => 'studio.world.reasoning', default => 'studio.world.develop',
         };
 
         return route($route, ['world' => $world, 'section' => $section, $kind === 'system' ? 'system' : 'selected' => $id]);

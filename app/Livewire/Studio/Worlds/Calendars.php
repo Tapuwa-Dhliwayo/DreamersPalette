@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Studio\Worlds;
 
+use App\Livewire\Concerns\OffersUndoArchive;
 use App\Livewire\Forms\Worlds\CalendarDateForm;
 use App\Livewire\Forms\Worlds\CalendarForm;
 use App\Models\World;
@@ -16,6 +17,8 @@ use Livewire\Component;
 #[Layout('layouts.studio')]
 class Calendars extends Component
 {
+    use OffersUndoArchive;
+
     public World $world;
 
     public CalendarForm $form;
@@ -46,6 +49,7 @@ class Calendars extends Component
     {
         $this->authorize('view', $world);
         $this->world = $world;
+        auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => 'calendars']);
         $selected = $this->selected ?? $this->world->calendars()->value('id');
         if ($selected) {
             $this->select($selected);
@@ -182,7 +186,11 @@ class Calendars extends Component
     public function archiveRecord(int $id, int $revision, bool $archive): void
     {
         $this->authorize('update', $this->world);
-        $this->world->calendars()->withTrashed()->findOrFail($id)->setArchived($archive, auth()->id(), $revision);
+        $calendar = $this->world->calendars()->withTrashed()->findOrFail($id);
+        $calendar->setArchived($archive, auth()->id(), $revision);
+        if ($archive) {
+            $this->offerUndo($calendar->refresh(), 'archiveRecord', [$id, $calendar->revision, false]);
+        }
         $this->selected = null;
         if (! $archive) {
             $this->archived = false;
@@ -195,6 +203,6 @@ class Calendars extends Component
     {
         $this->authorize('view', $this->world);
 
-        return view('livewire.studio.worlds.calendars', ['calendars' => $this->world->calendars()->when($this->archived, fn ($query) => $query->onlyTrashed())->get(), 'calendar' => $this->selected ? $this->world->calendars()->withTrashed()->findOrFail($this->selected) : null, 'events' => $this->world->events()->get(), 'datedEvents' => $this->selected ? $this->world->events()->where('calendar_id', $this->selected)->reorder('calendar_day')->get() : collect()]);
+        return view('livewire.studio.worlds.calendars', ['archivedCount' => $this->world->calendars()->onlyTrashed()->count(), 'calendars' => $this->world->calendars()->when($this->archived, fn ($query) => $query->onlyTrashed())->get(), 'calendar' => $this->selected ? $this->world->calendars()->withTrashed()->findOrFail($this->selected) : null, 'events' => $this->world->events()->get(), 'datedEvents' => $this->selected ? $this->world->events()->where('calendar_id', $this->selected)->reorder('calendar_day')->get() : collect()]);
     }
 }

@@ -1,7 +1,7 @@
 @if($canonReview)
     @php($structureCounts=$canonReview['structure_counts'] ?? [])
     <p class="sandbox-structure-headline">Changes in this review: {{ $structureCounts['event'] ?? 0 }} events · {{ $structureCounts['arc'] ?? 0 }} arcs · {{ $structureCounts['beats'] ?? 0 }} beats · {{ $structureCounts['participants'] ?? 0 }} participant links · {{ $structureCounts['placements'] ?? 0 }} placements · {{ $structureCounts['rules'] ?? 0 }} rules</p>
-    <p class="sandbox-notice">Review {{ count($canonReview['changes']) }} {{ count($canonReview['changes']) === 1 ? 'record change' : 'record changes' }}. Acceptance updates the live world, not finished drafts or published prose.</p>
+    <p class="sandbox-notice">Review {{ count($canonReview['changes']) }} {{ count($canonReview['changes']) === 1 ? 'record change' : 'record changes' }}. Acceptance updates the live world, not saved versions or published prose.</p>
     <nav class="sandbox-review-jump" aria-label="Proposed records">@foreach($canonReview['changes'] as $listedChange)<a href="#review-change-{{ $listedChange['idea_id'] }}">{{ $listedChange['title'] }}</a>@endforeach</nav>
     @foreach($canonReview['changes'] as $change)
         <section id="review-change-{{ $change['idea_id'] }}" class="sandbox-review-change">

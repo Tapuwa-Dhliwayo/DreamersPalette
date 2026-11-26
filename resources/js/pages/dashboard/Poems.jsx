@@ -3,6 +3,7 @@ import { can } from "@/services/authService"
 import { formatDate } from "@/utils/formatDate"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import PoetryTabs from "@/components/dashboard/PoetryTabs"
 import PublishingEmptyState from "@/components/dashboard/PublishingEmptyState"
 import Button from "@/components/ui/Button"
 import Select from "@/components/ui/Select"
@@ -116,13 +117,9 @@ export default function Poems() {
     return (
         <ListPanel>
             <ListPanelHeader>
-                <header className="flex items-center justify-between gap-4">
-                    <div>
-                        <h2 className="text-2xl font-semibold tracking-tight">Poems</h2>
-                        <p className="mt-1 text-sm text-neutral-600">Write, organize, and publish individual pieces.</p>
-                    </div>
-                    {canCreate && <Button onClick={() => navigate(DASHBOARD_ROUTES.POEM_NEW)}>New Poem</Button>}
-                </header>
+                <PoetryTabs>
+                    {canCreate && <Button size="sm" onClick={() => navigate(DASHBOARD_ROUTES.POEM_NEW)}>New poem</Button>}
+                </PoetryTabs>
 
                 <ContentListToolbar
                     search={list.search}
@@ -132,6 +129,7 @@ export default function Poems() {
                     selectedCount={list.selectedIds.length}
                     pending={pending}
                     onBulkPublish={canPublish ? () => setPublishTargets(selectedItems.filter((item) => item.capabilities?.publish && !item.is_published)) : undefined}
+                    onBulkUnpublish={canPublish ? () => setPublishTargets(selectedItems.filter((item) => item.capabilities?.publish && item.is_published)) : undefined}
                     onBulkArchive={canArchive ? () => setArchiveTargets(selectedItems.filter((item) => item.capabilities?.archive)) : undefined}
                 >
                     <label className="w-full text-sm font-medium text-neutral-700 md:w-56">
@@ -156,12 +154,12 @@ export default function Poems() {
                     <PublishingEmptyState>
                         <h3 className="text-lg font-medium">No poems found</h3>
                         <p className="mt-2 text-sm text-neutral-600">Adjust the filters or begin a new poem.</p>
-                        {canCreate && <Button className="mt-5" onClick={() => navigate(DASHBOARD_ROUTES.POEM_NEW)}>Write a Poem</Button>}
+                        {canCreate && <Button className="mt-5" onClick={() => navigate(DASHBOARD_ROUTES.POEM_NEW)}>New poem</Button>}
                     </PublishingEmptyState>
                 )}
 
                 {!loading && list.filteredItems.length > 0 && (
-                    <ContentList selectable={canPublish || canArchive} items={list.visibleItems} selectedIds={list.selectedIds} onToggleAll={list.toggleAll}>
+                    <ContentList selectable={canPublish || canArchive} noun="poem" total={list.filteredItems.length} items={list.visibleItems} selectedIds={list.selectedIds} onToggleAll={list.toggleAll}>
                         {list.visibleItems.map((poem) => (
                             <ContentListRow
                                 key={poem.id}

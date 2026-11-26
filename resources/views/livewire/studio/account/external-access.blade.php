@@ -1,10 +1,10 @@
 <div>
     <x-studio.header active="account" />
     <main id="studio-main" class="manuscript-library account-settings">
-        <h1 class="studio-page-title">Account</h1>
+        <h1 class="studio-page-title">Settings</h1>
         <x-studio.account-nav current="connections" />
         @if(!$enabled)
-            <div class="ext-notice"><flux:callout icon="information-circle">External access is not enabled on this site.</flux:callout></div>
+            <div class="ext-notice"><flux:callout icon="information-circle">Access for outside apps is not enabled on this site.</flux:callout></div>
         @else
             @if($notice)<div class="ext-notice" wire:dirty.remove.flex><flux:callout variant="success" icon="check-circle" role="status">{{ $notice }}</flux:callout></div>@endif
             <section class="ext-section" aria-labelledby="ext-connect">
@@ -26,7 +26,7 @@
                 <flux:text size="sm">Nothing is readable until you select it. This applies to every connected client and changes take effect on their next request.</flux:text>
                 @php($groups = [
                     ['world', 'Worlds', 'worlds', 'worldWorkspace', 'Include sandbox exercises'],
-                    ['manuscript', 'Manuscripts', 'manuscripts', null, null],
+                    ['manuscript', 'Books', 'manuscripts', null, null],
                     ['collection', 'Poetry collections', 'collections', 'collectionWorkspace', 'Include private analyses and notes'],
                     ['poem', 'Uncollected poems', 'poems', null, null],
                 ])

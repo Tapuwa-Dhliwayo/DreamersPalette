@@ -7,8 +7,10 @@ use App\Livewire\Forms\Studio\ChapterForm;
 use App\Livewire\Forms\Studio\FinishDraftForm;
 use App\Livewire\Forms\Studio\ReferenceForm;
 use App\Livewire\Forms\Worlds\EntryForm;
+use App\Models\Book;
 use App\Models\ChapterReference;
 use App\Models\Manuscript;
+use App\Models\ManuscriptRelease;
 use App\Models\World;
 use App\Models\WorldEntryType;
 use App\Services\ManuscriptDraftService;
@@ -72,6 +74,10 @@ class Workspace extends Component
         $this->chapterId ??= $manuscript->chapters()->value('id');
         if ($this->chapterId) {
             $manuscript->chapters()->whereKey($this->chapterId)->firstOrFail();
+        }
+        // The Publish page links here with ?save=1 when there is no saved version to publish yet.
+        if (request()->boolean('save') && Auth::user()->can('finish', $manuscript)) {
+            $this->beginFinish($manuscript->working_draft_number);
         }
     }
 
@@ -342,6 +348,15 @@ class Workspace extends Component
             'draft_number' => $this->manuscript->working_draft_number, 'manuscript_revision' => $this->manuscript->revision];
     }
 
+    private function publishedDraftId(): ?int
+    {
+        if (! $this->manuscript->book_id || ! Book::whereKey($this->manuscript->book_id)->where('is_published', true)->exists()) {
+            return null;
+        }
+
+        return ManuscriptRelease::where('manuscript_id', $this->manuscript->id)->latest('number')->value('draft_id');
+    }
+
     public function render()
     {
         $this->authorize('view', $this->manuscript);
@@ -361,6 +376,7 @@ class Workspace extends Component
             'initialChapter' => $this->chapterPayload(),
             'archivedChapterRows' => $this->manuscript->chapters()->onlyTrashed()->get(),
             'chapters' => $this->manuscript->chapters()->get(['id', 'manuscript_id', 'title', 'position', 'summary_md', 'updated_at']),
+            'publishedDraftId' => $this->publishedDraftId(),
             'drafts' => $this->manuscript->drafts()->withCount('chapters')->with('creator:id,name')->get(),
             'selectedDraft' => $selectedDraft,
             'currentChapters' => $selectedDraft ? $this->manuscript->chapters()->get()->keyBy('id') : collect(),

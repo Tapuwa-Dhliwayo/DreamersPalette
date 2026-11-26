@@ -1,7 +1,7 @@
 <div>
     <x-studio.header active="account" />
     <main id="studio-main" class="manuscript-library account-settings">
-        <h1 class="studio-page-title">Account</h1>
+        <h1 class="studio-page-title">Settings</h1>
         <x-studio.account-nav current="profile" />
         <form wire:submit="save" class="studio-form">
             <flux:heading size="lg">Profile</flux:heading>

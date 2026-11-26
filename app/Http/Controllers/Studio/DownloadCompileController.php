@@ -14,8 +14,8 @@ class DownloadCompileController extends Controller
     {
         Gate::authorize('export', $manuscript);
         $export = ManuscriptCompile::where('manuscript_id', $manuscript->id)->where('created_by', auth()->id())->findOrFail($compile);
-        abort_unless($export->status === 'ready' && $export->expires_at->isFuture(), 410, 'This export expired. Compile a new copy.');
-        abort_unless($export->path && Storage::disk('local')->exists($export->path), 410, 'This export is no longer available. Compile a new copy.');
+        abort_unless($export->status === 'ready' && $export->expires_at->isFuture(), 410, 'This export expired. Export a new copy.');
+        abort_unless($export->path && Storage::disk('local')->exists($export->path), 410, 'This export is no longer available. Export a new copy.');
 
         return Storage::disk('local')->download($export->path, $export->filename, ['Content-Type' => match ($export->format) {
             'pdf' => 'application/pdf', 'review' => 'application/zip', default => 'text/markdown; charset=UTF-8'

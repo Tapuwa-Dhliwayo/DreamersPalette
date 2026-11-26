@@ -25,7 +25,7 @@
     @elseif($preview)
         <div class="sandbox-import-summary">
             <p><strong>{{ $importRecord->title }}</strong> · {{ ucfirst(str_replace('_', ' ', $preview['deliverable'])) }}</p>
-            <p>Saved to: {{ $preview['creates_exercise'] ? 'New exercise: '.$preview['exercise_title'] : 'Exercise: '.$preview['exercise_title'] }}</p>
+            <p>Saved to: {{ $preview['creates_exercise'] ? 'New session: '.$preview['exercise_title'] : 'Session: '.$preview['exercise_title'] }}</p>
             @if($origin)<p class="sandbox-help">Reported by the sender, not verified: {{ $origin }}</p>@endif
         </div>
         <ol class="sandbox-import-items">

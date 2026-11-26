@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
 import { can } from "@/services/authService";
 
 export default function ProtectedRoute({
@@ -10,9 +11,9 @@ export default function ProtectedRoute({
 
     if (loading)
         return (
-            <p role="status" className="p-6 text-sm">
-                Checking your session…
-            </p>
+            <div role="status" aria-busy="true">
+                <DashboardSkeleton />
+            </div>
         );
     if (error)
         return (

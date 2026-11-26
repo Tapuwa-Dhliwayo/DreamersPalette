@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Studio\Worlds;
 
+use App\Livewire\Concerns\OffersUndoArchive;
 use App\Livewire\Forms\Worlds\MapForm;
 use App\Models\World;
 use App\Models\WorldMap;
@@ -19,6 +20,7 @@ use Throwable;
 #[Layout('layouts.studio')]
 class Maps extends Component
 {
+    use OffersUndoArchive;
     use WithFileUploads;
 
     public World $world;
@@ -44,6 +46,7 @@ class Maps extends Component
     {
         $this->authorize('view', $world);
         $this->world = $world;
+        auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => 'maps']);
     }
 
     public function select(int $id): void
@@ -165,7 +168,11 @@ class Maps extends Component
     public function archiveRecord(int $id, int $revision, bool $archive): void
     {
         $this->authorize('update', $this->world);
-        $this->world->maps()->withTrashed()->findOrFail($id)->setArchived($archive, auth()->id(), $revision);
+        $map = $this->world->maps()->withTrashed()->findOrFail($id);
+        $map->setArchived($archive, auth()->id(), $revision);
+        if ($archive) {
+            $this->offerUndo($map->refresh(), 'archiveRecord', [$id, $map->revision, false]);
+        }
         $this->selected = $archive ? null : $id;
         $this->version = null;
         if (! $archive) {
@@ -190,6 +197,6 @@ class Maps extends Component
         $retained = $this->editingId ? collect($this->world->maps()->find($this->editingId)?->pins ?? [])->pluck('entry_id')->filter()->all() : [];
         $locations = $this->world->entries()->withTrashed()->whereHas('type', fn ($query) => $query->where('key', 'location'))->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', $retained))->get();
 
-        return view('livewire.studio.worlds.maps', ['maps' => $maps, 'map' => $map, 'viewMap' => $viewMap, 'locations' => $locations]);
+        return view('livewire.studio.worlds.maps', ['archivedCount' => $this->world->maps()->onlyTrashed()->count(), 'maps' => $maps, 'map' => $map, 'viewMap' => $viewMap, 'locations' => $locations]);
     }
 }

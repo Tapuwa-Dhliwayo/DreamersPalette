@@ -1,0 +1,17 @@
+.archived-link { margin-top: .5rem; font-size: .8125rem; }
+.archived-link:empty { display: none; }
+.archived-link button { color: var(--color-zinc-500, #71717a); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; cursor: pointer; }
+.archived-link button:hover { color: inherit; }
+.archived-link button:disabled { opacity: .5; cursor: default; }
+
+.studio-library-record { transition: background-color .15s; }
+.studio-library-record:hover, .studio-library-record:focus-within { background: color-mix(in oklab, currentColor 5%, transparent); }
+.studio-library-record .record-open { font-size: .8125rem; font-weight: 500; opacity: .6; white-space: nowrap; }
+.studio-library-record:hover .record-open, .studio-library-record:focus-within .record-open { opacity: 1; }
+.studio-library-record .record-menu { flex: none; }
+@media (max-width: 640px) {
+    .studio-library-record { position: relative; }
+    .studio-library-record .record-menu { position: absolute; top: 8px; right: 0; margin: 0; }
+    .studio-library-record .record-open { display: none; }
+    .studio-library-record .manuscript-book { padding-right: 44px; }
+}

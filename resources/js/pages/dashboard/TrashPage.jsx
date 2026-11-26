@@ -107,7 +107,7 @@ export default function TrashPage() {
             {!loading && Object.entries(groupedItems).map(([type, typeItems]) => (
                 <section key={type} className="space-y-3">
                     <h3 className="text-sm font-semibold capitalize text-neutral-700">
-                        {type === "book" ? "Novels" : `${type}s`}
+                        {type === "book" ? "Books" : `${type}s`}
                     </h3>
                     <div className="divide-y divide-neutral-200 border-y border-neutral-200">
                         {typeItems.map((item) => (

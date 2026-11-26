@@ -12,6 +12,7 @@ use App\Livewire\Studio\Manuscripts\RestoreDraft;
 use App\Livewire\Studio\Manuscripts\ReviewAccess;
 use App\Livewire\Studio\Worlds\Calendars;
 use App\Livewire\Studio\Worlds\Development;
+use App\Livewire\Studio\Worlds\Home;
 use App\Livewire\Studio\Worlds\Index;
 use App\Livewire\Studio\Worlds\Maps;
 use App\Livewire\Studio\Worlds\Reasoning;
@@ -42,7 +43,7 @@ class FeatureScope
                 'studio.world.reasoning' => 'world.reasoning',
                 'studio.world.calendars' => 'world.calendars',
                 'studio.world.maps', 'studio.world.map.image' => 'world.maps',
-                'studio.world', 'studio.worlds' => 'world.systems',
+                'studio.world', 'studio.world.magic', 'studio.worlds' => 'world.systems',
                 'studio.manuscript' => 'manuscripts.writing',
                 'studio.compile', 'studio.compile.download' => 'manuscripts.compile',
                 'studio.manuscript.publishing' => 'manuscripts.publishing',
@@ -94,7 +95,7 @@ class FeatureScope
             Reasoning::class => 'world.reasoning',
             Calendars::class => 'world.calendars',
             Maps::class => 'world.maps',
-            Workspace::class, Index::class => 'world.systems',
+            Workspace::class, Home::class, Index::class => 'world.systems',
             \App\Livewire\Studio\Manuscripts\Workspace::class => 'manuscripts.writing',
             Compile::class => 'manuscripts.compile',
             Publishing::class => 'manuscripts.publishing',

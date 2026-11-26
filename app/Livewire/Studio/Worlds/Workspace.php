@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Studio\Worlds;
 
+use App\Livewire\Concerns\OffersUndoArchive;
 use App\Livewire\Forms\Worlds\CaseForm;
 use App\Livewire\Forms\Worlds\LinkForm;
 use App\Livewire\Forms\Worlds\RuleForm;
@@ -22,6 +23,8 @@ use Livewire\Component;
 #[Layout('layouts.studio')]
 class Workspace extends Component
 {
+    use OffersUndoArchive;
+
     public World $world;
 
     public bool $archivedSystems = false;
@@ -87,6 +90,7 @@ class Workspace extends Component
     {
         $this->authorize('view', $world);
         $this->world = $world;
+        auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => 'magic']);
         $this->systemId ??= $world->systems()->value('id');
         if ($this->systemId) {
             $this->system();
@@ -336,7 +340,11 @@ class Workspace extends Component
     public function archiveSystem(int $id, int $revision, bool $archive): void
     {
         $this->authorize('update', $this->world);
-        $this->world->systems()->withTrashed()->whereKey($id)->firstOrFail()->setArchived($archive, Auth::id(), $revision);
+        $system = $this->world->systems()->withTrashed()->whereKey($id)->firstOrFail();
+        $system->setArchived($archive, Auth::id(), $revision);
+        if ($archive) {
+            $this->offerUndo($system->refresh(), 'archiveSystem', [$id, $system->revision, false]);
+        }
         if ($this->systemId === $id) {
             $this->systemId = null;
             $this->versionId = null;
@@ -362,6 +370,8 @@ class Workspace extends Component
         $sourceVariation = $sourceRule && $manuscript ? $system->variations()->where('manuscript_id', $manuscript->id)->where('rule_id', $sourceRule->id)->first() : null;
 
         return view('livewire.studio.worlds.workspace', [
+            'archivedSystemsCount' => $this->world->systems()->onlyTrashed()->count(),
+            'archivedPartsCount' => $system ? $system->rules()->onlyTrashed()->count() + $system->cases()->onlyTrashed()->count() : 0,
             'system' => $system, 'manuscript' => $manuscript,
             'systems' => $this->world->systems()->when($this->archivedSystems, fn ($query) => $query->onlyTrashed())->when($this->search !== '', fn ($query) => $query->where(fn ($names) => $names->where('name', 'like', '%'.mb_substr($this->search, 0, 200).'%')->orWhere('aliases', 'like', '%'.mb_substr($this->search, 0, 200).'%')))->get(),
             'caseRuleChoices' => $system?->rules()->withTrashed()->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', $this->caseForm->rule_ids))->get() ?? collect(),

@@ -8,6 +8,7 @@ use App\Livewire\Forms\Worlds\ImportForm;
 use App\Livewire\Forms\Worlds\NamingConventionForm;
 use App\Livewire\Forms\Worlds\SandboxIdeaForm;
 use App\Livewire\Forms\Worlds\SandboxLinkForm;
+use App\Livewire\Forms\Worlds\SandboxStartForm;
 use App\Models\AssistantConnection;
 use App\Models\AssistantSource;
 use App\Models\AssistantTurn;
@@ -49,6 +50,8 @@ class Sandbox extends Component
     public World $world;
 
     public ExerciseForm $exerciseForm;
+
+    public SandboxStartForm $startForm;
 
     public SandboxIdeaForm $ideaForm;
 
@@ -126,7 +129,9 @@ class Sandbox extends Component
     {
         $this->authorize('update', $world);
         $this->world = $world;
+        auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => 'sandbox']);
         $this->sendRequest = (string) Str::uuid();
+        $this->startForm->connection_id = AssistantConnection::where('user_id', auth()->id())->where('enabled', true)->value('id');
         if ($this->exerciseId) {
             $this->openExercise($this->exerciseId);
             if ($this->readingId) {
@@ -168,6 +173,73 @@ class Sandbox extends Component
             $this->reference(app(WorldContext::class));
         });
         $this->conversationForm->content = 'Suggest names for '.$person->name.'. Use the reviewed cultural conventions, keep origins honest, and explain how the candidates fit.';
+    }
+
+    // Records whose name or alias appears in the text as a whole word, so "Tam" does not find Tamarius.
+    private function mentionedKeys(string $text): array
+    {
+        return $this->world->referenceCatalogue()
+            ->filter(fn (array $record) => collect([$record['name'], ...($record['aliases'] ?? [])])
+                ->filter(fn ($label) => filled($label))
+                ->contains(fn ($label) => preg_match('/(?<![\p{L}\p{N}])'.preg_quote(trim($label), '/').'(?![\p{L}\p{N}])/iu', $text) === 1))
+            ->pluck('key')->all();
+    }
+
+    // What the start screen shows as "Including": mentioned records the author has not removed, plus those added by hand.
+    private function startRecordKeys(): array
+    {
+        $mentioned = array_diff($this->mentionedKeys($this->startForm->question), $this->startForm->excluded_keys);
+
+        return array_values(array_unique([...$mentioned, ...$this->startForm->context_keys]));
+    }
+
+    public function removeStartRecord(string $key): void
+    {
+        $this->authorize('update', $this->world);
+        $this->startForm->context_keys = array_values(array_diff($this->startForm->context_keys, [$key]));
+        $this->startForm->excluded_keys = array_values(array_unique([...$this->startForm->excluded_keys, $key]));
+    }
+
+    public function addStartRecord(string $key): void
+    {
+        $this->authorize('update', $this->world);
+        if (! $this->world->referenceCatalogue()->contains('key', $key)) {
+            return;
+        }
+        $this->startForm->excluded_keys = array_values(array_diff($this->startForm->excluded_keys, [$key]));
+        $this->startForm->context_keys = array_values(array_unique([...$this->startForm->context_keys, $key]));
+    }
+
+    public function startSession(AssistantConversation $conversation, WorldContext $context): void
+    {
+        $this->authorize('update', $this->world);
+        $fields = $this->startForm->fields();
+        $keys = $this->startRecordKeys();
+        foreach ($keys as $key) {
+            $context->target($this->world, $key);
+        }
+        $connection = $fields['connection_id'] ? AssistantConnection::where('user_id', auth()->id())->where('enabled', true)->find($fields['connection_id']) : null;
+        $question = trim($fields['question']);
+        $exercise = DB::transaction(function () use ($question, $fields, $keys) {
+            $world = World::lockForUpdate()->findOrFail($this->world->id);
+            $this->authorize('update', $world);
+
+            return $world->exercises()->create([
+                'title' => Str::limit(trim(preg_replace('/\s+/', ' ', $question)), 60, '…', preserveWords: true),
+                'purpose' => Str::limit($question, 10000, ''), 'instructions' => (string) $fields['instructions'], 'summary' => '',
+                'context_keys' => $keys, 'passages' => [],
+            ]);
+        });
+        $this->openExercise($exercise->id);
+        $this->startForm->reset('question', 'instructions', 'context_keys', 'excluded_keys');
+        $this->conversationForm->content = $question;
+        if (! $connection) {
+            $this->notice = 'Session started. Choose an AI account in Chat settings, then send your question.';
+
+            return;
+        }
+        $this->conversationForm->connection_id = $connection->id;
+        $this->send($conversation);
     }
 
     public function newExercise(): void
@@ -240,7 +312,7 @@ class Sandbox extends Component
         });
         $this->openExercise($this->exerciseId);
         $this->dispatch('sandbox-saved');
-        $this->notice = 'Exercise and selected context saved.';
+        $this->notice = 'Session saved.';
     }
 
     public function archiveExercise(int $id, int $revision, bool $archive): void
@@ -258,7 +330,7 @@ class Sandbox extends Component
         if ($archive) {
             $this->newExercise();
         }
-        $this->notice = $archive ? 'Exercise archived. Restore it from Archived exercises.' : 'Exercise restored.';
+        $this->notice = $archive ? 'Session archived. Restore it from Archived sessions.' : 'Session restored.';
     }
 
     public function editIdea(?int $id = null): void
@@ -529,7 +601,7 @@ class Sandbox extends Component
             $this->conversationForm->only(['model', 'effort']),
         );
         $this->sendRequest = (string) Str::uuid();
-        $this->notice = 'Preparing a discussion summary. Your message and manuscript are unchanged.';
+        $this->notice = 'Preparing a discussion summary. Your message and book are unchanged.';
     }
 
     public function prepareMessageUpdates(int $id, AssistantConversation $conversation): void
@@ -550,7 +622,7 @@ class Sandbox extends Component
         $this->notice = match ($turn->status) {
             'completed' => 'These updates are prepared. Use Review updates beside that response.',
             'failed', 'paused', 'cancelled' => 'The saved preparation needs attention. Open its response to retry without resending the original question.',
-            'queued', 'running' => 'Preparing linked drafts from the saved answer. The novel will not be reread; nothing is saved to canon without review.',
+            'queued', 'running' => 'Preparing linked drafts from the saved answer. The book will not be reread; nothing is saved to canon without review.',
             default => throw new \RuntimeException('Unknown preparation state.'),
         };
     }
@@ -884,7 +956,7 @@ class Sandbox extends Component
         $this->canonReview = [];
         $this->selectedIdeas = [];
         $this->ideaId = null;
-        $this->notice = 'Selected changes are now canon. Their source exercise and accepted history are retained.';
+        $this->notice = 'Selected changes are now canon. Their source session and accepted history are retained.';
         $this->panel = 'history';
     }
 
@@ -959,6 +1031,7 @@ class Sandbox extends Component
     {
         $this->authorize('update', $this->world);
         $exercise = $this->exerciseId ? $this->exercise() : null;
+        $startKeys = $exercise ? null : $this->startRecordKeys();
         $turns = $exercise?->turns()->get() ?? collect();
         $recoveries = $turns->filter(fn ($turn) => $turn->status === 'completed'
             && ! empty($turn->proposals['ideas'])
@@ -996,7 +1069,12 @@ class Sandbox extends Component
             'readingSources' => $readingSources,
             'sourceRevisions' => $sourceRevisions,
             'exercise' => $exercise,
-            'exercises' => $this->world->exercises()->get(),
+            'exercises' => $this->world->exercises()
+                ->withCount(['ideas as suggested_count' => fn ($query) => $query->whereNull('canonised_at')->where('kind', '!=', 'thought')])
+                ->withMax('messages', 'created_at')->get()
+                ->sortByDesc(fn ($listed) => $listed->messages_max_created_at ?? $listed->updated_at->toDateTimeString())->values(),
+            'startChips' => $startKeys === null ? collect() : $this->world->referenceCatalogue()->whereIn('key', $startKeys)->values(),
+            'startPicks' => $startKeys === null ? collect() : $this->world->referenceCatalogue()->whereNotIn('key', $startKeys)->values(),
             'archivedExercises' => $this->world->exercises()->onlyTrashed()->get(),
             'ideas' => $ideas,
             'allIdeas' => $allIdeas,

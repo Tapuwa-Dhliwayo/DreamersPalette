@@ -13,7 +13,7 @@
     <main id="studio-main" class="manuscript-library account-settings mcp-authorize">
         <h1 class="studio-page-title">Connect {{ $client->name }}</h1>
         <p>Signed in as <strong>{{ $user->email }}</strong>.</p>
-        <p><strong>{{ $client->name }}</strong> will get read access to the material you select under Account, External access. Nothing can be changed through this connection, and you can disconnect it there at any time.</p>
+        <p><strong>{{ $client->name }}</strong> will get read access to the material you select under Settings, Apps that can read your writing. Nothing can be changed through this connection, and you can disconnect it there at any time.</p>
         <p class="mcp-authorize-meta">Returns to {{ request()->query('redirect_uri', $client->redirect_uris[0] ?? 'the client') }}</p>
         <div class="studio-form-actions mcp-authorize-actions">
             <form method="POST" action="{{ route('passport.authorizations.deny') }}">

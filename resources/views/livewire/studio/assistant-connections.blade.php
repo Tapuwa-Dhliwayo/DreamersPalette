@@ -1,7 +1,8 @@
 <div>
-    <x-studio.header active="worlds" />
+    <x-studio.header active="account" />
     <main id="studio-main" class="assistant-settings">
-    <header class="sandbox-heading"><div><h1>Assistant connections</h1><p>Choose which account powers your worldbuilding conversations.</p></div><flux:button :href="route('studio.worlds')" icon="globe-alt">Worlds</flux:button></header>
+    <h1 class="studio-page-title">Settings</h1>
+    <x-studio.account-nav current="ai" />
     @if($notice)<p role="status" class="sandbox-notice">{{ $notice }}</p>@endif
     <div class="assistant-settings-columns">
         <section aria-label="Saved connections">

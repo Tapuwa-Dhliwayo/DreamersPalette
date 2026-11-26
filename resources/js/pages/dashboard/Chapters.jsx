@@ -1,6 +1,7 @@
 import { useAuth } from "@/hooks/useAuth"
 import { can } from "@/services/authService"
 import { formatDate } from "@/utils/formatDate"
+import { sendToStudioWhenAllManaged } from "@/utils/studioManaged"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import PublishingEmptyState from "@/components/dashboard/PublishingEmptyState"
@@ -46,6 +47,7 @@ export default function Chapters() {
                 setLoading(true)
                 setError("")
                 const bookData = await getMyBooks()
+                if (sendToStudioWhenAllManaged(bookData)) return
                 setBooks(bookData)
                 const bookId = bookData[0]?.id || ""
                 setSelectedBookId(bookId)
@@ -64,6 +66,7 @@ export default function Chapters() {
             setLoading(true)
             setError("")
             const bookData = await getMyBooks()
+            if (sendToStudioWhenAllManaged(bookData)) return
             setBooks(bookData)
             const bookId = selectedBookId || bookData[0]?.id || ""
             setSelectedBookId(bookId)
@@ -82,7 +85,7 @@ export default function Chapters() {
         try {
             setChapters(bookId ? await getMyChaptersByBook(bookId) : [])
         } catch (err) {
-            setError(err.message || "The selected novel could not be loaded.")
+            setError(err.message || "The selected book could not be loaded.")
         } finally {
             setLoading(false)
         }
@@ -128,9 +131,9 @@ export default function Chapters() {
                 <header className="flex items-center justify-between gap-4">
                     <div>
                         <h2 className="text-2xl font-semibold tracking-tight">Chapters</h2>
-                        <p className="mt-1 text-sm text-neutral-600">Organize and publish chapters within each novel.</p>
+                        <p className="mt-1 text-sm text-neutral-600">Organize and publish chapters within each book.</p>
                     </div>
-                    {selectedBook?.is_studio_managed ? <a className="publishing-managed-link" href={manuscriptUrl}>{selectedBook.studio_manuscript_archived ? "Restore manuscript" : "Open manuscript"} ↗</a> : canCreate && <Button
+                    {selectedBook?.is_studio_managed ? <a className="publishing-managed-link" href={manuscriptUrl}>{selectedBook.studio_manuscript_archived ? "Restore book" : "Open book"} ↗</a> : canCreate && <Button
                         disabled={!selectedBookId}
                         onClick={() => navigate(`${DASHBOARD_ROUTES.CHAPTER_NEW}?bookId=${selectedBookId}`)}
                     >
@@ -146,10 +149,11 @@ export default function Chapters() {
                     selectedCount={list.selectedIds.length}
                     pending={pending}
                     onBulkPublish={canPublish ? () => setPublishTargets(selectedItems.filter((item) => item.capabilities?.publish && !item.is_published)) : undefined}
+                    onBulkUnpublish={canPublish ? () => setPublishTargets(selectedItems.filter((item) => item.capabilities?.publish && item.is_published)) : undefined}
                     onBulkArchive={canArchive ? () => setArchiveTargets(selectedItems.filter((item) => item.capabilities?.archive)) : undefined}
                 >
                     <label className="w-full text-sm font-medium text-neutral-700 md:w-56">
-                        Novel
+                        Book
                         <Select className="mt-2" value={selectedBookId} onChange={(event) => handleBookChange(event.target.value)}>
                             {books.map((book) => <option key={book.id} value={book.id}>{book.title}</option>)}
                         </Select>
@@ -165,9 +169,9 @@ export default function Chapters() {
 
                 {!loading && books.length === 0 && (
                     <PublishingEmptyState>
-                        <h3 className="text-lg font-medium">Create a novel first</h3>
-                        <p className="mt-2 text-sm text-neutral-600">Chapters need a novel to belong to.</p>
-                        {canCreate && <Button className="mt-5" onClick={() => navigate(DASHBOARD_ROUTES.BOOK_NEW)}>Create Novel</Button>}
+                        <h3 className="text-lg font-medium">Create a book first</h3>
+                        <p className="mt-2 text-sm text-neutral-600">Chapters need a book to belong to.</p>
+                        {canCreate && <Button className="mt-5" onClick={() => navigate(DASHBOARD_ROUTES.BOOK_NEW)}>Create book</Button>}
                     </PublishingEmptyState>
                 )}
 
@@ -175,12 +179,12 @@ export default function Chapters() {
                     <PublishingEmptyState>
                         <h3 className="text-lg font-medium">No chapters found</h3>
                         <p className="mt-2 text-sm text-neutral-600">Adjust the search or add the first chapter.</p>
-                        {selectedBook?.is_studio_managed ? <a className="publishing-managed-link mt-5" href={manuscriptUrl}>Open manuscript ↗</a> : canCreate && <Button className="mt-5" onClick={() => navigate(`${DASHBOARD_ROUTES.CHAPTER_NEW}?bookId=${selectedBookId}`)}>Create Chapter</Button>}
+                        {selectedBook?.is_studio_managed ? <a className="publishing-managed-link mt-5" href={manuscriptUrl}>Open book ↗</a> : canCreate && <Button className="mt-5" onClick={() => navigate(`${DASHBOARD_ROUTES.CHAPTER_NEW}?bookId=${selectedBookId}`)}>Create Chapter</Button>}
                     </PublishingEmptyState>
                 )}
 
                 {!loading && list.filteredItems.length > 0 && (
-                    <ContentList selectable={canPublish || canArchive} items={list.visibleItems} selectedIds={list.selectedIds} onToggleAll={list.toggleAll}>
+                    <ContentList selectable={canPublish || canArchive} noun="chapter" total={list.filteredItems.length} items={list.visibleItems} selectedIds={list.selectedIds} onToggleAll={list.toggleAll}>
                         {list.visibleItems.map((chapter) => (
                             <ContentListRow
                                 key={chapter.id}
@@ -194,7 +198,7 @@ export default function Chapters() {
                                 onPublish={() => setPublishTargets([chapter])}
                                 pending={pending}
                             >
-                                {selectedBook?.is_studio_managed && <a className="publishing-managed-link" href={manuscriptUrl}>Open manuscript ↗</a>}
+                                {selectedBook?.is_studio_managed && <a className="publishing-managed-link" href={manuscriptUrl}>Open book ↗</a>}
                             </ContentListRow>
                         ))}
                     </ContentList>

@@ -1,40 +1,83 @@
 <div id="studio-main" tabindex="-1" class="world-sandbox" x-data="{ ...sandboxWorkspace(), drawerOpen: false, allLinks: false, dirty: false }" @sandbox-conversation-focus.window="drawerOpen = true; $nextTick(() => document.getElementById('sandbox-message')?.focus())" @sandbox-saved.window="dirty = false" @sandbox-move-failed.window="$el.querySelector('[data-move-error]').textContent=$event.detail.message" @click.capture="const sourceLink=$event.target.closest('a'); if(sourceLink && openCitation($event, sourceLink, $wire, {{ $exerciseId ?? 0 }})) return; if(dirty) { const action=$event.target.closest('button,a')?.getAttribute('wire:click') || ''; if(/^(editIdea|openExercise|newExercise|forkIdea|editConvention|openSource|closeDetails)/.test(action)) { if(!confirm('You have unsaved details. Discard them and continue?')) { $event.preventDefault(); $event.stopImmediatePropagation(); } else dirty=false; } }" @beforeunload.window="if(dirty) { $event.preventDefault(); $event.returnValue = ''; }">
-    <x-studio.header active="worlds" />
+    <x-studio.header active="worlds" :world="$world" />
     <x-studio.world-tools :world="$world" active="sandbox" />
     <div class="world-sandbox-body">
     <h1 class="sr-only">{{ $exercise?->title ?? 'World sandbox' }}</h1>
+    @if($exercise || $undoMove || $undoTidy)
     <div class="sandbox-bar">
-        <label class="sandbox-exercise-picker"><span class="sr-only">Open exercise</span><select aria-label="Open exercise" x-on:change="if(!dirty || confirm('You have unsaved details. Open another exercise?')) { dirty=false; $wire.openExercise(Number($event.target.value)) }"><option value="" @selected(!$exercise)>Choose an exercise</option>@foreach($exercises as $listed)<option value="{{ $listed->id }}" @selected($exerciseId === $listed->id)>{{ $listed->title }}</option>@endforeach</select></label>
+        @if($exercise)<button type="button" class="sandbox-text-action" wire:click="newExercise"><flux:icon.chevron-left variant="micro" /> Your sessions</button><span class="sandbox-session-title">{{ $exercise->title }}</span>@endif
         @if($exercise)<div class="sandbox-view-switch" role="group" aria-label="Working view">@foreach(['discuss' => 'Discuss', 'board' => 'Board', 'timeline' => 'Timeline', 'list' => 'List'] as $key => $label)<button type="button" wire:click="$set('view', '{{ $key }}')" x-on:click="drawerOpen=false" aria-pressed="{{ $view === $key ? 'true' : 'false' }}" @class(['active' => $view === $key])>{{ $label }}</button>@endforeach</div>@endif
         <div class="sandbox-bar-actions">
             @if($undoMove)<button type="button" class="sandbox-text-action" wire:click="undoMovement">Undo move</button>@endif
             @if($undoTidy)<button type="button" class="sandbox-text-action" wire:click="undoTidyBoard">Undo tidy</button>@endif
             @if($exercise)<flux:button size="sm" icon="check-badge" wire:click="reviewCanon">Review canon ({{ count($selectedIdeas) }})</flux:button>@endif
-            <flux:dropdown position="bottom" align="end">
-                <flux:button size="sm" icon:trailing="chevron-down">Exercise</flux:button>
+            @if($exercise)<flux:dropdown position="bottom" align="end">
+                <flux:button size="sm" icon:trailing="chevron-down">Session</flux:button>
                 <flux:menu>
-                    <flux:menu.item icon="plus" wire:click="newExercise">New exercise</flux:menu.item>
+                    <flux:menu.item icon="plus" wire:click="newExercise">New session</flux:menu.item>
                     <flux:modal.trigger name="import-work"><flux:menu.item icon="arrow-up-tray">Import work</flux:menu.item></flux:modal.trigger>
                     @if($exercise)
-                        <flux:menu.item icon="pencil-square" wire:click="$set('panel', 'exercise')">Exercise &amp; context</flux:menu.item>
+                        <flux:menu.item icon="pencil-square" wire:click="$set('panel', 'exercise')">Rename, instructions &amp; records</flux:menu.item>
                         <flux:menu.item icon="language" wire:click="editConvention">Naming</flux:menu.item>
                         <flux:menu.item icon="clock" wire:click="$set('panel', 'history')">History</flux:menu.item>
+                        <flux:menu.item icon="light-bulb" wire:click="$set('panel', 'exercise')">What the assistant remembers</flux:menu.item>
                     @endif
                     <flux:menu.separator />
-                    <flux:menu.item icon="adjustments-horizontal" :href="route('studio.assistant-connections')">Assistant connections</flux:menu.item>
+                    <flux:menu.item icon="adjustments-horizontal" :href="route('studio.assistant-connections')">AI accounts</flux:menu.item>
                 </flux:menu>
-            </flux:dropdown>
+            </flux:dropdown>@endif
         </div>
     </div>
+    @endif
     <p data-move-error role="alert" class="sandbox-errors" x-show="$el.textContent.length > 0"></p>
     @if($notice)<p class="sandbox-notice" role="status">{{ $notice }}</p>@endif
     @if($errors->any())<div role="alert" class="sandbox-errors">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     @if(!$exercise)
-        <div class="sandbox-start"><section><h2>A place to think with your world</h2><p>Start with a situation, a scene or a question. Talk it through, connect possibilities and choose what becomes canon.</p><details><summary>Archived exercises ({{ $archivedExercises->count() }})</summary>@foreach($archivedExercises as $archived)<div class="sandbox-actions"><span>{{ $archived->title }}</span><flux:button size="sm" icon="arrow-uturn-left" wire:click="archiveExercise({{ $archived->id }}, {{ $archived->revision }}, false)">Restore</flux:button></div>@endforeach</details></section>@include('livewire.studio.worlds.sandbox-exercise')</div>
+        <div class="sandbox-begin">
+            <form wire:submit="startSession" class="sandbox-begin-form">
+                <h2>What do you want to explore in {{ $world->name }}?</h2>
+                <flux:textarea wire:model.live.debounce.400ms="startForm.question" rows="4" aria-label="What do you want to explore in {{ $world->name }}?" placeholder="A situation, a scene or a question" x-on:keydown.ctrl.enter.prevent="$wire.startSession()" x-on:keydown.meta.enter.prevent="$wire.startSession()" />
+                <flux:error name="startForm.question" />
+                <div class="sandbox-begin-chips">
+                    @if($startChips->isNotEmpty())<span>Including:</span>@endif
+                    @foreach($startChips as $chip)<span class="sandbox-chip" wire:key="chip-{{ $chip['key'] }}">{{ $chip['name'] }}<button type="button" wire:click="removeStartRecord('{{ $chip['key'] }}')" aria-label="Remove {{ $chip['name'] }}">×</button></span>@endforeach
+                    @if($startPicks->isNotEmpty())
+                        <div class="sandbox-add" x-data="{ open: false, q: '' }" @click.outside="open = false" @keydown.escape="open = false">
+                            <button type="button" class="sandbox-add-button" aria-haspopup="listbox" :aria-expanded="open" @click="open = !open; $nextTick(() => $refs.find?.focus())"><flux:icon.plus variant="micro" /> Add</button>
+                            <div class="sandbox-add-menu" x-show="open" x-cloak>
+                                <input x-ref="find" type="search" x-model="q" placeholder="Find a record" aria-label="Find a record to include" autocomplete="off">
+                                <ul role="listbox" aria-label="Records to include">
+                                    @foreach($startPicks as $pick)<li wire:key="pick-{{ $pick['key'] }}" x-show="@js(mb_strtolower($pick['name'].' '.$pick['type'])).includes(q.toLowerCase().trim())"><button type="button" role="option" @click="$wire.addStartRecord(@js($pick['key'])); open = false; q = ''"><span>{{ $pick['name'] }}</span><small>{{ $pick['type'] }}</small></button></li>@endforeach
+                                </ul>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+                <details class="sandbox-begin-options" wire:ignore.self>
+                    <summary>Options</summary>
+                    <div class="sandbox-begin-options-body">
+                        <flux:textarea label="How should the assistant help?" wire:model="startForm.instructions" rows="3" />
+                        @if($connections->isNotEmpty())
+                            <div><label for="sandbox-start-connection">AI account</label><select id="sandbox-start-connection" wire:model="startForm.connection_id">@foreach($connections as $connection)<option value="{{ $connection->id }}">{{ $connection->name }}</option>@endforeach</select></div>
+                        @else
+                            <p class="sandbox-help">No AI account is connected yet. <a href="{{ route('studio.assistant-connections') }}">Connect an AI account</a> to get answers.</p>
+                        @endif
+                    </div>
+                </details>
+                <div class="sandbox-begin-actions"><flux:button type="submit" variant="primary" icon="arrow-right" wire:loading.attr="disabled" wire:target="startSession">Start</flux:button><flux:modal.trigger name="import-work"><button type="button" class="sandbox-text-action"><flux:icon.arrow-up-tray variant="micro" /> Import work</button></flux:modal.trigger></div>
+            </form>
+            @if($exercises->isNotEmpty())
+                <section class="sandbox-sessions" aria-labelledby="sandbox-sessions-heading">
+                    <h2 id="sandbox-sessions-heading">Your sessions</h2>
+                    <div class="world-home-list">@foreach($exercises as $listed)<button type="button" class="sandbox-session-row" wire:key="session-{{ $listed->id }}" wire:click="openExercise({{ $listed->id }})"><strong>{{ $listed->title }}</strong><small>{{ \Illuminate\Support\Carbon::parse($listed->messages_max_created_at ?? $listed->updated_at)->asDate() }}@if($listed->suggested_count) · {{ $listed->suggested_count }} suggested {{ \Illuminate\Support\Str::plural('change', $listed->suggested_count) }}@endif</small></button>@endforeach</div>
+                </section>
+            @endif
+            @if($archivedExercises->isNotEmpty())<details class="sandbox-begin-options"><summary>Archived sessions ({{ $archivedExercises->count() }})</summary>@foreach($archivedExercises as $archived)<div class="sandbox-actions"><span>{{ $archived->title }}</span><flux:button size="sm" icon="arrow-uturn-left" wire:click="archiveExercise({{ $archived->id }}, {{ $archived->revision }}, false)">Restore</flux:button></div>@endforeach</details>@endif
+        </div>
     @else
         @php($structureFocused = ($panel === 'canon' && !empty($canonReview)) || ($panel === 'idea' && isset(\App\Services\Worldbuilding\ProposalTypes::definition($ideaForm->kind)['relation'])))
         <div @class(['sandbox-workspace', 'mode-'.$view, 'is-working' => $view !== 'discuss', 'structure-focused' => $structureFocused]) :class="{ 'drawer-open': drawerOpen }">
-            <section wire:key="conversation-pane" class="sandbox-conversation" aria-label="Exercise conversation" x-on:keydown.escape="drawerOpen=false">
+            <section wire:key="conversation-pane" class="sandbox-conversation" aria-label="Session conversation" x-on:keydown.escape="drawerOpen=false">
                 <div class="sandbox-pane-heading"><h2>Conversation</h2><div class="sandbox-pane-actions"><button type="button" class="sandbox-summary-action" aria-label="Summarise discussion" wire:click="summariseDiscussion" wire:loading.attr="disabled" @disabled(!$conversationForm->connection_id || $turns->contains(fn($working) => $working->isActive()))>Summarise</button>@if($view !== 'discuss')<button type="button" class="sandbox-summary-action" wire:click="$set('view', 'discuss')" x-on:click="drawerOpen=false">Open full conversation</button><button type="button" aria-label="Close conversation" x-on:click="drawerOpen=false">×</button>@endif</div></div>
                 <div class="sandbox-messages" @if($turns->contains(fn($turn) => $turn->isActive())) wire:poll.2s="refreshConversation" @endif>
                     @forelse($messages->filter(fn($message) => $message->role !== 'assistant' || filled($message->content) || $turns->contains('response_id',$message->id)) as $message)
@@ -61,9 +104,9 @@
                                 <button type="button" wire:click="messageToBoard({{ $message->id }})" class="sandbox-text-action">Keep as thought</button>
                                 @if($messageTurn?->status === 'completed' && empty($messageTurn->proposals['ideas']) && $messageTurn->mode !== 'summary')
                                     @if($recoveredMessages->has($message->id))
-                                        <flux:button size="sm" icon="document-check" wire:click="reviewTurn({{ $recoveredMessages->get($message->id)->id }})">Review linked updates</flux:button>
+                                        <flux:button size="sm" icon="document-check" wire:click="reviewTurn({{ $recoveredMessages->get($message->id)->id }})">Suggested changes ({{ count($recoveredMessages->get($message->id)->proposals['ideas'] ?? []) }}) · Review</flux:button>
                                     @else
-                                    <flux:button size="sm" icon="document-plus" wire:click="prepareMessageUpdates({{ $message->id }})" :disabled="$turns->contains(fn($working) => $working->isActive())" wire:loading.attr="disabled" wire:target="prepareMessageUpdates">Prepare linked updates</flux:button>
+                                    <flux:button size="sm" icon="document-plus" wire:click="prepareMessageUpdates({{ $message->id }})" :disabled="$turns->contains(fn($working) => $working->isActive())" wire:loading.attr="disabled" wire:target="prepareMessageUpdates">Suggested changes · Prepare</flux:button>
                                     @endif
                                 @endif
                             @endif
@@ -153,7 +196,7 @@
             </section>
             @endif
             @if($panel !== '')
-            <aside wire:key="details-pane" class="sandbox-details" aria-label="Selected details"><div class="sandbox-pane-heading"><h2>{{ ['idea'=>($ideaId ? 'Idea details' : 'New idea'),'exercise'=>'Exercise & context','links'=>'Connections','naming'=>'Naming conventions','canon'=>'Review canon','history'=>'Accepted changes','source'=>'Source passages','reference'=>'Bring in a world record'][$panel] ?? 'Details' }}</h2>@if($structureFocused)<button type="button" class="sandbox-back-to-workspace" wire:click="closeDetails">Back to workspace</button>@else<button type="button" aria-label="Close details" wire:click="closeDetails">×</button>@endif</div>
+            <aside wire:key="details-pane" class="sandbox-details" aria-label="Selected details"><div class="sandbox-pane-heading"><h2>{{ ['idea'=>($ideaId ? 'Idea details' : 'New idea'),'exercise'=>'Rename, instructions & records','links'=>'Connections','naming'=>'Naming conventions','canon'=>'Review canon','history'=>'Accepted changes','source'=>'Source passages','reference'=>'Bring in a world record'][$panel] ?? 'Details' }}</h2>@if($structureFocused)<button type="button" class="sandbox-back-to-workspace" wire:click="closeDetails">Back to workspace</button>@else<button type="button" aria-label="Close details" wire:click="closeDetails">×</button>@endif</div>
                 @if($panel==='source')@include('livewire.studio.worlds.sandbox-source')
                 @elseif($panel==='exercise')@include('livewire.studio.worlds.sandbox-exercise')
                 @elseif($panel==='links')@include('livewire.studio.worlds.sandbox-links')

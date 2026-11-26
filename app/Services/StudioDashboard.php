@@ -18,7 +18,7 @@ class StudioDashboard
     private const PUBLISHABLE = [
         'poems' => [Poem::class, 'Poems'],
         'collections' => [PoetryCollection::class, 'Collections'],
-        'books' => [Book::class, 'Novels'],
+        'books' => [Book::class, 'Books'],
     ];
 
     public function __construct(private WritingOverview $writing) {}
@@ -36,7 +36,9 @@ class StudioDashboard
 
         return [
             'manuscripts' => $projects,
-            'resume' => $this->resume($user, $projects)->sortByDesc('updated_at')->take(5)->values(),
+            'continue' => $this->continueWriting($projects),
+            'shared_for_feedback' => $this->sharedForFeedback($user),
+            'resume' => $this->resume($user, $projects)->groupBy('type')->flatMap(fn (Collection $group) => $group->sortByDesc('updated_at')->take(3))->values(),
             'publishing' => $this->publishing($user),
             'attention' => $this->attention($user, $manuscripts, $projects),
             'recent_activity' => $this->recentActivity($manuscripts)->sortByDesc('at')->take(6)->values(),
@@ -91,11 +93,47 @@ class StudioDashboard
         })->sortByDesc('updated_at')->values();
     }
 
+    /**
+     * The chapter most recently written in, across every book. Opening a book to read or look
+     * something up must not move this, so it follows edits rather than visits.
+     */
+    private function continueWriting(Collection $projects): ?array
+    {
+        $project = $projects->first();
+        if (! $project) {
+            return null;
+        }
+        $chapter = $project['chapters']->firstWhere('id', $project['recent_chapter_id']);
+
+        return [
+            'book_id' => $project['id'],
+            'book_title' => $project['title'],
+            'chapter_id' => $chapter?->id,
+            'chapter_title' => $chapter?->title,
+            'edited_at' => $chapter?->updated_at ?? $project['updated_at'],
+            'url' => $project['url'].($chapter ? '?chapter='.$chapter->id : ''),
+        ];
+    }
+
+    /** A reviewer-only account has no books of its own, so its home is the books shared with it. */
+    private function sharedForFeedback(User $user): Collection
+    {
+        if (! $user->can('reviews.view') || $user->can('manuscripts.view')) {
+            return collect();
+        }
+
+        return ReviewGrant::where('reviewer_id', $user->id)->whereNull('revoked_at')->where('expires_at', '>', now())
+            ->whereHas('manuscript', fn ($query) => $query->whereNull('deleted_at'))
+            ->whereHas('draft', fn ($query) => $query->whereNull('undone_at'))
+            ->with('manuscript:id,title')->get()
+            ->map(fn (ReviewGrant $grant): array => ['title' => $grant->manuscript->title, 'url' => '/studio/reviews/'.$grant->id]);
+    }
+
     private function resume(User $user, Collection $projects): Collection
     {
         $resume = $projects->map(fn ($project) => [
             'title' => $project['title'],
-            'type' => 'Manuscript',
+            'type' => 'Book',
             'detail' => $project['recent_chapter'] ? 'Chapter: '.$project['recent_chapter'] : 'No chapters yet',
             'updated_at' => $project['updated_at'],
             'url' => $project['url'].($project['recent_chapter_id'] ? '?chapter='.$project['recent_chapter_id'] : ''),
@@ -147,7 +185,7 @@ class StudioDashboard
     {
         $attention = $projects->where('release_ready', true)->map(fn ($project) => [
             'title' => $project['title'],
-            'detail' => 'Finished draft available for release review',
+            'detail' => 'Saved version ready to publish',
             'url' => $project['url'].'/publishing',
         ])->values();
         if (! $user->can('reviews.view')) {
@@ -179,7 +217,7 @@ class StudioDashboard
             ->get(['id', 'manuscript_id', 'number', 'created_at'])
             ->map(fn ($release) => [
                 'title' => $manuscripts->firstWhere('id', $release->manuscript_id)->title,
-                'detail' => 'Published release '.$release->number,
+                'detail' => 'Published to readers · release '.$release->number,
                 'at' => $release->created_at,
                 'url' => '/studio/manuscripts/'.$release->manuscript_id.'/publishing',
             ]);
@@ -187,7 +225,7 @@ class StudioDashboard
             foreach ($manuscript->drafts->take(3) as $draft) {
                 $activity->push([
                     'title' => $manuscript->title,
-                    'detail' => 'Finished '.$draft->name,
+                    'detail' => 'Saved '.$draft->name,
                     'at' => $draft->created_at,
                     'url' => '/studio/manuscripts/'.$manuscript->id,
                 ]);

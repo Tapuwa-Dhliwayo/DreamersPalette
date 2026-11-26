@@ -1,11 +1,10 @@
 <div x-data="{ dirty: false, browse: false }" @input="if ($event.target.closest('form')) dirty = true" @world-saved.window="dirty = false" @world-rule-opened.window="$nextTick(() => { const rule = document.getElementById('magic-rule-' + $event.detail.id); rule?.scrollIntoView({ block: 'start' }); rule?.focus(); })" @beforeunload.window="if (dirty) { $event.preventDefault(); $event.returnValue = ''; }">
-    <x-studio.header active="worlds" />
+    <x-studio.header active="worlds" :world="$world" />
     <x-studio.world-tools :world="$world" />
     <div class="world-development" :class="{ 'browse-open': browse }">
         <aside class="world-browser" aria-label="Magic systems">
             <div class="world-section-heading"><h2>Magic systems</h2><button class="development-browse-toggle" x-ref="closeBrowse" @click="browse = false; $nextTick(() => $refs.openBrowse.focus())" aria-label="Close browse"><flux:icon.x-mark /></button></div>
             <flux:input wire:model.live.debounce.250ms="search" label="Search" icon="magnifying-glass" />
-            <flux:select label="Show" wire:model.live.boolean="archivedSystems"><flux:select.option value="false">Active</flux:select.option><flux:select.option value="true">Archived</flux:select.option></flux:select>
             @can('update', $world)<flux:button icon="plus" variant="primary" wire:click="editSystem(true)">New system</flux:button>@endcan
             <div class="development-entries">
                 @forelse($systems as $listedSystem)
@@ -16,16 +15,17 @@
                     @endif
                 @empty<p class="world-empty">{{ $search ? 'No matches' : 'No systems yet' }}</p>@endforelse
             </div>
+            <x-studio.archived-link :count="$archivedSystemsCount" :archived="$archivedSystems" property="archivedSystems" />
         </aside>
         <main id="studio-main" class="world-document development-document" :inert="browse">
             <button class="development-browse-toggle" x-ref="openBrowse" @click="browse = true; $nextTick(() => $refs.closeBrowse.focus())"><flux:icon.bars-3 variant="micro" />Browse systems</button>
             @if($system)
                 <div class="world-entry-heading"><div><h1>{{ $system->name }}</h1><div class="world-aliases">@foreach($system->aliases as $alias)<span>{{ $alias }}</span>
 @endforeach
-</div></div>@if(!$system->trashed())@can('update', $world)<div class="studio-heading-actions"><flux:button size="sm" icon="pencil-square" wire:click="editSystem">Edit world system</flux:button>@if(!$manuscript)<flux:button size="sm" icon="archive-box" wire:click="archiveSystem({{ $system->id }}, {{ $system->revision }}, true)">Archive world system</flux:button>@endif</div>@endcan @endif</div>
-                <div class="world-scope"><label for="world-scope">Scope</label><select id="world-scope" wire:model.live="manuscriptId"><option value="">{{ $world->name }} · World</option>@foreach($linkedManuscripts as $linked)<option value="{{ $linked->id }}">{{ $linked->title }} · Manuscript</option>
+</div></div>@if(!$system->trashed())@can('update', $world)<div class="studio-heading-actions"><flux:button size="sm" icon="pencil-square" wire:click="editSystem">Edit magic system</flux:button>@if(!$manuscript)<flux:button size="sm" icon="archive-box" wire:click="archiveSystem({{ $system->id }}, {{ $system->revision }}, true)">Archive world system</flux:button>@endif</div>@endcan @endif</div>
+                <div class="world-scope"><label for="world-scope">Showing rules for</label><select id="world-scope" wire:model.live="manuscriptId"><option value="">{{ $world->name }} · World</option>@foreach($linkedManuscripts as $linked)<option value="{{ $linked->id }}">{{ $linked->title }} · Book</option>
 @endforeach
-</select>@can('update', $world)<flux:button size="sm" icon="link" wire:click="beginLink">Link manuscript</flux:button>
+</select>@can('update', $world)<flux:button size="sm" icon="link" wire:click="beginLink">Link book</flux:button>
 @endcan
 </div>
                 <nav class="world-tabs" aria-label="Magic system views">@foreach(['overview' => 'Overview', 'rules' => 'Rules', 'cases' => 'Cases', 'history' => 'History'] as $key => $label)<button wire:click="changeTab('{{ $key }}')" @class(['active' => $tab === $key]) aria-current="{{ $tab === $key ? 'page' : 'false' }}">{{ $label }}</button>
@@ -33,8 +33,7 @@
 </nav>
                 @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
                 @error('source')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
-                @if(in_array($tab, ['rules', 'cases']))<flux:select class="archive-filter" label="Show" wire:model.live.boolean="archivedParts"><flux:select.option value="false">Active</flux:select.option><flux:select.option value="true">Archived</flux:select.option></flux:select>
-@endif
+                @if(in_array($tab, ['rules', 'cases']))<x-studio.archived-link :count="$archivedPartsCount" :archived="$archivedParts" property="archivedParts" :listens="false" />@endif
 
                 @if($tab === 'overview')
                     @if($system->notes_md)<x-studio.markdown :text="$system->notes_md" />@else<div class="world-empty"><p>No notes</p>@can('update', $world)<flux:button size="sm" wire:click="editSystem" icon="pencil-square">Write notes</flux:button>
@@ -64,7 +63,7 @@
                                     @if(!$rule->trashed() && !$system->trashed())
                                         @if($manuscript)
                                             @can('update', $manuscript)
-                                                <flux:button size="sm" wire:click="adjustRule({{ $rule->id }})">{{ $variation ? 'Edit adjustment' : 'Adjust for manuscript' }}</flux:button>
+                                                <flux:button size="sm" wire:click="adjustRule({{ $rule->id }})">{{ $variation ? 'Edit adjustment' : 'Adjust for book' }}</flux:button>
                                             
 @endcan
 
@@ -192,7 +191,7 @@
 
         </main>
     </div>
-    <flux:modal wire:model="editingSystem" class="world-form-modal" :dismissible="false" :closable="false"><form wire:submit="saveSystem" class="studio-form"><flux:heading size="lg">{{ $newSystem ? 'New world system' : 'Edit world system' }}</flux:heading>@error('conflict')<p role="alert" class="studio-alert">{{ $message }}</p>@enderror<flux:input label="Name" wire:model="systemForm.name" maxlength="255" /><flux:textarea label="Aliases · one per line" badge="Optional" wire:model="systemForm.aliases" rows="2" /><flux:textarea label="Notes · Markdown" wire:model="systemForm.notes_md" rows="12" /><div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('editingSystem', false)">Cancel</flux:button><flux:button variant="primary" type="submit">Save system</flux:button></div></form></flux:modal>
+    <flux:modal wire:model="editingSystem" class="world-form-modal" :dismissible="false" :closable="false"><form wire:submit="saveSystem" class="studio-form"><flux:heading size="lg">{{ $newSystem ? 'New magic system' : 'Edit magic system' }}</flux:heading>@error('conflict')<p role="alert" class="studio-alert">{{ $message }}</p>@enderror<flux:input label="Name" wire:model="systemForm.name" maxlength="255" /><flux:textarea label="Aliases · one per line" badge="Optional" wire:model="systemForm.aliases" rows="2" /><flux:textarea label="Notes · Markdown" wire:model="systemForm.notes_md" rows="12" /><div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('editingSystem', false)">Cancel</flux:button><flux:button variant="primary" type="submit">Save system</flux:button></div></form></flux:modal>
     <flux:modal wire:model="editingRule" class="world-form-modal" :dismissible="false" :closable="false"><form wire:submit="saveRule" class="studio-form"><flux:heading size="lg">{{ $ruleId ? 'Edit world rule' : 'New world rule' }}</flux:heading>@error('conflict')<p role="alert" class="studio-alert">{{ $message }}</p>@enderror<flux:input label="Title" wire:model="ruleForm.title" maxlength="255" /><flux:select label="Decision" wire:model="ruleForm.decision_id">@foreach($decisions as $decision)<flux:select.option value="{{ $decision->id }}">{{ $decision->name }}</flux:select.option>
 @endforeach
 </flux:select><flux:textarea label="Rule · Markdown" wire:model="ruleForm.statement_md" rows="4" /><flux:textarea label="Conditions" badge="Optional" wire:model="ruleForm.conditions_md" rows="3" /><flux:textarea label="Consequences" badge="Optional" wire:model="ruleForm.consequences_md" rows="3" /><flux:textarea label="Exceptions" badge="Optional" wire:model="ruleForm.exceptions_md" rows="3" /><flux:textarea label="Reasoning" badge="Optional" wire:model="ruleForm.reasoning_md" rows="3" /><div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('editingRule', false)">Cancel</flux:button><flux:button type="submit" variant="primary">Save rule</flux:button></div></form></flux:modal>
@@ -201,10 +200,10 @@
  @error('caseForm.rule_ids.*')<p role="alert">{{ $message }}</p>@enderror</fieldset><div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('editingCase', false)">Cancel</flux:button><flux:button type="submit" variant="primary">Save case</flux:button></div></form></flux:modal>
     <flux:modal wire:model="editingVariation" class="world-form-modal" :dismissible="false" :closable="false"><form wire:submit="saveVariation" class="studio-form"><flux:heading size="lg">Adjust rule · {{ $manuscript?->title }}</flux:heading>@error('conflict')<p role="alert" class="studio-alert">{{ $message }}</p>@enderror<flux:select label="Behaviour" wire:model="variationForm.mode_id"><flux:select.option value="0">Use world rule unchanged</flux:select.option>@foreach($modes as $mode)<flux:select.option value="{{ $mode->id }}">{{ $mode->name }}</flux:select.option>
 @endforeach
-</flux:select><flux:textarea label="Manuscript adjustment · Markdown" wire:model="variationForm.text_md" rows="5" /><flux:textarea label="Reason" wire:model="variationForm.reason_md" rows="3" /><div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('editingVariation', false)">Cancel</flux:button><flux:button variant="primary" type="submit">Save adjustment</flux:button></div></form></flux:modal>
-    <flux:modal wire:model="linking" class="md:w-[32rem]" :dismissible="false" :closable="false"><form wire:submit="linkManuscript" class="studio-form"><flux:heading size="lg">Link manuscript to {{ $world->name }}</flux:heading><flux:select label="Manuscript" wire:model.live="linkForm.manuscript_id"><flux:select.option value="0">Choose manuscript</flux:select.option>@foreach($availableManuscripts as $available)<flux:select.option value="{{ $available->id }}">{{ $available->title }}</flux:select.option>
+</flux:select><flux:textarea label="Book adjustment · Markdown" wire:model="variationForm.text_md" rows="5" /><flux:textarea label="Reason" wire:model="variationForm.reason_md" rows="3" /><div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('editingVariation', false)">Cancel</flux:button><flux:button variant="primary" type="submit">Save adjustment</flux:button></div></form></flux:modal>
+    <flux:modal wire:model="linking" class="md:w-[32rem]" :dismissible="false" :closable="false"><form wire:submit="linkManuscript" class="studio-form"><flux:heading size="lg">Link book to {{ $world->name }}</flux:heading><flux:select label="Book" wire:model.live="linkForm.manuscript_id"><flux:select.option value="0">Choose book</flux:select.option>@foreach($availableManuscripts as $available)<flux:select.option value="{{ $available->id }}">{{ $available->title }}</flux:select.option>
 @endforeach
-</flux:select><div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('linking', false)">Cancel</flux:button><flux:button type="submit" variant="primary">Link manuscript</flux:button></div></form></flux:modal>
+</flux:select><div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('linking', false)">Cancel</flux:button><flux:button type="submit" variant="primary">Link book</flux:button></div></form></flux:modal>
     <flux:modal wire:model="reviewingSource" class="studio-draft-modal">@if($sourceRule && $sourceVariation)<flux:heading size="lg">Review world rule · {{ $sourceRule->title }}</flux:heading><div class="draft-compare-columns"><article><h4>Source used by this adjustment</h4><h3>{{ $sourceVariation->source_rule['title'] }}</h3><p class="world-state">{{ $sourceVariation->source_rule['decision_name'] ?? $decisions->firstWhere('id', $sourceVariation->source_rule['decision_id'])?->name }}</p>@foreach(['statement_md'=>'Rule','conditions_md'=>'Conditions','consequences_md'=>'Consequences','exceptions_md'=>'Exceptions','reasoning_md'=>'Reasoning'] as $field=>$label)@if($sourceVariation->source_rule[$field] ?? '')<h4>{{ $label }}</h4><x-studio.markdown :text="$sourceVariation->source_rule[$field]" />
 @endif
  

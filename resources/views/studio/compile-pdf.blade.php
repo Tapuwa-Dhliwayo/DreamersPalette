@@ -16,7 +16,7 @@ pre, code { font-family: monospace; font-size: 9pt; white-space: pre-wrap; overf
 a { color: #171717; text-decoration: underline; }
 table { border-collapse: collapse; width: 100%; font-size: 9pt; } th, td { border: 1pt solid #d4d4d4; padding: 6pt; }
 </style></head><body>
-<div class="title-page"><h1>{{ $manifest['title'] }}</h1><p>{{ $manifest['author'] }}</p><p class="metadata">{{ $manifest['source_label'] }}<br>Compiled {{ \Carbon\CarbonImmutable::parse($manifest['captured_at'])->asDateTime() }}<br>{{ count($manifest['chapters']) }} {{ Str::plural('chapter', count($manifest['chapters'])) }}@if($manifest['summaries']) · Includes chapter summaries
+<div class="title-page"><h1>{{ $manifest['title'] }}</h1><p>{{ $manifest['author'] }}</p><p class="metadata">{{ $manifest['source_label'] }}<br>Exported {{ \Carbon\CarbonImmutable::parse($manifest['captured_at'])->asDateTime() }}<br>{{ count($manifest['chapters']) }} {{ Str::plural('chapter', count($manifest['chapters'])) }}@if($manifest['summaries']) · Includes chapter summaries
 @endif
 </p></div>
 @foreach($manifest['chapters'] as $chapter)

@@ -1,9 +1,44 @@
 @props(['world', 'active' => 'magic'])
-<nav class="world-tools" aria-label="World tools" x-data x-init="$nextTick(() => $el.querySelector('[aria-current=page]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }))">
-    <a href="{{ route('studio.worlds') }}" class="world-tools-home"><flux:icon.globe-alt variant="micro" />{{ $world->name }}</a>
-    <span class="world-tools-divider" aria-hidden="true"></span>
-    <a href="{{ route('studio.world.sandbox', $world) }}" @class(['active' => $active === 'sandbox']) @if($active === 'sandbox') aria-current="page" @endif><flux:icon.squares-plus variant="micro" />Sandbox</a>
-    @foreach(['entries' => ['Encyclopedia', 'book-open'], 'magic' => ['Magic', 'sparkles'], 'people' => ['Characters', 'users'], 'timeline' => ['Timeline', 'clock'], 'arcs' => ['Arcs', 'chart-bar'], 'alignments' => ['Alignment', 'squares-2x2'], 'relationships' => ['Relationships', 'share'], 'comparisons' => ['Compare', 'table-cells'], 'maps' => ['Maps', 'map'], 'calendars' => ['Calendars', 'calendar-days'], 'investigations' => ['Investigations', 'magnifying-glass'], 'knowledge' => ['Knowledge', 'eye']] as $key => [$label, $icon])
-        <a href="{{ $key === 'magic' ? route('studio.world', $world) : (in_array($key, ['maps', 'calendars']) ? route('studio.world.'.$key, $world) : route(in_array($key, ['investigations', 'knowledge']) ? 'studio.world.reasoning' : (in_array($key, ['relationships', 'comparisons']) ? 'studio.world.thinking' : 'studio.world.develop'), ['world' => $world, 'section' => $key])) }}" @class(['active' => $active === $key]) @if($active === $key) aria-current="page" @endif><flux:icon :name="$icon" variant="micro" />{{ $label }}</a>
-    @endforeach
+@php
+    $groups = \App\Support\WorldTools::groups();
+    $activeGroup = \App\Support\WorldTools::groupOf($active);
+    $activeTool = $activeGroup ? $groups[$activeGroup]['tools'][$active] : null;
+@endphp
+<nav class="world-bar" aria-label="World tools">
+    {{-- With one world, Worlds opens it directly, so the way back to the list and to a new world lives here. --}}
+    <flux:dropdown position="bottom" align="start">
+        <button type="button" class="world-bar-home" @if($active === 'home') aria-current="page" @endif><flux:icon.globe-alt variant="micro" />{{ $world->name }}<flux:icon.chevron-down variant="micro" /></button>
+        <flux:menu>
+            <flux:menu.item icon="home" wire:navigate :href="route('studio.world', $world)">World home</flux:menu.item>
+            <flux:menu.item icon="globe-alt" wire:navigate :href="route('studio.worlds', ['all' => 1])">All worlds</flux:menu.item>
+            @can('create', \App\Models\World::class)<flux:menu.item icon="plus" wire:navigate :href="route('studio.worlds', ['create' => 1])">New world</flux:menu.item>@endcan
+        </flux:menu>
+    </flux:dropdown>
+    <span class="world-bar-divider" aria-hidden="true"></span>
+    <div class="world-bar-groups">
+        @foreach($groups as $groupKey => $group)
+            <flux:dropdown position="bottom" align="start" wire:key="world-group-{{ $groupKey }}">
+                <flux:button size="sm" variant="ghost" icon:trailing="chevron-down" :class="$groupKey === $activeGroup ? 'world-bar-group is-active' : 'world-bar-group'">{{ $group['label'] }}</flux:button>
+                <flux:menu>
+                    @foreach($group['tools'] as $toolKey => $tool)
+                        <flux:menu.item wire:navigate :href="\App\Support\WorldTools::url($world, $toolKey)" :icon="$tool['icon']" :class="$toolKey === $active ? 'is-active' : ''" :aria-current="$toolKey === $active ? 'page' : null">{{ $tool['label'] }}</flux:menu.item>
+                    @endforeach
+                </flux:menu>
+            </flux:dropdown>
+        @endforeach
+    </div>
+    <div class="world-bar-mobile">
+        <flux:dropdown position="bottom" align="end">
+            <flux:button size="sm" variant="ghost" icon:trailing="chevron-down">{{ $activeTool['label'] ?? 'Tools' }}</flux:button>
+            <flux:menu>
+                @foreach($groups as $groupKey => $group)
+                    <flux:menu.group :heading="$group['label']">
+                        @foreach($group['tools'] as $toolKey => $tool)
+                            <flux:menu.item wire:navigate :href="\App\Support\WorldTools::url($world, $toolKey)" :icon="$tool['icon']" :aria-current="$toolKey === $active ? 'page' : null">{{ $tool['label'] }}</flux:menu.item>
+                        @endforeach
+                    </flux:menu.group>
+                @endforeach
+            </flux:menu>
+        </flux:dropdown>
+    </div>
 </nav>

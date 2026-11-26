@@ -1,7 +1,10 @@
 import { Passkeys } from "@laravel/passkeys";
 import { apiRequest, ensureCsrf } from "./_shared/api";
 
-let state = { user: null, loading: true, error: null };
+// The server embeds the signed-in session on no-cache dashboard routes so the frame need not wait for a fetch.
+const embeddedUser = window.__DP_SESSION__ ?? null;
+let embeddedSessionRefreshed = false;
+let state = { user: embeddedUser, loading: !embeddedUser, error: null };
 let pendingSession = null;
 let sessionRevision = 0;
 const listeners = new Set();
@@ -17,7 +20,10 @@ export function getAuthSnapshot() {
 
 export function subscribeAuth(listener) {
     listeners.add(listener);
-    if (state.loading) void refreshSession();
+    if (state.loading || !embeddedSessionRefreshed) {
+        embeddedSessionRefreshed = true;
+        void refreshSession();
+    }
     return () => listeners.delete(listener);
 }
 

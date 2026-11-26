@@ -1,26 +1,26 @@
 <div x-data="{ browse: false, dirty: false }" @input="if ($event.target.closest('form')) dirty = true" @world-saved.window="dirty = false" @beforeunload.window="if (dirty) { $event.preventDefault(); $event.returnValue = ''; }">
-    <x-studio.header active="worlds" />
+    <x-studio.header active="worlds" :world="$world" />
     <x-studio.world-tools :world="$world" :active="$section" />
     <div class="world-development" :class="{ 'browse-open': browse }">
         <aside class="world-browser" aria-label="{{ ucfirst($section) }}">
             <div class="world-section-heading"><h2>{{ ucfirst($section) }}</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>
             <flux:input label="Search" icon="magnifying-glass" wire:model.live.debounce.250ms="search" />
-            <flux:select label="Show" wire:model.live.boolean="archived"><option value="false">Active</option><option value="true">Archived</option></flux:select>
             @if($section === 'knowledge')
             <flux:select label="Whose understanding?" wire:model.live="knowerFilter"><option value="">Everyone</option>
                 @foreach($choices as $subject)<option value="{{ $subject['key'] }}">{{ $subject['name'] }}</option>
                 @endforeach
             </flux:select>
             @endif
-            @can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit">{{ $section === 'investigations' ? 'New investigation' : 'Track knowledge' }}</flux:button>
+            @can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit">{{ $section === 'investigations' ? 'New question' : 'Track who knows what' }}</flux:button>
             @endcan
             <div class="development-entries">
                 @forelse($records as $listed)
                 <button wire:key="reasoning-{{ $section }}-{{ $listed->id }}" wire:click="select({{ $listed->id }})" @click="browse = false" @class(['active' => $selected === $listed->id])><span>{{ $listed->title }}</span><small>{{ $section === 'investigations' ? ($listed->is_resolved ? 'Resolved' : 'Open') : count($listed->knowers).' perspectives' }}</small></button>
                 @empty
-                <p class="world-empty">{{ $search || $knowerFilter ? 'No matches' : ($section === 'investigations' ? 'No investigations yet' : 'No knowledge records yet') }}</p>
+                <p class="world-empty">{{ $search || $knowerFilter ? 'No matches' : ($section === 'investigations' ? 'No open questions yet' : 'Nothing tracked yet') }}</p>
                 @endforelse
             </div>
+                    <x-studio.archived-link :count="$archivedCount" :archived="$archived" />
         </aside>
         <main id="studio-main" class="world-document development-document reasoning-document" :inert="browse">
             <button class="development-browse-toggle" @click="browse = true"><flux:icon.bars-3 variant="micro" />Browse {{ $section }}</button>
@@ -35,7 +35,7 @@
                 </div>
                 @endcan
             </div>
-            @if($record->trashed())<p class="studio-alert">Archived. Finished drafts retain their captured copy.</p>
+            @if($record->trashed())<p class="studio-alert">Archived. Saved book versions keep their own copy.</p>
             @endif
             @if($section === 'investigations')
                 <section><h2>Question</h2><x-studio.markdown :text="$record->question_md" />
@@ -59,13 +59,13 @@
                 <section><h2>{{ $record->is_resolved ? 'Decision' : 'Working conclusion' }}</h2><x-studio.markdown :text="$record->conclusion_md ?: '_Not decided._'" /></section>
             @else
                 <section><h2>Author’s truth</h2><x-studio.markdown :text="$record->truth_md ?: '_Not established._'" /></section>
-                <div class="comparison-scroll" role="region" aria-label="Knowledge perspectives" tabindex="0"><table class="world-comparison"><thead><tr><th scope="col">Who</th><th scope="col">What they believe</th><th scope="col">Learned at</th></tr></thead><tbody>
+                <div class="comparison-scroll" role="region" aria-label="Who knows what" tabindex="0"><table class="world-comparison"><thead><tr><th scope="col">Who</th><th scope="col">What they believe</th><th scope="col">Learned at</th></tr></thead><tbody>
                     @forelse($record->knowers as $knower)<tr><th scope="row">{{ $knower['name'] }}</th><td><x-studio.markdown :text="$knower['belief']" /></td><td>{{ $knower['event_title'] ?: 'Not dated' }}</td></tr>
                     @empty
                     <tr><td colspan="3">No perspectives recorded. Absence means unrecorded, not that a character knows nothing.</td></tr>
                     @endforelse
                 </tbody></table></div>
-                <section><h2>Reader reveal</h2>
+                <section><h2>When readers learn it</h2>
                     @if($record->revealChapter)<p>{{ $record->manuscript?->title }} · {{ $record->revealChapter->title }}{{ $record->revealChapter->trashed() ? ' (archived chapter)' : '' }}</p>
                     @else
                     <p class="comparison-unknown">Not scheduled</p>
@@ -74,7 +74,7 @@
                 <x-studio.markdown :text="$record->notes_md ?? ''" />
             @endif
             @else
-                <x-studio.empty-state :icon="$section === 'investigations' ? 'magnifying-glass' : 'eye'" :title="ucfirst($section)" as="h1">{{ $section === 'investigations' ? 'Follow a question through evidence, objections and a decision.' : 'Separate what is true, what each character believes, and when the reader learns it.' }}<x-slot:action>@can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit">{{ $section === 'investigations' ? 'New investigation' : 'Track knowledge' }}</flux:button>@endcan</x-slot:action></x-studio.empty-state>
+                <x-studio.empty-state :icon="$section === 'investigations' ? 'magnifying-glass' : 'eye'" :title="$section === 'investigations' ? 'Open questions' : 'Who knows what'" as="h1">{{ $section === 'investigations' ? 'Follow a question through evidence, objections and a decision.' : 'Separate what is true, what each character believes, and when the reader learns it.' }}<x-slot:action>@can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit">{{ $section === 'investigations' ? 'New question' : 'Track who knows what' }}</flux:button>@endcan</x-slot:action></x-studio.empty-state>
             @endif
             @if($section === 'knowledge' && $revealOrder->isNotEmpty())
             <section class="reasoning-reveals"><h2>Reveal order</h2><ol>
@@ -86,7 +86,7 @@
     </div>
     <flux:modal wire:model="editing" class="thinking-modal" :dismissible="false" :closable="false">
         <form wire:submit="save" class="thinking-form">
-            <h2>{{ $editingId ? 'Edit' : 'New' }} {{ $editingSection === 'investigations' ? 'investigation' : 'knowledge record' }}</h2>
+            <h2>{{ $editingId ? 'Edit' : 'New' }} {{ $editingSection === 'investigations' ? 'question' : 'who-knows-what record' }}</h2>
             <flux:error name="conflict" />
             @if($editingSection === 'investigations')
                 <flux:input label="Title" wire:model="investigationForm.title" />

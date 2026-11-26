@@ -85,7 +85,7 @@ export default function BookEditorPage() {
                     })
                 }
             } catch (err) {
-                setSaveError(err.message || "The novel editor could not be loaded. Try returning to Novels and opening it again.")
+                setSaveError(err.message || "The book editor could not be loaded. Try returning to Books and opening it again.")
             } finally {
                 setLoading(false)
             }
@@ -96,7 +96,7 @@ export default function BookEditorPage() {
 
     async function handleSave() {
         if (!form.title.trim()) {
-            setValidationError("Enter a novel title.")
+            setValidationError("Enter a book title.")
             return
         }
 
@@ -123,7 +123,7 @@ export default function BookEditorPage() {
             navigationGuard.markSafe()
             navigate(DASHBOARD_ROUTES.BOOKS)
         } catch (err) {
-            setSaveError(err.message || "The novel could not be saved. Your changes are still here.")
+            setSaveError(err.message || "The book could not be saved. Your changes are still here.")
         } finally {
             setSaving(false)
         }
@@ -194,7 +194,7 @@ export default function BookEditorPage() {
             <div className="publishing-form-heading flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight">
-                        {isEditMode ? "Edit Novel" : "New Novel"}
+                        {isEditMode ? "Edit book" : "New book"}
                     </h2>
 
                 </div>
@@ -220,12 +220,12 @@ export default function BookEditorPage() {
             </div>
 
             <div className="publishing-book-fields">
-                <section className="space-y-4"><h3>Novel details</h3>
-                {studioBook && <p className="text-sm text-neutral-700">Writing is managed in the manuscript studio. <a className="underline" href={studioBook.studio_manuscript_id && !studioBook.studio_manuscript_archived ? `/studio/manuscripts/${studioBook.studio_manuscript_id}` : "/studio"}>Open manuscript</a>. Cover changes remain available here.</p>}
+                <section className="space-y-4"><h3>Book details</h3>
+                {studioBook && <p className="text-sm text-neutral-700">Writing is managed in the studio. <a className="underline" href={studioBook.studio_manuscript_id && !studioBook.studio_manuscript_archived ? `/studio/manuscripts/${studioBook.studio_manuscript_id}` : "/studio"}>Open book</a>. Cover changes remain available here.</p>}
                 <DraftRecovery draft={localDraft} initialForm={initialForm} />
 
                 <StatusMessage tone="error">{validationError || saveError}</StatusMessage>
-                <FormField label="Novel title" htmlFor="book-title" required>
+                <FormField label="Book title" htmlFor="book-title" required>
                     <Input
                         id="book-title"
                         disabled={Boolean(studioBook)}
@@ -343,7 +343,7 @@ export default function BookEditorPage() {
 
             <ConfirmDialog
                 open={navigationGuard.blocked}
-                title="Discard unsaved novel?"
+                title="Discard unsaved book?"
                 description="Your latest changes have not been saved."
                 confirmLabel="Discard changes"
                 onClose={navigationGuard.reset}

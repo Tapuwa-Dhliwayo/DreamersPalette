@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Studio\Manuscripts;
 
+use App\Livewire\Concerns\OffersUndoArchive;
 use App\Livewire\Forms\Studio\AdoptBookForm;
 use App\Livewire\Forms\Studio\ManuscriptForm;
 use App\Models\Book;
@@ -15,11 +16,28 @@ use Livewire\Component;
 #[Layout('layouts.studio')]
 class Index extends Component
 {
+    use OffersUndoArchive;
+
     public ManuscriptForm $form;
 
     public AdoptBookForm $adoption;
 
     public bool $adopting = false;
+
+    public function mount(): void
+    {
+        $this->authorize('viewAny', Manuscript::class);
+        $this->archived = request()->query('show') === 'archived';
+        $this->creating = request()->boolean('create');
+        if ($this->archived || $this->creating || request()->boolean('all')) {
+            return;
+        }
+        // One book needs no shelf; "All books" (?all=1) brings the list back.
+        $books = Manuscript::where('author_id', Auth::id())->limit(2)->get();
+        if ($books->count() === 1) {
+            $this->redirectRoute('studio.manuscript', $books->first());
+        }
+    }
 
     public function adoptBook(ManuscriptPublishing $publishing): void
     {
@@ -54,6 +72,9 @@ class Index extends Component
         $record = Manuscript::withTrashed()->where('author_id', Auth::id())->findOrFail($id);
         $this->authorize($archive ? 'archive' : 'restore', $record);
         $record->setArchived($archive, Auth::id());
+        if ($archive) {
+            $this->offerUndo($record->refresh(), 'archiveRecord', [$id, false]);
+        }
     }
 
     public function render()
@@ -61,6 +82,7 @@ class Index extends Component
         $this->authorize('viewAny', Manuscript::class);
 
         return view('livewire.studio.manuscripts.index', [
+            'archivedCount' => Manuscript::where('author_id', Auth::id())->onlyTrashed()->count(),
             'adoptableBooks' => $this->adopting ? Book::where('author_id', Auth::id())->whereDoesntHave('manuscript')->withCount(['chapters', 'chapters as archived_chapters_count' => fn ($chapters) => $chapters->onlyTrashed()])->get() : collect(),
             'manuscripts' => Manuscript::where('author_id', Auth::id())->when($this->archived, fn ($query) => $query->onlyTrashed())->withCount(['chapters', 'drafts'])->latest('updated_at')->get(),
         ]);

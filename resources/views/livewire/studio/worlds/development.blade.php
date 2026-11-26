@@ -1,5 +1,5 @@
 <div x-data="{ dirty: false, browse: false, moveError: '' }" @input="if ($event.target.closest('form')) dirty = true" @world-saved.window="dirty = false" @alignment-moved.window="moveError = ''" @alignment-move-failed.window="moveError = 'Position was not saved. Please try again.'" @beforeunload.window="if (dirty) { $event.preventDefault(); $event.returnValue = ''; }">
-    <x-studio.header active="worlds" />
+    <x-studio.header active="worlds" :world="$world" />
     <x-studio.world-tools :world="$world" :active="$section" />
     @php
         $titles = ['entries' => 'Encyclopedia', 'people' => 'Characters', 'timeline' => 'Timeline', 'arcs' => 'Story arcs', 'alignments' => 'Alignment charts'];
@@ -19,7 +19,6 @@
         <aside class="world-browser" aria-label="{{ $titles[$section] }}">
             <div class="world-section-heading"><h2>{{ $titles[$section] }}</h2><button class="development-browse-toggle" x-ref="closeBrowse" @click="browse = false; $nextTick(() => $refs.openBrowse.focus())" aria-label="Close browse"><flux:icon.x-mark /></button></div>
             <flux:input wire:model.live.debounce.250ms="search" label="Search" icon="magnifying-glass" />
-            <flux:select label="Show" wire:model.live.boolean="archived"><flux:select.option value="false">Active</flux:select.option><flux:select.option value="true">Archived</flux:select.option></flux:select>
             @if($section === 'entries')<flux:select label="Type" wire:model.live="typeFilter"><flux:select.option value="0">All types</flux:select.option>@foreach($types as $entryType)<flux:select.option value="{{ $entryType->id }}">{{ $entryType->name }}</flux:select.option>@endforeach</flux:select>@endif
             @if($section === 'people')<flux:select label="Role" wire:model.live="role"><flux:select.option value="">All roles</flux:select.option>@foreach($roles as $listedRole)<flux:select.option :value="$listedRole">{{ $listedRole }}</flux:select.option>@endforeach</flux:select>@endif
             @can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit('{{ $kinds[$section] }}')">{{ $addLabels[$section] }}</flux:button>@endcan
@@ -49,13 +48,14 @@
                 @empty<p class="world-empty">{{ $search || $role ? 'No matches' : 'No '.$plurals[$section].' yet' }}</p>@endforelse
             </div>
             @endif
+                    <x-studio.archived-link :count="$archivedCount" :archived="$archived" />
         </aside>
         <main id="studio-main" class="world-document development-document" :inert="browse">
             <button class="development-browse-toggle" x-ref="openBrowse" @click="browse = true; $nextTick(() => $refs.closeBrowse.focus())"><flux:icon.bars-3 variant="micro" />Browse {{ strtolower($titles[$section]) }}</button>
             <p class="development-notice" role="status">{{ $notice }}</p>
             @if($entry)
                 <div class="world-entry-heading"><div><h1>{{ in_array($section, ['people','entries']) ? $entry->name : $entry->title }}</h1>@if($section === 'people')<div class="world-aliases">@foreach($entry->roles as $personRole)<span>{{ $personRole }}</span>@endforeach</div>@endif</div>@can('update', $world)<div class="studio-heading-actions">@if($section === 'people' && !$entry->trashed())<flux:button size="sm" icon="language" :href="route('studio.world.sandbox', ['world' => $world, 'nameFor' => $entry->id])">Explore names</flux:button>@endif @if(!$entry->trashed())<flux:button icon="pencil-square" size="sm" wire:click="edit('{{ $kinds[$section] }}', {{ $entry->id }})">Edit</flux:button>@endif<flux:button size="sm" :icon="$entry->trashed() ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveRecord({{ $entry->id }}, {{ $entry->revision }}, {{ $entry->trashed() ? 'false' : 'true' }})">{{ $entry->trashed() ? 'Restore' : 'Archive' }}</flux:button></div>@endcan</div>
-                @if($entry->trashed())<p class="studio-alert">Archived. Existing links and finished drafts are retained.</p>@endif
+                @if($entry->trashed())<p class="studio-alert">Archived. Existing links and saved book versions are kept.</p>@endif
                 @if($section === 'entries')
                     <p class="world-state">{{ $entry->type->name }}</p>
                     @if(count($entry->aliases))<div class="development-fact"><h2>Also known as</h2><p>{{ implode(' · ', $entry->aliases) }}</p></div>@endif
@@ -87,12 +87,12 @@
                 @else
                     @if(filled($entry->notes_md))<details class="world-tool-notes"><summary>What these axes mean</summary><x-studio.markdown :text="$entry->notes_md" /></details>@endif
                     <flux:select class="archive-filter" label="Show placements" wire:model.live.boolean="archivedChildren"><flux:select.option value="false">Active</flux:select.option><flux:select.option value="true">Archived</flux:select.option></flux:select>
-                    <div class="world-section-heading"><h2>Alignment</h2>@can('update', $world)@if(!$entry->trashed() && !$archivedChildren)<flux:button icon="plus" size="sm" wire:click="edit('placement')">Add to chart</flux:button>@endif@endcan</div>
+                    <div class="world-section-heading"><h2>Alignment chart</h2>@can('update', $world)@if(!$entry->trashed() && !$archivedChildren)<flux:button icon="plus" size="sm" wire:click="edit('placement')">Add to chart</flux:button>@endif@endcan</div>
                     @can('update', $world)@if(!$entry->trashed() && !$archivedChildren)<p class="alignment-instructions">Click a region to add a character or concept. Drag a name to move it; click it to edit.</p>@endif@endcan
                     <p x-cloak x-show="moveError" x-text="moveError" role="alert" class="studio-alert"></p>
                     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
                     <x-studio.alignment-board :chart="$entry" :placements="$placements" :editable="!$archivedChildren && !$entry->trashed() && auth()->user()->can('update', $world)" />
-                    <ol class="development-placements">@forelse($placements as $placement)<li wire:key="placement-{{ $placement->id }}"><div class="world-rule-heading"><h3>{{ $loop->iteration }}. {{ $placement->name }}</h3>@can('update', $world)@if(!$entry->trashed())<flux:button size="sm" :icon="$placement->trashed() ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveChild('placement', {{ $placement->id }}, {{ $placement->revision }}, {{ $placement->trashed() ? 'false' : 'true' }})">{{ $placement->trashed() ? 'Restore' : 'Archive' }}</flux:button>@endif@endcan<span>({{ $placement->x }}, {{ $placement->y }})</span>@can('update', $world)@if(!$archivedChildren && !$entry->trashed())<flux:button icon="pencil-square" size="sm" wire:click="edit('placement', {{ $placement->id }})">Edit placement</flux:button>@endif@endcan</div>@if($placement->person)<a href="{{ route('studio.world.develop', ['world' => $world, 'section' => 'people', 'selected' => $placement->person_id]) }}">{{ $placement->person->name }}</a>@endif @if($placement->system)<a @if(!$placement->system->trashed()) href="{{ route('studio.world', ['world' => $world, 'system' => $placement->system_id]) }}" @endif>{{ $placement->system->name }}{{ $placement->system->trashed() ? ' · Archived' : '' }}</a>@endif<x-studio.markdown :text="$placement->reason_md ?? ''" /></li>@empty<p>No subjects placed</p>@endforelse</ol>
+                    <ol class="development-placements">@forelse($placements as $placement)<li wire:key="placement-{{ $placement->id }}"><div class="world-rule-heading"><h3>{{ $loop->iteration }}. {{ $placement->name }}</h3>@can('update', $world)@if(!$entry->trashed())<flux:button size="sm" :icon="$placement->trashed() ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveChild('placement', {{ $placement->id }}, {{ $placement->revision }}, {{ $placement->trashed() ? 'false' : 'true' }})">{{ $placement->trashed() ? 'Restore' : 'Archive' }}</flux:button>@endif@endcan<span>({{ $placement->x }}, {{ $placement->y }})</span>@can('update', $world)@if(!$archivedChildren && !$entry->trashed())<flux:button icon="pencil-square" size="sm" wire:click="edit('placement', {{ $placement->id }})">Edit placement</flux:button>@endif@endcan</div>@if($placement->person)<a href="{{ route('studio.world.develop', ['world' => $world, 'section' => 'people', 'selected' => $placement->person_id]) }}">{{ $placement->person->name }}</a>@endif @if($placement->system)<a @if(!$placement->system->trashed()) href="{{ route('studio.world.magic', ['world' => $world, 'system' => $placement->system_id]) }}" @endif>{{ $placement->system->name }}{{ $placement->system->trashed() ? ' · Archived' : '' }}</a>@endif<x-studio.markdown :text="$placement->reason_md ?? ''" /></li>@empty<p>No subjects placed</p>@endforelse</ol>
                 @endif
             @else
                 <x-studio.empty-state :icon="$emptyIcons[$section]" :title="$titles[$section]" as="h1">{{ $emptyText[$section] }}<x-slot:action>@can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit('{{ $kinds[$section] }}')">{{ $addLabels[$section] }}</flux:button>@endcan</x-slot:action></x-studio.empty-state>
@@ -129,7 +129,7 @@
             @elseif($editingKind === 'arc')
                 <flux:input label="Title" wire:model="arcForm.title" />
                 <flux:select label="Focus" wire:model="arcForm.person_id"><flux:select.option value="">Whole story</flux:select.option>@foreach($people as $person)<flux:select.option value="{{ $person->id }}">{{ $person->name }}{{ $person->trashed() ? ' · Archived' : '' }}</flux:select.option>@endforeach</flux:select>
-                <flux:select label="Manuscript" wire:model="arcForm.manuscript_id"><flux:select.option value="">World arc</flux:select.option>@foreach($manuscripts as $manuscript)<flux:select.option value="{{ $manuscript->id }}">{{ $manuscript->title }}{{ $manuscript->trashed() ? ' · Archived' : '' }}</flux:select.option>@endforeach</flux:select>
+                <flux:select label="Book" wire:model="arcForm.manuscript_id"><flux:select.option value="">World arc</flux:select.option>@foreach($manuscripts as $manuscript)<flux:select.option value="{{ $manuscript->id }}">{{ $manuscript->title }}{{ $manuscript->trashed() ? ' · Archived' : '' }}</flux:select.option>@endforeach</flux:select>
                 <flux:input label="Chart measures" description="Name what your 0–100 beat values represent, such as pressure, trust or influence." wire:model="arcForm.measure" />
                 <flux:textarea label="Arc · Markdown" wire:model="arcForm.notes_md" rows="8" />
             @elseif($editingKind === 'beat')

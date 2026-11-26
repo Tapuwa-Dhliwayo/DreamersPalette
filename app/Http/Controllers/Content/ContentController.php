@@ -142,7 +142,7 @@ class ContentController extends Controller
     private function requireUnmanagedChapter(Model $content): void
     {
         if ($content instanceof Chapter && Book::withTrashed()->whereKey($content->book_id)->lockForUpdate()->first()?->isStudioManaged()) {
-            throw ValidationException::withMessages(['content_md' => 'Manage chapters through this novel’s writing studio.']);
+            throw ValidationException::withMessages(['content_md' => 'Manage chapters through this book’s writing studio.']);
         }
     }
 
@@ -155,7 +155,7 @@ class ContentController extends Controller
             if ($content instanceof Book) {
                 Book::whereKey($content->id)->lockForUpdate()->firstOrFail();
                 if ($content->isStudioManaged() && $request->boolean('is_published')) {
-                    throw ValidationException::withMessages(['is_published' => 'Publish this novel through its writing studio.']);
+                    throw ValidationException::withMessages(['is_published' => 'Publish this book through its writing studio.']);
                 }
             }
             $request->validated()['is_published'] ? $content->publish() : $content->unpublish();

@@ -436,3 +436,12 @@ Migrations `2026_11_10_000001`, `000002` and Passport's five are applied locally
 Verified by rolled-back scratch runs, real HTTP requests, locally minted tokens and
 `composer verify`. Not verified: real client connections, the browser OAuth consent
 flow, and all new screens in a browser. See `docs/MCP_AND_EXTERNAL_CHAT_WORKFLOW_PLAN.md`.
+
+## Usability overhaul (local, undeployed) — 2026/11/26
+
+- One navigation definition, `app/Support/AppNavigation.php`, feeds the Blade header and the React `TopBar` (via the `/api/auth/user` payload, including `search_world_url`). One frame, `resources/css/app-frame.css`, serves both shells.
+- Vocabulary: a long work is a "Book" in every label (routes, classes and columns keep Manuscript/Novel). Versions, "Save as Draft N", Export, Feedback pack, AI accounts, Open questions and Who knows what replace the older labels.
+- World Home is `studio.world` (`Worlds\Home`); Magic moved to `studio.world.magic`. `WorldTools` groups the tools into four menus; `WorldSearch` sits in the top bar.
+- Publish and Versions live on the book bar; the Publish page also holds the cover, "Take offline" and publishing history.
+- Lists use `<x-studio.archived-link>` for archived records, and archiving shows an undo toast that calls the same restore method.
+- `publishing_profiles.last_opened` (migration `2026_11_26_000001`) remembers the last book, chapter and world; it has been applied to the local database only.

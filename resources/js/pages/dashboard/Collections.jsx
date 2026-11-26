@@ -3,6 +3,7 @@ import { can } from "@/services/authService"
 import { formatDate } from "@/utils/formatDate"
 import { useEffect, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
+import PoetryTabs from "@/components/dashboard/PoetryTabs"
 import PublishingEmptyState from "@/components/dashboard/PublishingEmptyState"
 import Button from "@/components/ui/Button"
 import Badge from "@/components/ui/Badge"
@@ -109,16 +110,10 @@ export default function Collections() {
     return (
         <ListPanel>
             <ListPanelHeader>
-                <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h2 className="text-2xl font-semibold tracking-tight">Collections</h2>
-                        <p className="mt-1 text-sm text-neutral-600">Shape each poetic world and verify its reader experience.</p>
-                    </div>
-                    <div className="flex gap-2">
-                        <Button variant="ghost" onClick={() => navigate(DASHBOARD_ROUTES.TRASH)}>Trash</Button>
-                        {canCreate && <Button onClick={() => navigate(DASHBOARD_ROUTES.COLLECTION_NEW)}>New Collection</Button>}
-                    </div>
-                </header>
+                <PoetryTabs>
+                    <Button size="sm" variant="ghost" onClick={() => navigate(DASHBOARD_ROUTES.TRASH)}>Trash</Button>
+                    {canCreate && <Button size="sm" onClick={() => navigate(DASHBOARD_ROUTES.COLLECTION_NEW)}>New collection</Button>}
+                </PoetryTabs>
 
                 <ContentListToolbar
                     search={list.search}
@@ -128,6 +123,7 @@ export default function Collections() {
                     selectedCount={list.selectedIds.length}
                     pending={pending}
                     onBulkPublish={canPublish ? () => setPublishTargets(selectedItems.filter((item) => item.capabilities?.publish && !item.is_published)) : undefined}
+                    onBulkUnpublish={canPublish ? () => setPublishTargets(selectedItems.filter((item) => item.capabilities?.publish && item.is_published)) : undefined}
                     onBulkArchive={canArchive ? () => setArchiveTargets(selectedItems.filter((item) => item.capabilities?.archive)) : undefined}
                 />
 
@@ -147,7 +143,7 @@ export default function Collections() {
                 )}
 
                 {!loading && list.filteredItems.length > 0 && (
-                    <ContentList selectable={canPublish || canArchive} items={list.visibleItems} selectedIds={list.selectedIds} onToggleAll={list.toggleAll}>
+                    <ContentList selectable={canPublish || canArchive} noun="collection" total={list.filteredItems.length} items={list.visibleItems} selectedIds={list.selectedIds} onToggleAll={list.toggleAll}>
                         {list.visibleItems.map((collection) => {
                             const readiness = readinessFor(collection, poemCounts[collection.id])
                             return (
@@ -164,7 +160,7 @@ export default function Collections() {
                                     onPublish={() => setPublishTargets([collection])}
                                     pending={pending}
                                 >
-                                    <Badge>{poemCounts[collection.id]?.total || 0} poems</Badge>
+                                    <Badge>{poemCounts[collection.id]?.total || 0} {(poemCounts[collection.id]?.total || 0) === 1 ? "poem" : "poems"}</Badge>
                                     {!collection.is_published && readiness.blockers.length > 0 && <Badge variant="danger">Not ready</Badge>}
                                 </ContentListRow>
                             )

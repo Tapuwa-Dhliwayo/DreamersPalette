@@ -1,13 +1,13 @@
 /* Atmosphere frames the author’s work; prose retains an opaque reading surface. */
 .publishing-app { color:var(--author-ink); }
 .publishing-surface { background:rgb(250 250 250 / .92); border-radius:var(--author-radius); }
-.publishing-app [data-publishing-sidebar] { background:rgb(250 250 250 / .92); border-right:1px solid rgb(255 255 255 / .4); }
 .publishing-app h2 { font-family:ui-serif,Georgia,serif; font-weight:500; letter-spacing:-.025em; line-height:1.25; overflow-wrap:anywhere; }
 .publishing-app h3 { overflow-wrap:anywhere; }
 .publishing-app button { cursor:pointer; }
 .publishing-app button:disabled { cursor:default; }
 .publishing-app input[type=checkbox] { accent-color:var(--author-accent); }
 .publishing-app :is(button,a,input,textarea,select,summary):focus-visible { outline:2px solid var(--author-accent); outline-offset:3px; }
+.app-shell > .publishing-main { background:var(--author-white); }
 .publishing-skip { position:fixed; top:-80px; left:16px; z-index:60; background:white; padding:12px; }
 .publishing-skip:focus { top:12px; }
 .publishing-form { position:relative; padding:0 4px 24px; scrollbar-gutter:stable; }
@@ -35,8 +35,22 @@
 .publishing-cover-preview { grid-column:2; grid-row:1/3; align-self:start; position:sticky; top:112px; }
 .publishing-app article[data-content-row] { padding:20px 8px; }
 .publishing-app article[data-selected=true] { background:color-mix(in srgb,var(--author-selected) 35%,transparent); }
+.content-row-open::after { content:""; position:absolute; inset:0; }
+.content-row-open:hover { text-decoration:underline; text-underline-offset:4px; }
+.publishing-app article[data-content-row]:hover { background:color-mix(in srgb,var(--author-selected) 18%,transparent); }
+.content-row-status { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:500; background:var(--author-surface); color:var(--author-ink); border:1px solid var(--author-line); }
+.content-row-status.is-published { background:rgb(220 252 231); color:rgb(21 128 61); border-color:transparent; }
+.content-row-status:hover:not(:disabled) { outline:2px solid var(--author-accent); outline-offset:1px; }
+.row-menu-trigger { display:grid; place-items:center; width:44px; height:44px; border-radius:10px; font-size:20px; line-height:1; }
+.row-menu-trigger:hover, .row-menu-trigger[aria-expanded=true] { background:var(--author-surface); }
+.row-menu { position:absolute; right:0; top:100%; min-width:180px; padding:4px; border-radius:12px; background:white; border:1px solid var(--author-line); box-shadow:0 8px 24px rgb(0 0 0 / .12); }
+.row-menu-item { display:block; width:100%; min-height:40px; padding:8px 12px; border-radius:8px; text-align:left; font-size:14px; }
+.row-menu-item:hover:not(:disabled) { background:var(--author-surface); }
+.row-menu-item-danger { color:rgb(185 28 28); }
+@media(max-width:767px) {
+    .publishing-app article[data-content-row] { border:1px solid var(--author-line); border-radius:14px; margin-bottom:12px; padding:16px; }
+}
 .publishing-managed-link { display:inline-flex; min-height:44px; align-items:center; gap:6px; padding:8px 12px; border-radius:8px; font-size:14px; font-weight:500; background:var(--author-surface); color:var(--author-ink); }
-@media(min-width:1400px) { .publishing-main { padding-right:clamp(40px,7vw,140px); } }
 @media(max-width:767px) {
     .publishing-surface { padding:16px; }
     .publishing-form-heading { padding:12px 4px; gap:12px; }
@@ -45,14 +59,12 @@
     .publishing-book-fields { grid-template-columns:minmax(0,1fr); }
     .publishing-cover-preview { grid-column:1; grid-row:auto; position:static; }
 }
-@media(prefers-reduced-transparency:reduce) { .publishing-surface,.publishing-app [data-publishing-sidebar] { background:#fafafa; } }
+@media(prefers-reduced-transparency:reduce) { .publishing-surface { background:#fafafa; } }
 @media(prefers-reduced-motion:reduce) { .publishing-app * { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
 .publishing-empty { display:flex; flex-direction:column; align-items:center; padding:40px 16px; text-align:center; }
 .publishing-empty > svg { color:var(--author-body); margin-bottom:16px; }
 .publishing-empty h3 { font-family:ui-serif,Georgia,serif; font-size:22px; font-weight:500; }
 .publishing-empty p { max-width:45ch; }
-.publishing-app [data-publishing-sidebar] h1 { font-family:ui-serif,Georgia,serif; font-size:21px; line-height:1.2; font-weight:600; margin:0; }
-.publishing-app [data-publishing-sidebar] h2 { font-family:ui-sans-serif,system-ui,sans-serif; font-size:12px; font-weight:500; letter-spacing:0; line-height:1.5; }
 
 .author-dashboard { padding:0 4px 24px; scrollbar-gutter:stable; }
 .author-dashboard-heading,.dashboard-section-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
@@ -128,3 +140,9 @@
 
 /* Keep selection actions within reach while preserving the poem's native selection. */
 .publishing-selection-toolbar { position:fixed; z-index:50; display:flex; gap:4px; flex-wrap:wrap; max-width:calc(100vw - 24px); padding:6px; border:1px solid var(--author-line); border-radius:12px; background:var(--author-white); box-shadow:0 8px 28px rgb(0 0 0 / .14); }
+
+.dashboard-continue { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:28px; padding:16px 20px; border:1px solid var(--author-line); border-radius:var(--author-radius); background:var(--author-white); }
+.dashboard-continue h3 { margin:0 0 4px; font-size:13px; font-weight:500; color:var(--author-body); }
+.dashboard-continue p { margin:0; font-size:16px; overflow-wrap:anywhere; }
+.dashboard-continue small { font-size:12px; color:var(--author-body); }
+.dashboard-continue-button { padding:10px 20px; border-radius:8px; background:var(--author-accent); color:white; font-size:14px; }
