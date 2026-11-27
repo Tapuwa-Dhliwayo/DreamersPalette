@@ -151,3 +151,43 @@
 /* Keep the chapter title off the prose, on desktop and phones. */
 .writing-document-heading { margin-bottom:1.25rem; }
 @media(max-width:640px) { .writing-document-heading { margin-bottom:1rem; } }
+
+/* Focus mode: the page stays an opaque white sheet; the sides show the glass shell and its atmosphere. */
+.studio-focused .studio-writing {
+    background:transparent;
+}
+.studio-focused .studio-writing .writing-toolbar {
+    background:rgb(255 255 255 / .7);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+}
+.studio-focused .writing-document {
+    width:min(960px,calc(100% - 48px));
+    margin:24px auto;
+    background:var(--studio-white);
+    border-radius:16px;
+    box-shadow:0 2px 8px rgb(0 0 0 / 8%);
+    padding-bottom:8px;
+}
+@media(max-width:760px) {
+    .studio-focused .writing-document {
+        width:calc(100% - 24px);
+        margin:12px auto;
+    }
+}
+@media(prefers-reduced-transparency:reduce) {
+    .studio-focused .studio-writing {
+        background:var(--studio-white);
+    }
+    .studio-focused .studio-writing .writing-toolbar {
+        background:var(--studio-white);
+        backdrop-filter:none;
+        -webkit-backdrop-filter:none;
+    }
+    .studio-focused .writing-document {
+        width:min(960px,100%);
+        margin:0 auto;
+        border-radius:0;
+        box-shadow:none;
+    }
+}
