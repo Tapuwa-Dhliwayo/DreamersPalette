@@ -24,45 +24,38 @@ import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { useLocalDraft } from "@/hooks/useLocalDraft"
 import EditorSaveState from "@/components/dashboard/EditorSaveState"
 import { DASHBOARD_ROUTES } from "@/app/routes"
-import { compositeColors, contrastRatio, parseColorToHex } from "@/utils/color"
+import { useThemeReadability } from "@/hooks/useThemeReadability"
+import { parseColorToHex } from "@/utils/color"
+import { getThemeDefaults } from "@/utils/readerTheme"
 
 const TEXT_COLOR_FIELDS = [
     {
         field: "theme_text_color",
         id: "collection-poem-text",
         label: "Poem text",
+        kind: "text",
         hint: "The main reading colour for poems and chapters."
     },
     {
         field: "theme_heading_color",
         id: "collection-heading-text",
         label: "Titles & headings",
+        kind: "text",
         hint: "Collection titles, poem titles, and section headings."
     },
     {
         field: "theme_muted_color",
         id: "collection-muted-text",
         label: "Captions & supporting text",
+        kind: "description",
         hint: "Descriptions, metadata, and quieter reader text."
     }
 ]
 
-function getThemeDefaults(textMode) {
-    return textMode === "light"
-        ? { text: "#f5f5f5", muted: "#a3a3a3" }
-        : { text: "#171717", muted: "#737373" }
-}
-
-function getEstimatedBackground(form) {
-    if (!form.theme_background_url) return "#262626"
-    const overlay = form.theme_text_mode === "light" ? "#000000" : "#ffffff"
-    return compositeColors(overlay, "#808080", form.theme_overlay_opacity)
-}
-
-function TextColorControl({ config, value, defaultColor, backgroundColor, error, onChange, onError }) {
+function TextColorControl({ config, value, defaultColor, ratioFor, error, onChange, onError }) {
     const [inputValue, setInputValue] = useState(value || defaultColor)
     const resolvedColor = value || defaultColor
-    const ratio = contrastRatio(resolvedColor, backgroundColor)
+    const ratio = ratioFor(resolvedColor)
     const hasLowContrast = ratio !== null && ratio < 4.5
 
     function handleTextChange(nextValue) {
@@ -193,6 +186,14 @@ export default function CollectionEditorPage() {
         loadCollection()
     }, [id, isEditMode])
 
+    const readability = useThemeReadability(form)
+
+    const accentRatio = readability.ratioFor("accent", form.accent_color)
+
+    function applySuggestion(changes) {
+        setForm((current) => ({ ...current, ...changes }))
+    }
+
     function updateField(field, value) {
         setFieldErrors((current) => ({ ...current, [field]: "" }))
         setForm((current) => ({ ...current, [field]: value }))
@@ -279,20 +280,20 @@ export default function CollectionEditorPage() {
 
     if (loading) {
         return (
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="publishing-card publishing-card-wide publishing-card-writing">
                 <div className="h-72 animate-pulse rounded-2xl bg-neutral-200/70" aria-label="Loading collection editor" />
             </div>
         )
     }
 
     return (
-        <div className="publishing-form min-h-0 flex-1 space-y-6 overflow-y-auto">
+        <div className="publishing-form publishing-card publishing-card-wide publishing-card-writing space-y-6">
             <header className="publishing-form-heading flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                     <p className="m-0 text-sm text-neutral-600">Collections</p>
-                    <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+                    <h1 className="mt-1 text-2xl font-semibold tracking-tight">
                         {isEditMode ? "Edit collection" : "New collection"}
-                    </h2>
+                    </h1>
 
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -303,12 +304,15 @@ export default function CollectionEditorPage() {
                         recoveredAt={localDraft.recoveredAt}
                         error={error}
                     />
-                    <Button variant="ghost" onClick={() => navigate(DASHBOARD_ROUTES.COLLECTIONS)}>
-                        Cancel
-                    </Button>
-                    <Button onClick={handleSave} disabled={saving || uploading || generating}>
-                        {saving ? "Saving…" : "Save collection"}
-                    </Button>
+                    {/* Phones get the sticky footer's Cancel/Save instead. */}
+                    <div className="hidden items-center gap-2 md:flex">
+                        <Button variant="ghost" onClick={() => navigate(DASHBOARD_ROUTES.COLLECTIONS)}>
+                            Cancel
+                        </Button>
+                        <Button onClick={handleSave} disabled={saving || uploading || generating}>
+                            {saving ? "Saving…" : "Save collection"}
+                        </Button>
+                    </div>
                 </div>
             </header>
 
@@ -317,7 +321,7 @@ export default function CollectionEditorPage() {
             <StatusMessage tone="error">{error}</StatusMessage>
             <StatusMessage tone="success">{uploadInfo}</StatusMessage>
 
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] lg:items-start">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] lg:items-start">
                 <div className="min-w-0 space-y-8">
                     <section className="space-y-5">
                         <div>
@@ -471,7 +475,7 @@ export default function CollectionEditorPage() {
                                         config={config}
                                         value={form[config.field]}
                                         defaultColor={defaultColor}
-                                        backgroundColor={getEstimatedBackground(form)}
+                                        ratioFor={(color) => readability.ratioFor(config.kind, color)}
                                         error={fieldErrors[config.field]}
                                         onChange={(value) => updateField(config.field, value)}
                                         onError={(message) => setFieldErrors((current) => ({ ...current, [config.field]: message }))}
@@ -490,16 +494,21 @@ export default function CollectionEditorPage() {
                                 />
                                 <code className="text-sm text-neutral-700">{form.accent_color}</code>
                             </div>
+                            {accentRatio !== null && accentRatio < 3 && (
+                                <p className="text-xs leading-relaxed text-amber-800" role="status">
+                                    {accentRatio.toFixed(1)}:1 contrast. The accent outline on navigation may be hard to see against the background.
+                                </p>
+                            )}
                         </FormField>
                     </section>
                 </div>
 
                 <aside className="lg:sticky lg:top-6">
-                    <CollectionThemePreview collection={form} />
+                    <CollectionThemePreview collection={form} readability={readability} onApplySuggestion={applySuggestion} />
                 </aside>
             </div>
 
-            <div className="sticky bottom-0 -mx-4 flex items-center justify-end gap-3 border-t border-neutral-200 bg-neutral-50/95 px-4 py-4 backdrop-blur-sm md:hidden">
+            <div className="sticky bottom-0 -mx-5 -mb-5 flex items-center justify-end gap-3 border-t border-neutral-200 bg-white/95 px-5 py-4 backdrop-blur-sm md:hidden">
                 <Button variant="ghost" onClick={() => navigate(DASHBOARD_ROUTES.COLLECTIONS)}>Cancel</Button>
                 <Button onClick={handleSave} disabled={saving || uploading || generating}>
                     {saving ? "Saving…" : "Save"}

@@ -1,4 +1,6 @@
 import OptimizedCollectionImage from "@/components/ui/OptimizedCollectionImage"
+import Button from "@/components/ui/Button"
+import { DEFAULT_OVERLAY_OPACITY, getOverlayColor, getThemeDefaults } from "@/utils/readerTheme"
 
 const samplePoems = [
     {
@@ -15,18 +17,13 @@ function resolveTheme(collection) {
     const backgroundUrl = collection?.theme_background_url || null
     const textMode = collection?.theme_text_mode || "light"
     const accentColor = collection?.accent_color || "#d4d4d8"
-    const opacity = collection?.theme_overlay_opacity ?? 0.65
-    const defaultTextColor = textMode === "light" ? "#f5f5f5" : "#171717"
-    const defaultMutedColor = textMode === "light" ? "#a3a3a3" : "#737373"
+    const opacity = collection?.theme_overlay_opacity ?? DEFAULT_OVERLAY_OPACITY
+    const { text: defaultTextColor, muted: defaultMutedColor } = getThemeDefaults(textMode)
     const textColor = collection?.theme_text_color || defaultTextColor
     const headingColor = collection?.theme_heading_color || defaultTextColor
     const mutedColor = collection?.theme_muted_color || defaultMutedColor
 
-    const overlayColor = backgroundUrl
-        ? textMode === "light"
-            ? `rgba(0,0,0,${opacity})`
-            : `rgba(255,255,255,${opacity})`
-        : null
+    const overlayColor = backgroundUrl ? getOverlayColor(textMode, opacity) : null
 
     return {
         accentColor,
@@ -42,7 +39,43 @@ function resolveTheme(collection) {
     }
 }
 
-export default function CollectionThemePreview({ collection }) {
+function ReadabilityVerdict({ readability, onApplySuggestion }) {
+    if (readability.source === "loading") {
+        return <p className="text-xs text-neutral-500" role="status">Checking readability…</p>
+    }
+
+    return (
+        <div className="space-y-2" role="status">
+            {readability.isReadable ? (
+                <p className="text-xs font-medium text-green-700">Readable</p>
+            ) : (
+                <p className="text-xs font-medium text-amber-800">
+                    Hard to read in {readability.failingLabels.length} {readability.failingLabels.length === 1 ? "place" : "places"}: {readability.failingLabels.join(", ")}
+                </p>
+            )}
+            {readability.source === "estimate" && (
+                <p className="text-xs text-neutral-500">Estimated: the background image could not be read.</p>
+            )}
+            {readability.suggestions.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                    {readability.suggestions.map((suggestion) => (
+                        <Button
+                            key={suggestion.label}
+                            type="button"
+                            size="sm"
+                            variant="subtle"
+                            onClick={() => onApplySuggestion(suggestion.changes)}
+                        >
+                            {suggestion.label}
+                        </Button>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
+export default function CollectionThemePreview({ collection, readability, onApplySuggestion }) {
     const theme = resolveTheme(collection)
     const title = collection?.title?.trim() || "Untitled Collection"
     const description = collection?.description?.trim() || "A short description of this poetic world appears here."
@@ -54,19 +87,21 @@ export default function CollectionThemePreview({ collection }) {
                     <h4 className="text-sm font-medium text-neutral-900">
                         Live collection preview
                     </h4>
-                    <p className="mt-1 text-xs text-neutral-500">
-                        Mirrors the reader background, overlay, accent, and text contrast.
-                    </p>
                 </div>
-                <div
-                    className="h-6 w-6 shrink-0 rounded-full border border-neutral-200"
-                    style={{ backgroundColor: theme.accentColor }}
-                    aria-label="Accent color preview"
-                />
+                <div className="flex shrink-0 items-center gap-1.5 text-xs text-neutral-600">
+                    <span
+                        className="h-4 w-4 rounded-full border border-neutral-200"
+                        style={{ backgroundColor: theme.accentColor }}
+                        aria-hidden="true"
+                    />
+                    Accent
+                </div>
             </div>
 
+            {readability && <ReadabilityVerdict readability={readability} onApplySuggestion={onApplySuggestion} />}
+
             <div
-                className="relative aspect-[4/5] min-h-[420px] overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-950 shadow-inner"
+                className="relative aspect-[4/5] min-h-[420px] w-full min-w-0 overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-950 shadow-inner"
                 style={{
                     "--accent-color": theme.accentColor,
                     "--reader-heading": theme.headingColor,
@@ -105,11 +140,11 @@ export default function CollectionThemePreview({ collection }) {
                         <span className="opacity-60">Collection</span>
                     </div>
 
-                    <div className="flex flex-1 flex-col justify-center text-center">
-                        <h1 className="font-serif text-3xl tracking-tight accent-underline" style={{ color: "var(--reader-heading)" }}>
+                    <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden text-center">
+                        <p className="font-serif text-3xl tracking-tight accent-underline" style={{ color: "var(--reader-heading)" }}>
                             {title}
-                        </h1>
-                        <p className="mx-auto mt-5 max-w-xs text-sm leading-relaxed" style={{ color: "var(--reader-muted)" }}>
+                        </p>
+                        <p className="mx-auto mt-5 line-clamp-6 max-w-xs text-sm leading-relaxed" style={{ color: "var(--reader-muted)" }}>
                             {description}
                         </p>
                     </div>
@@ -121,7 +156,7 @@ export default function CollectionThemePreview({ collection }) {
                                     <h2 className="font-serif text-lg leading-snug" style={{ color: "var(--reader-heading)" }}>
                                         {poem.title}
                                     </h2>
-                                    <p className="text-xs leading-relaxed" style={{ color: "var(--reader-muted)" }}>
+                                    <p className="line-clamp-1 text-xs leading-relaxed" style={{ color: "var(--reader-muted)" }}>
                                         {poem.excerpt}
                                     </p>
                                 </div>

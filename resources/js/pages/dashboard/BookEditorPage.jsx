@@ -183,19 +183,19 @@ export default function BookEditorPage() {
 
     if (loading) {
         return (
-            <div className="min-h-0 flex-1 overflow-y-auto text-sm text-neutral-500">
+            <div className="publishing-card publishing-card-wide publishing-card-writing text-sm text-neutral-500">
                 Loading editor...
             </div>
         )
     }
 
     return (
-        <div className="publishing-form min-h-0 flex-1 space-y-6 overflow-y-auto">
+        <div className="publishing-form publishing-card publishing-card-wide publishing-card-writing space-y-6">
             <div className="publishing-form-heading flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                    <h2 className="text-2xl font-semibold tracking-tight">
+                    <h1 className="text-2xl font-semibold tracking-tight">
                         {isEditMode ? "Edit book" : "New book"}
-                    </h2>
+                    </h1>
 
                 </div>
 

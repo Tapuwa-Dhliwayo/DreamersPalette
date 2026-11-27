@@ -86,7 +86,7 @@ export default function Poems() {
         try {
             setPending(true)
             await Promise.all(archiveTargets.map((item) => archivePoem(item.id)))
-            setStatus(`${archiveTargets.length} ${archiveTargets.length === 1 ? "poem was" : "poems were"} moved to Trash.`)
+            setStatus(`${archiveTargets.length} ${archiveTargets.length === 1 ? "poem was" : "poems were"} archived.`)
             setArchiveTargets([])
             list.setSelectedIds([])
             await handleFilterChange(selectedCollection)
@@ -118,7 +118,7 @@ export default function Poems() {
         <ListPanel>
             <ListPanelHeader>
                 <PoetryTabs>
-                    {canCreate && <Button size="sm" onClick={() => navigate(DASHBOARD_ROUTES.POEM_NEW)}>New poem</Button>}
+                    {canCreate && <Button size="sm" className="whitespace-nowrap" onClick={() => navigate(DASHBOARD_ROUTES.POEM_NEW)}>New poem</Button>}
                 </PoetryTabs>
 
                 <ContentListToolbar
@@ -186,9 +186,9 @@ export default function Poems() {
 
             <ConfirmDialog
                 open={archiveTargets.length > 0}
-                title={`Move ${archiveTargets.length === 1 ? "poem" : `${archiveTargets.length} poems`} to Trash?`}
-                description="Selected poems will be unpublished and can be restored from Trash."
-                confirmLabel="Move to Trash"
+                title={`Archive ${archiveTargets.length === 1 ? "poem" : `${archiveTargets.length} poems`}?`}
+                description="Selected poems will be unpublished and can be restored from Archived work."
+                confirmLabel="Archive"
                 busy={pending}
                 onClose={() => setArchiveTargets([])}
                 onConfirm={handleArchive}

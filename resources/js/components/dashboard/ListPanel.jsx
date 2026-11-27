@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react"
 import clsx from "clsx"
 
 export function ListPanel({ className, children }) {
-    return <div className={clsx("flex min-h-0 flex-1 flex-col", className)}>{children}</div>
+    return <div className={clsx("publishing-card publishing-card-wide", className)}>{children}</div>
 }
 
 export function ListPanelHeader({ className, children }) {

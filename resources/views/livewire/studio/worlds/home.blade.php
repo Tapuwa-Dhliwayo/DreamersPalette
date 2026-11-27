@@ -15,7 +15,7 @@
                     </div>
                 @endif
             </div>
-            <div style="min-width:min(100%,22rem);flex:1;max-width:28rem">
+            <div class="world-home-search">
                 <livewire:studio.world-search :world="$world" :shortcut="false" />
             </div>
         </div>

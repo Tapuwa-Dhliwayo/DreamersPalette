@@ -50,17 +50,18 @@ export default function BooksPage() {
             ) : books.length === 0 ? (
                 <section className="flex justify-center">
                     <div className="
-                        rounded-3xl
-                        bg-neutral-400/85
-                        backdrop-blur-md
-                        shadow-xl
+                        rounded-2xl
+                        bg-neutral-200
+                        text-neutral-900
+                        [--reader-text:#171717]
+                        shadow-lg
                         px-8 md:px-12 py-12 md:py-16
                         text-center
                         space-y-6
                         max-w-xl
                     ">
 
-                        <p className="text-base opacity-70 leading-relaxed">
+                        <p className="text-base text-neutral-700 leading-relaxed">
                             Novels are being shaped in quiet rooms.
                             Chapters will arrive soon.
                         </p>
@@ -82,7 +83,7 @@ export default function BooksPage() {
                         <Link
                             key={book.id}
                             to={PUBLIC_ROUTES.BOOK_DETAIL(book.slug)}
-                            className="group block rounded-3xl overflow-hidden bg-neutral-400/85 backdrop-blur-md shadow-xl transition-all duration-300 hover:shadow-2xl hover:scale-[1.01]"
+                            className="group block rounded-2xl overflow-hidden bg-neutral-200 text-neutral-900 shadow-lg transition-all duration-300 hover:shadow-xl hover:scale-[1.01]"
                             style={{
                                 animationDelay: `${index * 80}ms`,
                                 animationFillMode: "backwards"
@@ -104,7 +105,7 @@ export default function BooksPage() {
                                 </h2>
 
                                 {book.synopsis && (
-                                    <p className="text-sm opacity-60 leading-relaxed line-clamp-3">
+                                    <p className="text-sm text-neutral-700 leading-relaxed line-clamp-3">
                                         {book.synopsis}
                                     </p>
                                 )}

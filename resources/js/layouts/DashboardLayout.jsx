@@ -10,9 +10,9 @@ export default function DashboardLayout() {
             <a href="#publishing-content" className="publishing-skip">Skip to content</a>
             <div className="app-shell">
                 <TopBar />
-                <main id="publishing-content" tabIndex={-1} className="publishing-main flex min-h-0 flex-1 flex-col overflow-hidden p-4 md:p-7">
+                <main id="publishing-content" tabIndex={-1} className="publishing-main flex min-h-0 flex-1 flex-col overflow-hidden">
                     <ProtectedRoute>
-                        <Suspense fallback={<DashboardSkeleton />}>
+                        <Suspense fallback={<div className="publishing-card publishing-card-wide"><DashboardSkeleton /></div>}>
                             <Outlet />
                         </Suspense>
                     </ProtectedRoute>

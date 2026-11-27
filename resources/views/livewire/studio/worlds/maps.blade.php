@@ -3,9 +3,7 @@
     <x-studio.world-tools :world="$world" active="maps" />
     <div class="world-development" :class="{ 'browse-open': browse }">
         <aside class="world-browser" aria-label="Maps"><div class="world-section-heading"><h2>Maps</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>
-            @can('update', $world)<flux:button icon="plus" variant="primary" wire:click="edit">New map</flux:button>
-            
-@endcan
+            @if($maps->isNotEmpty())@can('update', $world)<flux:button icon="plus" variant="primary" wire:click="edit">New map</flux:button>@endcan @endif
 
             <div class="development-entries">@forelse($maps as $listed)<button wire:click="select({{ $listed->id }})" @click="browse = false" @class(['active' => $selected === $listed->id])>{{ $listed->title }}</button>
             

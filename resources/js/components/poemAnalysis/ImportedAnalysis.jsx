@@ -17,7 +17,7 @@ export function ImportedAnalysisHeader({ record, snapshot, isNewerVersion, onVie
 export function SuggestedNotes({ notes, savedContents, disabled, onSave }) {
     if (!notes?.length) return null;
     return (
-        <div className="mt-3 space-y-2 border-l-2 border-teal-700 pl-3 text-sm">
+        <div className="mt-3 space-y-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
             <h4 className="text-xs font-semibold text-neutral-600">Suggested author notes</h4>
             {notes.map((content, index) => (
                 <div key={index} className="flex flex-wrap items-start justify-between gap-2">

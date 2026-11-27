@@ -53,7 +53,7 @@ export function ContentListToolbar({
                     <span className="mr-auto text-sm font-medium">{selectedCount} selected</span>
                     {onBulkPublish && <Button size="sm" variant="subtle" disabled={pending} onClick={onBulkPublish}>Publish</Button>}
                     {onBulkUnpublish && <Button size="sm" variant="subtle" disabled={pending} onClick={onBulkUnpublish}>Unpublish</Button>}
-                    {onBulkArchive && <Button size="sm" variant="ghost" disabled={pending} onClick={onBulkArchive}>Move to Trash</Button>}
+                    {onBulkArchive && <Button size="sm" variant="ghost" disabled={pending} onClick={onBulkArchive}>Archive</Button>}
                 </div>
             )}
         </div>
@@ -101,7 +101,7 @@ export function ContentListRow({
     onArchive,
     onPublish,
     onAnalyse,
-    archiveLabel = "Move to Trash",
+    archiveLabel = "Archive",
     pending = false,
     children
 }) {

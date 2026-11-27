@@ -74,7 +74,7 @@ export default function Collections() {
         try {
             setPending(true)
             await Promise.all(archiveTargets.map((item) => archiveCollection(item.id)))
-            setStatus(`${archiveTargets.length} ${archiveTargets.length === 1 ? "collection was" : "collections were"} moved to Trash.`)
+            setStatus(`${archiveTargets.length} ${archiveTargets.length === 1 ? "collection was" : "collections were"} archived.`)
             setArchiveTargets([])
             list.setSelectedIds([])
             await loadCollections()
@@ -111,8 +111,7 @@ export default function Collections() {
         <ListPanel>
             <ListPanelHeader>
                 <PoetryTabs>
-                    <Button size="sm" variant="ghost" onClick={() => navigate(DASHBOARD_ROUTES.TRASH)}>Trash</Button>
-                    {canCreate && <Button size="sm" onClick={() => navigate(DASHBOARD_ROUTES.COLLECTION_NEW)}>New collection</Button>}
+                    {canCreate && <Button size="sm" className="whitespace-nowrap" onClick={() => navigate(DASHBOARD_ROUTES.COLLECTION_NEW)}>New collection</Button>}
                 </PoetryTabs>
 
                 <ContentListToolbar
@@ -175,9 +174,9 @@ export default function Collections() {
 
             <ConfirmDialog
                 open={archiveTargets.length > 0}
-                title={`Move ${archiveTargets.length === 1 ? "collection" : `${archiveTargets.length} collections`} to Trash?`}
-                description="Selected collections will be unpublished and can be restored from Trash."
-                confirmLabel="Move to Trash"
+                title={`Archive ${archiveTargets.length === 1 ? "collection" : `${archiveTargets.length} collections`}?`}
+                description="Selected collections will be unpublished and can be restored from Archived work."
+                confirmLabel="Archive"
                 busy={pending}
                 onClose={() => setArchiveTargets([])}
                 onConfirm={handleArchive}

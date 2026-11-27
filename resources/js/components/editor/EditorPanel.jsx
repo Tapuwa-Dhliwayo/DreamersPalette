@@ -217,7 +217,7 @@ export default function EditorPanel({
                     ))}
                     <Button
                         type="button"
-                        variant="primary"
+                        variant="subtle"
                         size="sm"
                         className="ml-auto shrink-0"
                         disabled={!hasSelection}

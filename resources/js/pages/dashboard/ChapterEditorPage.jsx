@@ -147,28 +147,28 @@ export default function ChapterEditorPage() {
 
     if (loading) {
         return (
-            <div className="min-h-0 flex-1 overflow-y-auto text-sm text-neutral-500">
+            <div className="publishing-card publishing-card-wide publishing-card-writing text-sm text-neutral-500">
                 Loading editor...
             </div>
         )
     }
 
     if (studioBook) return (
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto">
-            <h2 className="text-2xl font-semibold">This book is written in the studio</h2>
+        <div className="publishing-card publishing-card-wide publishing-card-writing space-y-5">
+            <h1 className="text-2xl font-semibold">This book is written in the studio</h1>
             <p>Chapters are edited and published from its manuscript. This copy is read-only; any recovered local writing is available to copy below.</p>
             <a className="inline-flex min-h-11 items-center rounded-xl bg-neutral-900 px-4 text-sm font-medium text-white" href={studioBook.studio_manuscript_id && !studioBook.studio_manuscript_archived ? `/studio/manuscripts/${studioBook.studio_manuscript_id}` : "/studio"}>{studioBook.studio_manuscript_archived ? "Restore from your books" : "Open book in the studio"}</a>
-            {form.content_md && <textarea aria-label="Saved or recovered chapter Markdown" readOnly value={form.content_md} rows={16} className="w-full rounded-lg border border-neutral-300 p-4 font-mono text-sm" />}
+            {form.content_md && <textarea aria-label="Saved or recovered chapter Markdown" readOnly value={form.content_md} rows={16} className="w-full max-w-[70ch] rounded-lg border border-neutral-300 p-4 font-serif text-base leading-relaxed" />}
         </div>
     )
 
     return (
-        <div className="publishing-form min-h-0 flex-1 space-y-6 overflow-y-auto">
+        <div className="publishing-form publishing-card publishing-card-wide publishing-card-writing space-y-6">
             <div className="publishing-form-heading flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                    <h2 className="text-2xl font-semibold tracking-tight">
-                        {isEditMode ? "Edit Chapter" : "New Chapter"}
-                    </h2>
+                    <h1 className="text-2xl font-semibold tracking-tight">
+                        {isEditMode ? "Edit chapter" : "New chapter"}
+                    </h1>
 
                 </div>
 

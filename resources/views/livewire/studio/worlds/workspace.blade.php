@@ -5,7 +5,7 @@
         <aside class="world-browser" aria-label="Magic systems">
             <div class="world-section-heading"><h2>Magic systems</h2><button class="development-browse-toggle" x-ref="closeBrowse" @click="browse = false; $nextTick(() => $refs.openBrowse.focus())" aria-label="Close browse"><flux:icon.x-mark /></button></div>
             <flux:input wire:model.live.debounce.250ms="search" label="Search" icon="magnifying-glass" />
-            @can('update', $world)<flux:button icon="plus" variant="primary" wire:click="editSystem(true)">New system</flux:button>@endcan
+            @if($systems->isNotEmpty() || $search !== '')@can('update', $world)<flux:button icon="plus" variant="primary" wire:click="editSystem(true)">New system</flux:button>@endcan @endif
             <div class="development-entries">
                 @forelse($systems as $listedSystem)
                     @if($listedSystem->trashed())

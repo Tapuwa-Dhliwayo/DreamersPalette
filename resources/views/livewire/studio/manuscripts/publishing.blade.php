@@ -8,7 +8,7 @@
         </div>
         @if($notice)<p class="studio-notice" role="status">{{ $notice }}</p>@endif
         @if($drafts->isEmpty())
-            <x-studio.empty-state icon="document-text" title="No saved versions">Publishing uses a saved version, so readers never see writing in progress.<x-slot:action><flux:button variant="primary" icon="check" href="{{ route('studio.manuscript', ['manuscript' => $manuscript, 'save' => 1]) }}">Save as Draft {{ $manuscript->working_draft_number }}</flux:button></x-slot:action></x-studio.empty-state>
+            <x-studio.empty-state icon="document-text" title="No saved versions yet">Publishing uses a saved version, so readers never see writing in progress.<x-slot:action><flux:button variant="primary" icon="check" href="{{ route('studio.manuscript', ['manuscript' => $manuscript, 'save' => 1]) }}">Save as version {{ $manuscript->working_draft_number }}</flux:button></x-slot:action></x-studio.empty-state>
         @else
             <form wire:submit="publish" class="studio-form release-form">
                 <section class="release-source">

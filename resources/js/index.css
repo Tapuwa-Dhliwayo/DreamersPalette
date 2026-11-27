@@ -78,8 +78,10 @@ a {
 
 .accent-button {
   @apply whitespace-nowrap px-2.5 py-1 rounded-full transition-all duration-200 text-xs sm:px-3 sm:py-1.5 sm:text-sm font-medium no-underline!;
+  /* The accent is the border and hover fill only: authors pick accents for looks,
+     so label text uses the reading colour, which the editor checks for contrast. */
   border: 1px solid var(--accent-color);
-  color: var(--accent-color);
+  color: var(--reader-text);
 }
 
 .accent-button:hover {
@@ -91,7 +93,7 @@ a {
   @apply px-5 py-3 rounded-full transition-all duration-200 text-sm sm:text-base font-medium no-underline! inline-flex items-center justify-center;
   min-height: 44px;
   border: 1.5px solid var(--accent-color);
-  color: var(--accent-color);
+  color: var(--reader-text);
 }
 
 .accent-button-primary:hover {

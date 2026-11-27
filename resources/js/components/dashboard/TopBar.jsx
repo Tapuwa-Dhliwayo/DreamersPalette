@@ -5,12 +5,15 @@ import { signOut } from "@/services/authService"
 import { useAuth } from "@/hooks/useAuth"
 import { PUBLIC_ROUTES } from "@/app/routes"
 
-const POETRY_PREFIXES = ["/dashboard/poems", "/dashboard/collections"]
+// Archived work is reached from the Poems tabs, so it keeps Poems highlighted.
+const POETRY_PREFIXES = ["/dashboard/poems", "/dashboard/collections", "/dashboard/trash"]
+const BOOK_PREFIXES = ["/dashboard/books", "/dashboard/chapters"]
 
 function isActive(item, pathname) {
     switch (item.key) {
         case "home": return pathname === "/dashboard"
         case "poems": return POETRY_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+        case "books": return BOOK_PREFIXES.some((prefix) => pathname.startsWith(prefix))
         default: return false
     }
 }
@@ -34,10 +37,10 @@ function Popover({ label, buttonClassName, buttonContent, children }) {
     )
 }
 
-function MenuLink({ item, onNavigate }) {
+function MenuLink({ item, onNavigate, current }) {
     const internal = item.href.startsWith("/dashboard")
     return internal
-        ? <Link role="menuitem" to={item.href} onClick={onNavigate}>{item.label}</Link>
+        ? <Link role="menuitem" to={item.href} onClick={onNavigate} aria-current={current ? "page" : undefined}>{item.label}</Link>
         : <a role="menuitem" href={item.href} onClick={onNavigate}>{item.label}</a>
 }
 
@@ -82,7 +85,7 @@ export default function TopBar() {
                 <Popover label="Menu" buttonClassName="app-menu-button" buttonContent={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>}>
                     {(close) => (
                         <>
-                            {items.map((item) => <MenuLink key={item.key} item={item} onNavigate={close} />)}
+                            {items.map((item) => <MenuLink key={item.key} item={item} onNavigate={close} current={isActive(item, pathname)} />)}
                             <hr />
                             <AccountItems items={account} onNavigate={close} onSignOut={handleSignOut} />
                         </>

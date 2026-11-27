@@ -47,13 +47,13 @@ function AnalysisWorkspace({ id }) {
 
     if (!workspace) return <div role="status">{error || "Loading poem analysis…"}</div>;
 
-    // Below lg the whole workspace is the one scroller (the dashboard surface clips overflow); on lg the thread scrolls in place.
+    // The card is the one scroller below lg; on lg the poem and thread panes scroll in place inside it.
     const trackFollowLatest = (event) => { const panel = event.currentTarget; followLatest.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 160; };
 
     return (
-        <div className="poem-analysis flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:overflow-visible" onScroll={trackFollowLatest}>
+        <div className="poem-analysis publishing-card publishing-card-wide publishing-card-writing publishing-card-fill gap-4" onScroll={trackFollowLatest}>
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
-                <div className="min-w-0"><h2 className="break-words text-xl font-semibold">{workspace.poem.title}</h2><span className="text-sm text-neutral-600">{workspace.collection?.title}</span></div>
+                <div className="min-w-0"><h1 className="break-words text-xl font-semibold">{workspace.poem.title}</h1><span className="text-sm text-neutral-600">{workspace.collection?.title}</span></div>
                 <nav className="flex items-center gap-3" aria-label="Poem workspace">
                     <Link className="inline-flex min-h-11 items-center gap-2 text-sm underline" to={DASHBOARD_ROUTES.POEM_EDIT(id)}><ActionIcon kind="write" />Write</Link>
                     <span className="inline-flex items-center gap-2 border-b-2 border-teal-700 py-3 text-sm font-semibold" aria-current="page"><ActionIcon />Analysis</span>
@@ -86,8 +86,8 @@ function AnalysisWorkspace({ id }) {
                             </fieldset>
                             <div className="space-y-3">
                                 <h4 className="font-semibold">Author notes</h4>
-                                {workspace.notes.map((note) => <div key={note.id} className="border-l-2 border-teal-700 pl-3"><p className="whitespace-pre-wrap break-words">{note.content}</p><div className="mt-2 flex gap-3"><button className="min-h-9 underline" disabled={busy} onClick={() => { setEditingNoteId(note.id); setNote(note.content); }}>Edit</button><button className="min-h-9 underline" disabled={busy} onClick={() => state.retireNote(note.id)}>Retire</button></div></div>)}
-                                {!!workspace.retired_notes?.length && <details><summary className="cursor-pointer">Retired author notes</summary>{workspace.retired_notes.map((note) => <div key={note.id} className="mt-2 border-l-2 border-neutral-300 pl-3"><p className="whitespace-pre-wrap">{note.content}</p><Button size="sm" variant="ghost" disabled={busy} onClick={() => state.restoreNote(note.id)}>Restore note</Button></div>)}</details>}
+                                {workspace.notes.map((note) => <div key={note.id} className="rounded-lg border border-teal-200 bg-teal-50 p-3"><p className="whitespace-pre-wrap break-words">{note.content}</p><div className="mt-2 flex gap-3"><button className="min-h-9 underline" disabled={busy} onClick={() => { setEditingNoteId(note.id); setNote(note.content); }}>Edit</button><button className="min-h-9 underline" disabled={busy} onClick={() => state.retireNote(note.id)}>Retire</button></div></div>)}
+                                {!!workspace.retired_notes?.length && <details><summary className="cursor-pointer">Retired author notes</summary>{workspace.retired_notes.map((note) => <div key={note.id} className="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3"><p className="whitespace-pre-wrap">{note.content}</p><Button size="sm" variant="ghost" disabled={busy} onClick={() => state.restoreNote(note.id)}>Restore note</Button></div>)}</details>}
                                 <form onSubmit={(event) => { event.preventDefault(); state.saveNote({ content: note, note_id: editingNoteId }).then((saved) => { if (saved) { setNote(""); setEditingNoteId(null); } }); }}>
                                     <label className="block">{editingNoteId ? "Edit author note" : "Add author note"}<textarea className="mt-2 min-h-24 w-full rounded-lg border border-neutral-300 bg-white p-3" value={note} maxLength={4000} onChange={(event) => setNote(event.target.value)} /></label>
                                     <Button className="mt-2 gap-2" size="sm" disabled={busy || !note.trim()} type="submit"><ActionIcon kind="plus" />Save note</Button>
@@ -99,7 +99,7 @@ function AnalysisWorkspace({ id }) {
                 </aside>
                 <section className={`${pane === "conversation" ? "flex" : "hidden"} flex-col gap-3 lg:flex lg:min-h-0`} aria-label="Analysis conversation">
                     <div className="flex shrink-0 flex-wrap items-end gap-2">
-                        <label className="min-w-0 flex-1 text-sm font-medium">Conversation<Select className="mt-1" value={state.conversationId} disabled={busy} onChange={(event) => { setViewSnapshotId(""); state.selectConversation(event.target.value); }}><option value="">New analysis</option>{workspace.conversations.map((conversation) => <option key={conversation.id} value={conversation.id}>{conversation.title}</option>)}</Select></label>
+                        <label className="min-w-0 basis-full text-sm font-medium sm:basis-0 sm:flex-1">Conversation<Select className="mt-1" value={state.conversationId} disabled={busy} onChange={(event) => { setViewSnapshotId(""); state.selectConversation(event.target.value); }}><option value="">New analysis</option>{workspace.conversations.map((conversation) => <option key={conversation.id} value={conversation.id}>{conversation.title}</option>)}</Select></label>
                         <Button className="gap-2" variant="subtle" disabled={busy} onClick={state.newConversation}><ActionIcon kind="plus" />New</Button>
                         <Button className="gap-2" variant="subtle" disabled={busy} onClick={() => setImportOpen(true)}><ActionIcon kind="import" />Import analysis</Button>
                         {state.conversationId && <Button className="gap-2" variant="ghost" disabled={busy} onClick={() => setArchiveOpen(true)}><ActionIcon kind="archive" />Archive</Button>}
@@ -115,25 +115,25 @@ function AnalysisWorkspace({ id }) {
                             if (message.import_id) {
                                 // An imported answer has no turn: no provider status, retry, model or usage.
                                 const importedSnapshot = conversation.snapshots.find((snapshot) => snapshot.id === imported?.snapshot_id);
-                                return <article key={message.id} className="break-words border-l-2 border-neutral-400 py-1 pl-4">
+                                return <article key={message.id} className="break-words rounded-lg border border-neutral-200 bg-neutral-50 p-4">
                                     <ImportedAnalysisHeader record={imported} snapshot={importedSnapshot} isNewerVersion={Boolean(importedSnapshot) && importedSnapshot.fingerprint !== workspace.fingerprint} onViewSource={(snapshotId) => { setViewSnapshotId(String(snapshotId)); setPane("poem"); }} />
                                     <div className="analysis-markdown text-sm leading-7"><ReactMarkdown>{message.content}</ReactMarkdown></div>
                                     <SuggestedNotes notes={imported?.suggested_notes} savedContents={workspace.notes.map((saved) => saved.content)} disabled={busy} onSave={(content) => state.saveNote({ content })} />
                                 </article>;
                             }
-                            return <article key={message.id} className={`break-words border-l-2 py-1 pl-4 ${message.role === "user" ? "border-teal-700" : "border-neutral-200"}`}>
+                            return <article key={message.id} className={`break-words rounded-lg border p-4 ${message.role === "user" ? "border-teal-200 bg-teal-50" : "border-neutral-200 bg-white"}`}>
                                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-neutral-600"><strong>{message.role === "user" ? "You" : `${turn?.provider || "Assistant"} · ${turn?.model || ""}`}</strong>{turn && <span>{turn.status}{turn.request_context.retry_of ? " · retried question" : ""}</span>}{questionTurn && <button className="min-h-8 underline" onClick={() => { setViewSnapshotId(String(questionTurn.request_context.snapshot_id)); setPane("poem"); }}>View source version {questionTurn.request_context.snapshot_id}</button>}</div>
                                 {questionTurn?.request_context.revision && <p className="mb-2 text-xs text-teal-800">New poem version supplied.</p>}
                                 {questionTurn && <details className="mb-3 text-xs text-neutral-600"><summary className="cursor-pointer">Context used</summary><div className="mt-2 space-y-3"><p>Poem version {questionTurn.request_context.snapshot_id} · analysis instructions v{questionTurn.request_context.instruction_version}</p>{questionTurn.request_context.author_notes.map((note) => <p key={note.id} className="whitespace-pre-wrap">Author note: {note.content}</p>)}{questionTurn.request_context.comparisons.map((comparison) => <details key={comparison.id}><summary className="cursor-pointer">Comparison: {comparison.title}</summary><p className="whitespace-pre-wrap">{comparison.collection_description}</p><p className="mt-2 whitespace-pre-wrap font-serif">{comparison.content_md}</p></details>)}</div></details>}
                                 <div className="analysis-markdown text-sm leading-7">{message.role === "user" ? <p className="whitespace-pre-wrap">{message.content}</p> : <ReactMarkdown>{message.content || (turn?.status === "running" ? "Writing…" : "No response text received.")}</ReactMarkdown>}</div>
-                                {message.role === "user" && questionTurn && ["failed", "cancelled"].includes(questionTurn.status) && <div className="mt-3 border-l-2 border-amber-500 pl-3 text-sm"><p>{questionTurn.error || "Response stopped. The saved question and source version are retained."}</p>{questionTurn.id === latest?.id && <Button className="mt-2" size="sm" variant="subtle" disabled={busy || Boolean(active)} onClick={() => state.retry(questionTurn.id)}>Retry saved question</Button>}</div>}
+                                {message.role === "user" && questionTurn && ["failed", "cancelled"].includes(questionTurn.status) && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><p>{questionTurn.error || "Response stopped. The saved question and source version are retained."}</p>{questionTurn.id === latest?.id && <Button className="mt-2" size="sm" variant="subtle" disabled={busy || Boolean(active)} onClick={() => state.retry(questionTurn.id)}>Retry saved question</Button>}</div>}
                                 {message.role === "user" && <button className="mt-2 min-h-9 text-xs underline" disabled={busy} onClick={() => state.saveNote({ content: message.content, source_message_id: message.id })}>Save as author note</button>}
                             </article>;
                         })}
                         <div ref={messagesEnd} />
                     </div>
                     <form className="shrink-0 space-y-3 border-t border-neutral-200 pt-3" onSubmit={(event) => { event.preventDefault(); state.send(); }}>
-                        {changed && <div className="space-y-2 border-l-2 border-amber-500 pl-3 text-sm"><p>Poem changed since the last analysis.</p><Select aria-label="Version to send" value={state.source} onChange={(event) => state.setSource(event.target.value)}><option value="latest">Use latest saved poem</option><option value="previous">Continue discussing previous version</option></Select></div>}
+                        {changed && <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><p>Poem changed since the last analysis.</p><Select aria-label="Version to send" value={state.source} onChange={(event) => state.setSource(event.target.value)}><option value="latest">Use latest saved poem</option><option value="previous">Continue discussing previous version</option></Select></div>}
                         <details className="group text-xs">
                             <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden"><svg className="shrink-0 transition-transform group-open:rotate-90" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg><span>Model settings</span><span className={state.model ? "truncate font-normal text-neutral-600" : "font-normal text-amber-800"}>{state.model ? `${workspace.connections.find((connection) => String(connection.id) === state.connectionId)?.name || ""} · ${selectedModel?.name || state.model}${state.effort !== "default" ? ` · ${state.effort}` : ""}` : "Choose a model before sending"}</span></summary>
                             <div className="mt-2 space-y-3">

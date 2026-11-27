@@ -21,7 +21,7 @@
             <flux:input wire:model.live.debounce.250ms="search" label="Search" icon="magnifying-glass" />
             @if($section === 'entries')<flux:select label="Type" wire:model.live="typeFilter"><flux:select.option value="0">All types</flux:select.option>@foreach($types as $entryType)<flux:select.option value="{{ $entryType->id }}">{{ $entryType->name }}</flux:select.option>@endforeach</flux:select>@endif
             @if($section === 'people')<flux:select label="Role" wire:model.live="role"><flux:select.option value="">All roles</flux:select.option>@foreach($roles as $listedRole)<flux:select.option :value="$listedRole">{{ $listedRole }}</flux:select.option>@endforeach</flux:select>@endif
-            @can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit('{{ $kinds[$section] }}')">{{ $addLabels[$section] }}</flux:button>@endcan
+            @if($entries->isNotEmpty() || $search !== '' || $typeFilter || $role !== '')@can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit('{{ $kinds[$section] }}')">{{ $addLabels[$section] }}</flux:button>@endcan @endif
             @if($section === 'timeline')
                 <div class="timeline-controls">
                     <flux:select label="Character" wire:model.live.number="character"><flux:select.option value="0">All characters</flux:select.option>@foreach($timelineCharacters as $person)<flux:select.option :value="$person->id">{{ $person->name }}{{ $person->trashed() ? ' · Archived' : '' }}</flux:select.option>@endforeach</flux:select>

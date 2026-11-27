@@ -1,7 +1,6 @@
 <div x-data="{ browse: false }">
 <x-studio.header active="worlds" :world="$world" /><x-studio.world-tools :world="$world" active="calendars" />
-<div class="world-development" :class="{ 'browse-open': browse }"><aside class="world-browser" aria-label="Calendars"><div class="world-section-heading"><h2>Calendars</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>@can('update',$world)<flux:button icon="plus" variant="primary" wire:click="edit">New calendar</flux:button>
-@endcan<div class="development-entries">@forelse($calendars as $listed)<button wire:click="select({{ $listed->id }})" @click="browse = false">{{ $listed->name }}</button>
+<div class="world-development" :class="{ 'browse-open': browse }"><aside class="world-browser" aria-label="Calendars"><div class="world-section-heading"><h2>Calendars</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>@if($calendars->isNotEmpty())@can('update',$world)<flux:button icon="plus" variant="primary" wire:click="edit">New calendar</flux:button>@endcan @endif<div class="development-entries">@forelse($calendars as $listed)<button wire:click="select({{ $listed->id }})" @click="browse = false">{{ $listed->name }}</button>
 @empty<p class="world-empty">No calendars yet</p>
 @endforelse</div>            <x-studio.archived-link :count="$archivedCount" :archived="$archived" />
         </aside>

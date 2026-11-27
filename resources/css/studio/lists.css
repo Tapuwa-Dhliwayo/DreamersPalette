@@ -6,12 +6,9 @@
 
 .studio-library-record { transition: background-color .15s; }
 .studio-library-record:hover, .studio-library-record:focus-within { background: color-mix(in oklab, currentColor 5%, transparent); }
-.studio-library-record .record-open { font-size: .8125rem; font-weight: 500; opacity: .6; white-space: nowrap; }
-.studio-library-record:hover .record-open, .studio-library-record:focus-within .record-open { opacity: 1; }
 .studio-library-record .record-menu { flex: none; }
 @media (max-width: 640px) {
     .studio-library-record { position: relative; }
     .studio-library-record .record-menu { position: absolute; top: 8px; right: 0; margin: 0; }
-    .studio-library-record .record-open { display: none; }
     .studio-library-record .manuscript-book { padding-right: 44px; }
 }

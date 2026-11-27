@@ -11,8 +11,7 @@
                 @endforeach
             </flux:select>
             @endif
-            @can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit">{{ $section === 'investigations' ? 'New question' : 'Track who knows what' }}</flux:button>
-            @endcan
+            @if($records->isNotEmpty() || $search !== '' || ($knowerFilter ?? '') !== '')@can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit">{{ $section === 'investigations' ? 'New question' : 'Track who knows what' }}</flux:button>@endcan @endif
             <div class="development-entries">
                 @forelse($records as $listed)
                 <button wire:key="reasoning-{{ $section }}-{{ $listed->id }}" wire:click="select({{ $listed->id }})" @click="browse = false" @class(['active' => $selected === $listed->id])><span>{{ $listed->title }}</span><small>{{ $section === 'investigations' ? ($listed->is_resolved ? 'Resolved' : 'Open') : count($listed->knowers).' perspectives' }}</small></button>

@@ -59,7 +59,7 @@ export default function TrashPage() {
                 ...chapters.map((item) => ({ ...item, type: "chapter" }))
             ].sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at)))
         } catch (err) {
-            setError(err.message || "Trash could not be loaded.")
+            setError(err.message || "Archived work could not be loaded.")
         } finally {
             setLoading(false)
         }
@@ -80,9 +80,9 @@ export default function TrashPage() {
     }
 
     return (
-        <div className="min-h-0 flex-1 space-y-8 overflow-y-auto">
+        <div className="publishing-card space-y-8">
             <header>
-                <h2 className="text-2xl font-semibold tracking-tight">Trash</h2>
+                <h1 className="text-2xl font-semibold tracking-tight">Archived</h1>
                 <p className="mt-1 max-w-2xl text-sm text-neutral-600">
                     Archived work stays here until restored. Restored content returns as a draft and is never republished automatically.
                 </p>
@@ -99,8 +99,8 @@ export default function TrashPage() {
 
             {!loading && !error && items.length === 0 && (
                 <div className="border-y border-neutral-200 py-12 text-center">
-                    <h3 className="text-lg font-medium">Trash is empty</h3>
-                    <p className="mt-2 text-sm text-neutral-600">Archived collections and writing will appear here.</p>
+                    <h3 className="text-lg font-medium">Nothing archived</h3>
+                    <p className="mt-2 text-sm text-neutral-600">Archived collections, poems, books and chapters will appear here.</p>
                 </div>
             )}
 

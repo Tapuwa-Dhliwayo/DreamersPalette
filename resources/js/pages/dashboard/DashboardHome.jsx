@@ -10,7 +10,7 @@ import { can } from "@/services/authService"
 import { formatDate } from "@/utils/formatDate"
 import { formatNumber } from "@/utils/formatNumber"
 
-const RESUME_GROUPS = [["Book", "Books"], ["Poem", "Poems"], ["World", "Worlds"]]
+const RESUME_GROUPS = [["Poem", "Poems"], ["World", "Worlds"]]
 
 function ResumeList({ resume }) {
     return (
@@ -37,7 +37,7 @@ function ResumeList({ resume }) {
                         </div>
                     )
                 })}
-                {resume.length === 0 && <p>No recent work yet. Start a book or poem to begin.</p>}
+                {!RESUME_GROUPS.some(([type]) => resume.some((work) => work.type === type)) && <p>No recent work yet. Start a book or poem to begin.</p>}
             </div>
         </section>
     )
@@ -72,12 +72,12 @@ function AttentionList({ attention }) {
     return (
         <section className="dashboard-attention">
             <h3>Needs attention</h3>
-            {attention.length ? attention.map((entry) => (
+            {attention.map((entry) => (
                 <a key={entry.url} href={entry.url}>
                     <strong>{entry.title}</strong>
                     <small>{entry.detail} →</small>
                 </a>
-            )) : <p>No versions to publish or editorial suggestions waiting.</p>}
+            ))}
         </section>
     )
 }
@@ -164,7 +164,7 @@ function ManuscriptList({ manuscripts }) {
                     <a key={manuscript.id} href={manuscript.url}>
                         <div>
                             <strong>{manuscript.title}</strong>
-                            <small>{manuscript.world || "No linked world"} · Draft {manuscript.draft_number} · writing</small>
+                            <small>{manuscript.world || "No linked world"} · Current writing</small>
                         </div>
                         <div>
                             <strong>{formatNumber(manuscript.words)} words</strong>
@@ -278,12 +278,12 @@ export default function DashboardHome() {
     ].filter((link) => can(user, link.permission))
 
     return (
-        <div className="author-dashboard min-h-0 flex-1 overflow-y-auto">
+        <div className="author-dashboard publishing-card publishing-card-wide">
             <header className="author-dashboard-heading">
-                <h2>Your writing desk</h2>
+                <h1>Your writing desk</h1>
                 {createLinks.length > 0 && (
                     <details className="dashboard-create">
-                        <summary>New ▾</summary>
+                        <summary>New<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg></summary>
                         <nav aria-label="Start something new">
                             {createLinks.map((link) => <a key={link.label} href={link.url}>{link.label}</a>)}
                         </nav>
@@ -301,9 +301,10 @@ export default function DashboardHome() {
                 <>
                     {overview.continue && <ContinueWriting place={overview.continue} />}
                     {reviewerOnly && <SharedForFeedback shared={overview.shared_for_feedback} />}
-                    <div className="dashboard-desk-grid">
+                    {overview.attention.length === 0 && <p className="dashboard-attention-empty">Nothing needs attention: no versions to publish or editorial suggestions waiting.</p>}
+                    <div className={overview.attention.length > 0 ? "dashboard-desk-grid" : "dashboard-desk-grid dashboard-desk-grid-single"}>
                         <ResumeList resume={overview.resume} />
-                        <AttentionList attention={overview.attention} />
+                        {overview.attention.length > 0 && <AttentionList attention={overview.attention} />}
                     </div>
                     {!error && !reviewerOnly && (overview.manuscripts.length > 0 ? (
                         <section className="dashboard-writing" aria-busy={loading}>

@@ -218,7 +218,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .studio-empty-state>svg {
     width:28px;
     height:28px;
-    color:var(--studio-body);
+    color:var(--studio-ink);
     margin-bottom:16px;
 }
 .studio-empty-state>:is(h1,h2) {
@@ -227,7 +227,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     margin-bottom:12px;
 }
 .studio-empty-state>p {
-    color:var(--studio-body);
+    color:var(--studio-ink);
     font-size:15px;
     line-height:1.7;
 }
@@ -996,6 +996,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     .markdown-input {
         font-size:18px;
         min-height:calc(100dvh - 430px);
+        /* On phones the page scrolls, not the textarea; browsers without field-sizing keep the min-height. */
+        field-sizing:content;
+        resize:none;
+        overflow-y:hidden;
     }
     .chapter-move {
         opacity:1;
@@ -1123,7 +1127,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     flex:1;
 }
 .manuscript-library, .drafts-page {
-    width:100%;
     min-height:0;
     overflow-y:auto;
     flex:1;
@@ -1170,7 +1173,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .world-tabs button.active { border-bottom-color:var(--studio-accent); color:var(--studio-ink); font-weight:600; }
 .world-prose { font-size:17px; line-height:1.85; max-width:72ch; }
 .world-prose:empty { display:none; }
-.world-empty { color:var(--studio-body); font-size:13px; padding:18px 0; }
+.world-empty { color:var(--studio-ink); font-size:13px; padding:18px 0; }
 .world-empty p { margin-bottom:16px; }
 .world-overview-links { display:flex; flex-wrap:wrap; gap:28px; margin-top:40px; border-top:1px solid var(--studio-line); padding-top:24px; }
 .world-overview-links button { display:flex; align-items:center; gap:10px; font-size:13px; }
@@ -1731,7 +1734,8 @@ a.thinking-subject:hover { text-decoration: underline; text-underline-offset: 4p
 .studio-writing,.writing-toolbar,.world-document,.development-document,.compile-preview,.sandbox-workspace,.sandbox-start {
     background:var(--studio-white);
 }
-.manuscript-library,.drafts-page,.assistant-settings {
+/* The card page: one geometry for every page that reads as a card beside the lighthouse. */
+.manuscript-library,.drafts-page,.assistant-settings,.account-settings {
     flex:0 1 auto;
     width:min(760px,calc(100% - clamp(24px,6vw,96px) - 24px));
     min-height:0;
@@ -1744,9 +1748,16 @@ a.thinking-subject:hover { text-decoration: underline; text-underline-offset: 4p
     width:min(1040px,calc(100% - clamp(24px,6vw,96px) - 24px));
 }
 @media(max-width:1000px) {
-    .manuscript-library,.drafts-page,.assistant-settings {
+    .manuscript-library,.drafts-page,.assistant-settings,.account-settings {
         width:calc(100% - 32px);
         margin:16px auto;
+    }
+}
+@media(max-width:640px) {
+    .manuscript-library,.drafts-page,.assistant-settings,.account-settings {
+        width:calc(100% - 16px);
+        margin:8px auto;
+        padding:16px 12px;
     }
 }
 @media(max-width:760px) {
@@ -1763,7 +1774,7 @@ a.thinking-subject:hover { text-decoration: underline; text-underline-offset: 4p
         backdrop-filter:none;
         -webkit-backdrop-filter:none;
     }
-    .studio-header,.studio-manuscript-bar,.world-tools,.compile-heading,.world-sandbox-body,.manuscript-library,.drafts-page,.assistant-settings {
+    .studio-header,.studio-manuscript-bar,.world-tools,.compile-heading,.world-sandbox-body,.manuscript-library,.drafts-page,.assistant-settings,.account-settings {
         background:var(--studio-white);
     }
     .studio-chapters,.world-browser,.compile-options {
@@ -1774,7 +1785,7 @@ a.thinking-subject:hover { text-decoration: underline; text-underline-offset: 4p
     .studio-shell {
         background:var(--studio-canvas);
     }
-    .studio-header,.studio-manuscript-bar,.world-tools,.compile-heading,.world-sandbox-body,.manuscript-library,.drafts-page,.assistant-settings {
+    .studio-header,.studio-manuscript-bar,.world-tools,.compile-heading,.world-sandbox-body,.manuscript-library,.drafts-page,.assistant-settings,.account-settings {
         background:var(--studio-white);
     }
     .studio-chapters,.world-browser,.compile-options {
@@ -1803,7 +1814,7 @@ a.thinking-subject:hover { text-decoration: underline; text-underline-offset: 4p
 /* Relationships use a network and inspector, rather than a prose document browser. */
 .relationships-workspace { flex:1; min-height:0; overflow-y:auto; padding:28px 32px; }
 .relationships-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; margin-bottom:24px; }
-.relationships-heading p { font-size:13px; color:var(--studio-body); margin:8px 0 0; }
+.relationships-heading p { font-size:13px; color:var(--studio-ink); margin:8px 0 0; }
 .relationships-filters { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) 140px; gap:16px; padding-bottom:24px; border-bottom:1px solid var(--studio-line); }
 .relationships-layout { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr); align-items:start; gap:28px; margin-top:24px; }
 .relationships-connections { min-width:0; }
@@ -1936,7 +1947,6 @@ a.thinking-subject:hover { text-decoration: underline; text-underline-offset: 4p
     .character-timeline-date { padding:8px 0; }
 }
 
-.account-settings { max-width: 780px; margin-inline: auto; width: 100%; }
 .account-settings .studio-form { max-width: none; }
 
 /* The arc is the workspace; the selected beat supplies its context. */
@@ -2000,3 +2010,11 @@ a.thinking-subject:hover { text-decoration: underline; text-underline-offset: 4p
 .mcp-authorize-actions { justify-content:flex-start; }
 .mcp-authorize-button { padding:8px 16px; border:1px solid var(--studio-border); border-radius:8px; background:var(--studio-white); font-size:14px; cursor:pointer; }
 .mcp-authorize-primary { background:var(--studio-accent); border-color:var(--studio-accent); color:#fff; }
+
+/* Settings tabs wrap rather than clip, and become a plain list on phones. */
+.account-tabs { flex-wrap:wrap; row-gap:12px; }
+@media(max-width:640px) {
+    .account-tabs { flex-direction:column; align-items:stretch; row-gap:2px; padding-block:0 12px; }
+    .account-tabs > * { height:auto; min-height:40px; white-space:normal; }
+    .account-tabs [data-current]::after { inset-inline:auto; left:0; bottom:8px; top:8px; width:2px; height:auto; }
+}

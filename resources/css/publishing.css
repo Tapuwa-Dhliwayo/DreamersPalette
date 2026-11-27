@@ -1,16 +1,25 @@
 /* Atmosphere frames the author’s work; prose retains an opaque reading surface. */
 .publishing-app { color:var(--author-ink); }
 .publishing-surface { background:rgb(250 250 250 / .92); border-radius:var(--author-radius); }
-.publishing-app h2 { font-family:ui-serif,Georgia,serif; font-weight:500; letter-spacing:-.025em; line-height:1.25; overflow-wrap:anywhere; }
+.publishing-app :is(h1,h2) { font-family:ui-serif,Georgia,serif; font-weight:500; letter-spacing:-.025em; line-height:1.25; overflow-wrap:anywhere; }
 .publishing-app h3 { overflow-wrap:anywhere; }
 .publishing-app button { cursor:pointer; }
 .publishing-app button:disabled { cursor:default; }
 .publishing-app input[type=checkbox] { accent-color:var(--author-accent); }
 .publishing-app :is(button,a,input,textarea,select,summary):focus-visible { outline:2px solid var(--author-accent); outline-offset:3px; }
-.app-shell > .publishing-main { background:var(--author-white); }
+.publishing-main { --publishing-page-pad:32px; --publishing-gutter:clamp(24px,6vw,96px); }
+/* The same content-width card as the studio Books page, so the atmosphere shows beside it. Each card is its own scroller. */
+.publishing-card { display:flex; flex-direction:column; flex:0 1 auto; width:min(760px,calc(100% - var(--publishing-gutter) - 24px)); min-height:0; margin:24px 0 24px var(--publishing-gutter); border-radius:16px; background:rgb(255 255 255 / .9); padding:var(--publishing-page-pad); overflow-y:auto; overscroll-behavior:contain; }
+.publishing-form.publishing-card,.author-dashboard.publishing-card,.publishing-card.space-y-8,.publishing-card.space-y-5 { display:block; }
+.publishing-card-wide { width:min(1040px,calc(100% - var(--publishing-gutter) - 24px)); }
+.publishing-card-writing { background:var(--author-white); }
+.publishing-card-fill { flex:1 1 0; }
+@media(max-width:1000px) { .publishing-card,.publishing-card-wide { width:calc(100% - 32px); margin:16px auto; } }
+@media(max-width:760px) { .publishing-main { --publishing-page-pad:20px; } }
+@media(prefers-reduced-transparency:reduce) { .publishing-card { background:var(--author-white); } }
 .publishing-skip { position:fixed; top:-80px; left:16px; z-index:60; background:white; padding:12px; }
 .publishing-skip:focus { top:12px; }
-.publishing-form { position:relative; padding:0 4px 24px; scrollbar-gutter:stable; }
+.publishing-form { position:relative; }
 .publishing-form-heading { position:sticky; top:0; z-index:10; background:var(--author-white); border-bottom:1px solid var(--author-line); padding:16px; margin-bottom:24px; border-radius:var(--author-radius); }
 .publishing-details { border-block:1px solid var(--author-line); padding:16px 0; }
 .publishing-details summary { cursor:pointer; font-size:14px; font-weight:600; }
@@ -66,20 +75,22 @@
 .publishing-empty h3 { font-family:ui-serif,Georgia,serif; font-size:22px; font-weight:500; }
 .publishing-empty p { max-width:45ch; }
 
-.author-dashboard { padding:0 4px 24px; scrollbar-gutter:stable; }
+.author-dashboard { position:relative; }
 .author-dashboard-heading,.dashboard-section-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
 .author-dashboard-heading { margin-bottom:28px; }
-.author-dashboard h2 { margin:0; font-size:28px; }
+.author-dashboard h1 { margin:0; font-size:28px; }
 .author-dashboard h3 { font:600 17px/1.4 ui-sans-serif,system-ui,sans-serif; margin:0 0 16px; }
 .author-dashboard h4 { font:600 14px/1.5 ui-sans-serif,system-ui,sans-serif; margin:0 0 12px; }
 .author-dashboard p { font-size:14px; color:var(--author-body); }
 .author-dashboard small { display:block; font:400 12px/1.6 ui-sans-serif,system-ui,sans-serif; color:var(--author-body); }
 .dashboard-create { position:relative; z-index:20; }
-.dashboard-create summary { list-style:none; cursor:pointer; padding:10px 18px; border-radius:8px; background:var(--author-accent); color:white; font-size:14px; }
+.dashboard-create summary { display:inline-flex; align-items:center; gap:6px; list-style:none; cursor:pointer; padding:10px 18px; border-radius:8px; background:var(--author-accent); color:white; font-size:14px; }
 .dashboard-create nav { position:absolute; right:0; top:48px; min-width:180px; padding:6px; border:1px solid var(--author-line); border-radius:8px; background:white; }
 .dashboard-create nav a { display:block; padding:10px; border-radius:4px; font-size:14px; }
 .dashboard-create nav a:hover { background:var(--author-surface); }
+.dashboard-attention-empty { margin:-8px 0 24px; font-size:13px; color:var(--author-body); }
 .dashboard-desk-grid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr); gap:32px; }
+.dashboard-desk-grid-single { grid-template-columns:minmax(0,1fr); }
 .dashboard-resume a,.dashboard-manuscripts a,.dashboard-milestone { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 0; border-top:1px solid var(--author-line); font-size:14px; }
 .dashboard-resume a:hover,.dashboard-manuscripts a:hover,.dashboard-milestone:hover { background:rgb(255 255 255 / .6); }
 .dashboard-resume strong,.dashboard-manuscripts strong,.dashboard-attention strong,.dashboard-milestone strong { font-weight:500; overflow-wrap:anywhere; }
@@ -146,3 +157,6 @@
 .dashboard-continue p { margin:0; font-size:16px; overflow-wrap:anywhere; }
 .dashboard-continue small { font-size:12px; color:var(--author-body); }
 .dashboard-continue-button { padding:10px 20px; border-radius:8px; background:var(--author-accent); color:white; font-size:14px; }
+.app-popover [aria-current=page] { background:var(--author-selected); font-weight:600; }
+/* Let the sticky heading cover the card's top padding so scrolled content never shows above it. */
+.publishing-card > .publishing-form-heading { top:calc(var(--publishing-page-pad) * -1); margin-top:calc(var(--publishing-page-pad) * -1); padding-top:calc(var(--publishing-page-pad) + 16px); border-radius:16px 16px var(--author-radius) var(--author-radius); }

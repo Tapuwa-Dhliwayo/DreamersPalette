@@ -121,3 +121,47 @@ export function contrastRatio(firstColor, secondColor) {
     const darker = Math.min(first, second)
     return (lighter + 0.05) / (darker + 0.05)
 }
+
+const LINEAR_CHANNEL = Array.from({ length: 256 }, (_, channel) => {
+    const value = channel / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+})
+
+function contrastBetween(luminanceA, luminanceB) {
+    const lighter = Math.max(luminanceA, luminanceB)
+    const darker = Math.min(luminanceA, luminanceB)
+    return (lighter + 0.05) / (darker + 0.05)
+}
+
+/**
+ * Luminance of every sampled image pixel once the reader's overlay is laid over it.
+ * `buffers` are flat RGB byte arrays; the blend is in sRGB, as CSS does it.
+ */
+export function overlaidLuminances(buffers, overlayHex, opacity) {
+    const overlay = hexToChannels(overlayHex)
+    const alpha = clamp(Number(opacity), 0, 1)
+    const pixelCount = buffers.reduce((total, buffer) => total + buffer.length / 3, 0)
+    const luminances = new Float32Array(pixelCount)
+    let index = 0
+
+    for (const buffer of buffers) {
+        for (let offset = 0; offset < buffer.length; offset += 3) {
+            const red = LINEAR_CHANNEL[Math.round(buffer[offset] * (1 - alpha) + overlay[0] * alpha)]
+            const green = LINEAR_CHANNEL[Math.round(buffer[offset + 1] * (1 - alpha) + overlay[1] * alpha)]
+            const blue = LINEAR_CHANNEL[Math.round(buffer[offset + 2] * (1 - alpha) + overlay[2] * alpha)]
+            luminances[index++] = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        }
+    }
+
+    return luminances
+}
+
+/** Contrast of a colour against the worst `percentile` of the given background luminances. */
+export function worstCaseContrast(luminances, foregroundHex, percentile = 0.1) {
+    const foreground = relativeLuminance(foregroundHex)
+    if (foreground === null || luminances.length === 0) return null
+
+    const ratios = Float32Array.from(luminances, (luminance) => contrastBetween(foreground, luminance))
+    ratios.sort()
+    return ratios[Math.floor(percentile * (ratios.length - 1))]
+}

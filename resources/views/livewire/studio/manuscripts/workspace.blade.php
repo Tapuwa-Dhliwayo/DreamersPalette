@@ -29,9 +29,9 @@
                     <flux:menu.item icon="rectangle-stack" x-on:click="showTab('drafts')">Versions ({{ $drafts->count() }})</flux:menu.item>
                     @can('update', $manuscript)<flux:menu.item icon="chat-bubble-left-right" href="{{ route('studio.manuscript.review-access', $manuscript) }}" x-on:click="guardLink($event)">Get feedback</flux:menu.item>@endcan
                     @can('export', $manuscript)<flux:menu.item icon="arrow-down-tray" href="{{ route('studio.compile', $manuscript) }}" x-on:click="guardLink($event)">Export</flux:menu.item>@endcan
-                    @can('finish', $manuscript)<flux:menu.item icon="check" x-on:click="finish()" x-bind:disabled="busy || conflict">Save as Draft {{ $manuscript->working_draft_number }}</flux:menu.item>@endcan
+                    @can('finish', $manuscript)<flux:menu.item icon="check" x-on:click="finish()" x-bind:disabled="busy || conflict">Save as version {{ $manuscript->working_draft_number }}</flux:menu.item>@endcan
                     <flux:menu.separator />
-                    <div class="book-menu-status"><span class="status-dot"></span> Draft {{ $manuscript->working_draft_number }} · writing</div>
+                    <div class="book-menu-status"><span class="status-dot"></span> Current writing</div>
                 </div>
             </flux:menu>
         </flux:dropdown>
@@ -43,9 +43,9 @@
             @can('update', $manuscript)<a href="{{ route('studio.manuscript.review-access', $manuscript) }}" @click="guardLink($event)"><flux:icon.chat-bubble-left-right variant="micro" /> Get feedback</a>@endcan
             @can('export', $manuscript)<a href="{{ route('studio.compile', $manuscript) }}" @click="guardLink($event)"><flux:icon.arrow-down-tray variant="micro" /> Export</a>@endcan
         </div>
-        <div class="studio-working book-bar-status"><span class="status-dot"></span> Draft {{ $manuscript->working_draft_number }} · writing</div>
+        <div class="studio-working book-bar-status"><span class="status-dot"></span> Current writing</div>
         @can('finish', $manuscript)
-            <flux:button size="sm" icon="check" class="book-bar-save" @click="finish()" x-bind:disabled="busy || conflict">Save as Draft {{ $manuscript->working_draft_number }}</flux:button>
+            <flux:button size="sm" icon="check" class="book-bar-save" @click="finish()" x-bind:disabled="busy || conflict">Save as version {{ $manuscript->working_draft_number }}</flux:button>
             <flux:button size="sm" variant="primary" icon="arrow-up-tray" class="book-bar-publish" href="{{ route('studio.manuscript.publishing', $manuscript) }}" @click="guardLink($event)">Publish</flux:button>
         @endcan
     </div>
@@ -74,7 +74,7 @@
                                             </flux:menu>
                                         </flux:dropdown>
                                     @endcan
-                                    <button aria-label="Move {{ $chapter->title }} up" @disabled($loop->first || auth()->user()->cannot('update', $manuscript)) @click="move({{ $chapter->id }}, 'up')"><flux:icon.chevron-up variant="micro" /></button><button aria-label="Move {{ $chapter->title }} down" @disabled($loop->last || auth()->user()->cannot('update', $manuscript)) @click="move({{ $chapter->id }}, 'down')"><flux:icon.chevron-down variant="micro" /></button>
+                                    <span class="chapter-reorder"><button aria-label="Move {{ $chapter->title }} up" @disabled($loop->first || auth()->user()->cannot('update', $manuscript)) @click="move({{ $chapter->id }}, 'up')"><flux:icon.chevron-up variant="micro" /></button><button aria-label="Move {{ $chapter->title }} down" @disabled($loop->last || auth()->user()->cannot('update', $manuscript)) @click="move({{ $chapter->id }}, 'down')"><flux:icon.chevron-down variant="micro" /></button></span>
                                 </div>
                             </div>
                         @endforeach
@@ -116,7 +116,7 @@
                             <article class="markdown-preview studio-prose" x-show="mode !== 'write'" x-html="previewHtml" @click="inspectPreviewReference($event)" aria-label="Rendered Markdown preview"></article>
                         </div>
                         <details class="chapter-summary"><summary>Chapter summary <span>Optional · private</span></summary><textarea x-bind:readonly="!canWrite || !!recovery || conflict" x-model="summary" @input="changed()" aria-label="Private chapter summary" maxlength="50000"></textarea></details>
-                        <div class="writing-document-footer"><span><span x-text="wordCount()"></span> words</span><span>Markdown · Draft <span x-text="draftNumber"></span></span></div>
+                        <div class="writing-document-footer"><span><span x-text="wordCount()"></span> words</span><span>Markdown · Current writing</span></div>
                     </div>
                 
 @else
@@ -133,14 +133,14 @@
 
         <main id="studio-main" class="drafts-page">
             <div class="drafts-heading"><div><h1>Versions</h1></div></div>
-            <div class="active-draft-row"><div class="draft-symbol"><flux:icon.pencil-square /></div><div><h2>Draft {{ $manuscript->working_draft_number }} <span class="draft-label">· writing</span></h2><p>{{ $chapters->count() }} {{ Str::plural('chapter', $chapters->count()) }}</p></div><flux:button variant="primary" icon="arrow-right" @click="showTab('write')">Continue writing</flux:button></div>
+            <div class="active-draft-row"><div class="draft-symbol"><flux:icon.pencil-square /></div><div><h2>Current writing</h2><p>{{ $chapters->count() }} {{ Str::plural('chapter', $chapters->count()) }}</p></div><flux:button variant="primary" icon="arrow-right" @click="showTab('write')">Continue writing</flux:button></div>
             <h2 class="finished-heading">Saved versions <span>{{ $drafts->count() }}</span></h2>
             @forelse($drafts as $draft)
                 <div class="finished-draft-row" wire:key="draft-{{ $draft->id }}">
                     <flux:icon.lock-closed class="draft-lock" />
                     <div>
                         <h3>{{ $draft->name }}@if($loop->first) <span class="version-marker">Latest</span>@endif @if($draft->id === $publishedDraftId)<span class="version-marker version-marker-live">Published</span>@endif</h3>
-                        <p>Draft {{ $draft->number }} · {{ $draft->chapters_count }} {{ Str::plural('chapter', $draft->chapters_count) }} · {{ $draft->created_at->asDateTime() }} · {{ $draft->creator?->name ?? 'Author' }}</p>
+                        <p>Version {{ $draft->number }} · {{ $draft->chapters_count }} {{ Str::plural('chapter', $draft->chapters_count) }} · {{ $draft->created_at->asDateTime() }} · {{ $draft->creator?->name ?? 'Author' }}</p>
                         @if($draft->note)<p class="draft-note">{{ $draft->note }}</p>@endif
                     </div>
                     <div class="draft-row-actions">
@@ -161,7 +161,7 @@
                     </div>
                 </div>
             @empty
-                <p class="studio-empty-inline">No saved versions yet. Save as Draft {{ $manuscript->working_draft_number }} to keep a copy of this writing and carry on in Draft {{ $manuscript->working_draft_number + 1 }}.</p>
+                <p class="studio-empty-inline">No saved versions yet. Save as version {{ $manuscript->working_draft_number }} to keep a copy of this writing and carry on in version {{ $manuscript->working_draft_number + 1 }}.</p>
             @endforelse
         </main>
     
@@ -240,7 +240,7 @@
     </flux:modal>
     <flux:modal wire:model="readingDraft" class="studio-draft-modal">
             @if($selectedDraft)
-                <section class="draft-reading" aria-label="Draft comparison">
+                <section class="draft-reading" aria-label="Version comparison">
                     @if($selectedDraft->world_context)<details class="world-draft-context"><summary>World context · {{ $selectedDraft->world_context['world_name'] }}</summary>@if(isset($selectedDraft->world_context['development']))<x-studio.world-development-snapshot :snapshot="$selectedDraft->world_context['development']" :manuscript="$manuscript" :draft="$selectedDraft" />
 @endif
 @foreach($selectedDraft->world_context['systems'] as $capturedSystem)<p><a href="{{ route('studio.world.magic', ['world' => $selectedDraft->world_context['world_id'], 'system' => $capturedSystem['system_id'], 'version' => $capturedSystem['version_id']]) }}">{{ $capturedSystem['name'] }} · Version {{ $capturedSystem['revision'] }}</a></p>@foreach($capturedSystem['variations'] as $capturedVariation)<div class="world-variation"><h4>{{ $capturedVariation['source_rule']['title'] }} · {{ $capturedVariation['mode']['name'] }}</h4><x-studio.markdown :text="$capturedVariation['text_md']" /><x-studio.markdown :text="$capturedVariation['reason_md']" /></div>
@@ -249,19 +249,19 @@
 @endforeach
 </details>
 @endif
-<div class="draft-reading-heading"><div><flux:heading size="lg">{{ $selectedDraft->name }} compared with Draft {{ $manuscript->working_draft_number }}</flux:heading></div><flux:icon.lock-closed /></div>
+<div class="draft-reading-heading"><div><flux:heading size="lg">{{ $selectedDraft->name }} compared with current writing</flux:heading></div><flux:icon.lock-closed /></div>
                     @foreach($selectedDraft->chapters as $snapshot)
                         @php($current = $currentChapters->get($snapshot->source_chapter_id))
                         <details class="draft-chapter-compare" @if($loop->first) open 
 @endif
-><summary>{{ $snapshot->title }} <span>{{ ! $current ? 'Not in the current draft' : (($current->content_md === $snapshot->content_md && $current->summary_md === $snapshot->summary_md && $current->title === $snapshot->title && $current->position === $snapshot->position) ? 'Unchanged' : 'Changed') }}</span></summary>
+><summary>{{ $snapshot->title }} <span>{{ ! $current ? 'Not in the current writing' : (($current->content_md === $snapshot->content_md && $current->summary_md === $snapshot->summary_md && $current->title === $snapshot->title && $current->position === $snapshot->position) ? 'Unchanged' : 'Changed') }}</span></summary>
                             <div class="draft-compare-columns"><article><h4>{{ $selectedDraft->name }} · Saved</h4><div class="studio-prose">{!! Str::markdown($snapshot->content_md, ['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}</div>@if($snapshot->summary_md)<p class="compare-summary"><strong>Summary</strong><br>{{ $snapshot->summary_md }}</p>
 @endif
-</article><article><h4>Draft {{ $manuscript->working_draft_number }} · Current</h4>@if($current)<div class="studio-prose">{!! Str::markdown($current->content_md, ['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}</div>@if($current->summary_md)<p class="compare-summary"><strong>Summary</strong><br>{{ $current->summary_md }}</p>
+</article><article><h4>Current writing</h4>@if($current)<div class="studio-prose">{!! Str::markdown($current->content_md, ['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}</div>@if($current->summary_md)<p class="compare-summary"><strong>Summary</strong><br>{{ $current->summary_md }}</p>
 @endif
  
 @else
- <p>This chapter is no longer in the current draft.</p>
+ <p>This chapter is no longer in the current writing.</p>
 @endif
 </article></div>
                         </details>
@@ -278,7 +278,7 @@
     </flux:modal>
     <flux:modal wire:model="finishing" class="md:w-[32rem]">
         <form wire:submit="finishDraft" class="studio-form">
-            <div><flux:heading size="lg">Save Draft {{ $finishForm->draft_number }} and keep writing in Draft {{ $finishForm->draft_number + 1 }}</flux:heading><flux:text>Keeps a copy of every chapter and summary saved to the server, as a version you can restore or publish. Draft {{ $finishForm->draft_number + 1 }} starts with the same writing. Nothing is published.</flux:text></div>
+            <div><flux:heading size="lg">Save as version {{ $finishForm->draft_number }} and keep writing in version {{ $finishForm->draft_number + 1 }}</flux:heading><flux:text>Keeps a copy of every chapter and summary saved to the server, as a version you can restore or publish. Version {{ $finishForm->draft_number + 1 }} starts with the same writing. Nothing is published.</flux:text></div>
             <flux:input label="Version name" wire:model="finishForm.name" maxlength="160" />
             <flux:textarea label="Version note" badge="Optional" wire:model="finishForm.note" rows="3" />
             <div class="studio-form-actions"><flux:button wire:click="$set('finishing', false)">Keep writing</flux:button><flux:button type="submit" variant="primary" icon="lock-closed">Save version</flux:button></div>

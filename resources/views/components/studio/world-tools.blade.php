@@ -7,7 +7,7 @@
 <nav class="world-bar" aria-label="World tools">
     {{-- With one world, Worlds opens it directly, so the way back to the list and to a new world lives here. --}}
     <flux:dropdown position="bottom" align="start">
-        <button type="button" class="world-bar-home" @if($active === 'home') aria-current="page" @endif><flux:icon.globe-alt variant="micro" />{{ $world->name }}<flux:icon.chevron-down variant="micro" /></button>
+        <button type="button" class="world-bar-home" @if($active === 'home') aria-current="page" @endif><flux:icon.globe-alt variant="micro" /><span class="world-bar-name">{{ $world->name }}</span><flux:icon.chevron-down variant="micro" /></button>
         <flux:menu>
             <flux:menu.item icon="home" wire:navigate :href="route('studio.world', $world)">World home</flux:menu.item>
             <flux:menu.item icon="globe-alt" wire:navigate :href="route('studio.worlds', ['all' => 1])">All worlds</flux:menu.item>

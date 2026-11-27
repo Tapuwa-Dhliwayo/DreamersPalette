@@ -5,7 +5,7 @@
     <div class="compile-heading"><div><h1>Export</h1><p>{{ $manuscript->title }}</p></div><span>{{ count($form->chapters) }} of {{ $chapters->count() }} chapters</span></div>
     <form wire:submit="prepare" class="compile-workspace">
         <aside class="compile-options" aria-label="Export options">
-            <flux:select label="Source" wire:model.live="form.source"><option value="working">Draft {{ $manuscript->working_draft_number }} · writing</option>@foreach($drafts as $draft)<option value="draft:{{ $draft->id }}">{{ $draft->name }} · Saved version</option>
+            <flux:select label="Source" wire:model.live="form.source"><option value="working">Current writing</option>@foreach($drafts as $draft)<option value="draft:{{ $draft->id }}">{{ $draft->name }} · Saved version</option>
 @endforeach
 </flux:select>
             @if($form->source === 'working')<p class="compile-source-note">Uses the writing you have saved.</p><flux:button size="sm" icon="arrow-path" wire:click="refreshSource">Refresh source</flux:button>

@@ -80,7 +80,7 @@ class Workspace extends Component
         $comment = ReviewComment::where('grant_id', $this->grant->id)->findOrFail($id);
         $comment->accept($this->grant, auth()->user(), $this->workingRevision);
         $this->workingRevision = Manuscript::findOrFail($this->grant->manuscript_id)->revision;
-        $this->notice = 'Suggestion applied to current writing. The reviewed draft remains locked.';
+        $this->notice = 'Suggestion applied to current writing. The reviewed version remains locked.';
     }
 
     public function dismiss(int $id): void

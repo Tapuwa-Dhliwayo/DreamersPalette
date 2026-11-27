@@ -79,12 +79,16 @@
 .chapter-list .chapter-move { gap:0; }
 .chapter-list .chapter-move button { padding:5px; border-radius:6px; }
 .chapter-list .chapter-move button:hover:not(:disabled) { background:var(--studio-line); }
-.chapter-list .chapter-list-row.selected .chapter-move { opacity:0; pointer-events:none; }
-.chapter-list .chapter-list-row:hover .chapter-move,
-.chapter-list .chapter-list-row:focus-within .chapter-move { opacity:1; pointer-events:auto; }
+/* The actions menu is always there; the move arrows appear on the row being pointed at, focused, or open. */
+.chapter-list .chapter-move { opacity:1; pointer-events:auto; }
+.chapter-list .chapter-reorder { display:flex; opacity:0; pointer-events:none; }
+.chapter-list .chapter-list-row:hover .chapter-reorder,
+.chapter-list .chapter-list-row:focus-within .chapter-reorder,
+.chapter-list .chapter-list-row.selected .chapter-reorder { opacity:1; pointer-events:auto; }
 @media (hover:none) {
     /* Touch has no hover, so the controls stay, but quiet: titles read first, the open chapter keeps full-strength controls. */
     .chapter-list .chapter-move, .chapter-list .chapter-list-row.selected .chapter-move { opacity:.55; pointer-events:auto; background:transparent; color:var(--studio-body); }
+    .chapter-list .chapter-reorder { opacity:1; pointer-events:auto; }
     .chapter-list .chapter-move button { background:transparent; }
     .chapter-list .chapter-list-row.selected .chapter-move { opacity:1; }
 }

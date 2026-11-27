@@ -138,7 +138,7 @@ class Development extends Component
             $this->offerUndo($record->refresh(), 'archiveRecord', [$id, $record->revision, false]);
         }
         $this->selected = null;
-        $this->notice = $archive ? 'Archived. Links and finished drafts are retained.' : 'Restored';
+        $this->notice = $archive ? 'Archived. Links and saved versions are retained.' : 'Restored';
     }
 
     public function archiveChild(string $kind, int $id, int $revision, bool $archive): void

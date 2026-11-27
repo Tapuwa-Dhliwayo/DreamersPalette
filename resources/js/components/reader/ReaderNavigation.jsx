@@ -36,7 +36,7 @@ export default function ReaderNavigation() {
                 <div className="flex items-center justify-between gap-x-4">
                     <Link
                         to={PUBLIC_ROUTES.HOME}
-                        className="hover:opacity-80 transition-opacity"
+                        className="shrink-0 whitespace-nowrap hover:opacity-80 transition-opacity"
                     >
                         <Logo size="sm" />
                     </Link>
@@ -131,7 +131,7 @@ export default function ReaderNavigation() {
                 </nav>
 
                 {/* Row 3: Company branding — always */}
-                <p className="text-[0.65rem] tracking-[0.18em] uppercase opacity-50 text-center">
+                <p className="reader-muted text-xs tracking-[0.18em] uppercase text-center">
                     Powered by Alate Digital Systems
                 </p>
 
@@ -139,7 +139,7 @@ export default function ReaderNavigation() {
 
             {/* ---------- CONTEXT NAV ---------- */}
             {showContextNav && (
-                <div className="context-nav-enter flex items-center justify-between text-xs opacity-70 border-t border-white/10 p-4 mb-2">
+                <div className="context-nav-enter flex items-center justify-between text-xs border-t border-white/10 p-4 mb-2">
 
                     {/* Back Link */}
                     <div>

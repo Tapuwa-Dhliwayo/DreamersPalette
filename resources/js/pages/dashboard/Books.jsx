@@ -55,7 +55,7 @@ export default function Books() {
         try {
             setPending(true)
             await Promise.all(archiveTargets.map((item) => archiveBook(item.id)))
-            setStatus(`${archiveTargets.length} ${archiveTargets.length === 1 ? "book was" : "books were"} moved to Trash.`)
+            setStatus(`${archiveTargets.length} ${archiveTargets.length === 1 ? "book was" : "books were"} archived.`)
             setArchiveTargets([])
             list.setSelectedIds([])
             await loadBooks()
@@ -150,9 +150,9 @@ export default function Books() {
 
             <ConfirmDialog
                 open={archiveTargets.length > 0}
-                title={`Move ${archiveTargets.length === 1 ? "book" : `${archiveTargets.length} books`} to Trash?`}
-                description="Selected books will be unpublished and can be restored from Trash."
-                confirmLabel="Move to Trash"
+                title={`Archive ${archiveTargets.length === 1 ? "book" : `${archiveTargets.length} books`}?`}
+                description="Selected books will be unpublished and can be restored from Archived work."
+                confirmLabel="Archive"
                 busy={pending}
                 onClose={() => setArchiveTargets([])}
                 onConfirm={handleArchive}

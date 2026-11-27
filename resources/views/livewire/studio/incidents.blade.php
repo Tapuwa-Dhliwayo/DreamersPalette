@@ -1,7 +1,7 @@
 <div>
     <x-studio.header active="incidents" />
     <main id="studio-main" class="assistant-settings">
-        <header class="sandbox-heading"><div><h1>System problems</h1></div></header>
+        <h1 class="studio-page-title mb-6">System problems</h1>
         @if($notice)<p role="status" class="sandbox-notice">{{ $notice }}</p>@endif
         @unless($alertsConfigured)
             <flux:callout variant="warning" icon="exclamation-triangle" class="my-3">
