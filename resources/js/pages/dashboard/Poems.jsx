@@ -196,7 +196,6 @@ export default function Poems() {
             <ConfirmDialog
                 open={publishTargets.length > 0}
                 title={publishTargets[0]?.is_published ? "Unpublish poem?" : `Publish ${publishTargets.length === 1 ? "poem" : `${publishTargets.length} poems`}?`}
-                description="This changes what readers can see immediately."
                 confirmLabel={publishTargets[0]?.is_published ? "Unpublish" : "Publish"}
                 variant="primary"
                 busy={pending}
