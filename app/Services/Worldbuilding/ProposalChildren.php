@@ -65,6 +65,11 @@ class ProposalChildren
                 }
             }
         }
+        foreach ($fields['child_states'] ?? [] as $child) {
+            $relation = ProposalTypes::definition($kind)['children'][$child['collection']];
+            $record = $parent->{$relation}()->withTrashed()->lockForUpdate()->findOrFail($child['id']);
+            $record->setArchived($child['action'] === 'archive', $world->author_id, (int) $child['revision']);
+        }
         if ($kind === 'event' && array_key_exists('person_ids', $fields)) {
             $parent->people()->sync($fields['person_ids']);
         }

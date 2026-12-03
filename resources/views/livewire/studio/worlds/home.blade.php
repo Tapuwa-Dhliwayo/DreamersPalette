@@ -4,7 +4,12 @@
     <main id="studio-main" class="world-home">
         <div class="world-home-heading">
             <div>
-                <h1>{{ $world->name }}</h1>
+                <div class="flex flex-wrap items-center gap-3">
+                    <h1>{{ $world->name }}</h1>
+                    @can('update', $world)
+                        <flux:button size="sm" icon="pencil-square" wire:click="editWorld">Edit world</flux:button>
+                    @endcan
+                </div>
                 @if($world->description)
                     <div x-data="{ more: false }">
                         <p x-show="!more">{{ \Illuminate\Support\Str::limit($world->description, 280) }}</p>
@@ -60,5 +65,17 @@
                 @endforeach
             </div>
         </section>
+        <flux:modal wire:model="editing" class="md:w-[34rem]">
+            <form wire:submit="saveWorld" class="studio-form">
+                <flux:heading size="lg">Edit world</flux:heading>
+                @error('conflict')<flux:callout variant="danger" role="alert">{{ $message }}</flux:callout>@enderror
+                <flux:input label="Name" wire:model="form.name" maxlength="255" />
+                <flux:textarea label="Description" wire:model="form.description" rows="5" maxlength="10000" />
+                <div class="studio-form-actions">
+                    <flux:button type="button" wire:click="$set('editing', false)">Cancel</flux:button>
+                    <flux:button type="submit" variant="primary">Save world</flux:button>
+                </div>
+            </form>
+        </flux:modal>
     </main>
 </div>

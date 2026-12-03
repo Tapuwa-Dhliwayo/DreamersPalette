@@ -1,10 +1,10 @@
 <div>
     <x-studio.header active="worlds" :world="$world" />
-    <x-studio.world-tools :world="$world" active="home" />
+    @unless($world->trashed())<x-studio.world-tools :world="$world" active="home" />@endunless
     <main id="studio-main" class="world-home">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="studio-page-title">World activity</h1>
-            <flux:button href="{{ route('studio.world', $world) }}" wire:navigate icon="arrow-left">World overview</flux:button>
+            <flux:button href="{{ $world->trashed() ? route('studio.worlds', ['show' => 'archived']) : route('studio.world', $world) }}" wire:navigate icon="arrow-left">{{ $world->trashed() ? 'Archived worlds' : 'World overview' }}</flux:button>
         </div>
         @if($notice)
             <flux:callout variant="success" icon="check-circle" role="status">{{ $notice }}</flux:callout>
@@ -23,7 +23,7 @@
                         @if($batch->reversed_at)
                             <flux:badge>Undone</flux:badge>
                         @else
-                            @can('update', $world)
+                            @can($world->trashed() ? 'restore' : 'update', $world)
                                 <flux:button size="sm" icon="arrow-uturn-left" wire:click="undo({{ $batch->id }})" wire:confirm="Undo this batch of world changes?">Undo batch</flux:button>
                             @endcan
                         @endif
@@ -33,7 +33,11 @@
                             @php($action = match ($change['action']) { 'create' => 'Created', 'update' => 'Updated', 'archive' => 'Archived', 'restore' => 'Restored' })
                             <li class="flex items-baseline gap-2">
                                 <span class="opacity-75">{{ $action }}</span>
-                                <flux:link href="{{ $context->url($world, $change['key']) }}" wire:navigate>{{ $change['name'] }}</flux:link>
+                                @if($world->trashed())
+                                    <span>{{ $change['name'] }}</span>
+                                @else
+                                    <flux:link href="{{ $context->url($world, $change['key']) }}" wire:navigate>{{ $change['name'] }}</flux:link>
+                                @endif
                             </li>
                         @endforeach
                     </ul>

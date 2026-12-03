@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ArchivesStudioRecords;
 use App\Models\Concerns\RevisesWorldRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,5 +17,5 @@ class NamingConvention extends Model
         return ['reviewed' => 'boolean', 'revision' => 'integer'];
     }
 
-    use RevisesWorldRecord;
+    use ArchivesStudioRecords, RevisesWorldRecord;
 }

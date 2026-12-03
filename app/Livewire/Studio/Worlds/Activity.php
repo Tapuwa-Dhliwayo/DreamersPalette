@@ -22,21 +22,22 @@ class Activity extends Component
 
     public function mount(World $world): void
     {
-        $this->authorize('view', $world);
+        $this->authorize($world->trashed() ? 'restore' : 'view', $world);
         $this->world = $world;
     }
 
     public function undo(int $batchId, DirectWorldWrites $writes): void
     {
-        $this->authorize('update', $this->world);
+        $this->authorize($this->world->trashed() ? 'restore' : 'update', $this->world);
         $this->notice = '';
         $writes->undo($this->world, auth()->user(), $batchId);
+        $this->world->refresh();
         $this->notice = 'Batch undone.';
     }
 
     public function render(WorldContext $context)
     {
-        $this->authorize('view', $this->world);
+        $this->authorize($this->world->trashed() ? 'restore' : 'view', $this->world);
 
         return view('livewire.studio.worlds.activity', [
             'batches' => $this->world->writeBatches()->latest('id')->paginate(15, ['id', 'title', 'client_name', 'summary', 'created_at', 'reversed_at']),

@@ -53,7 +53,7 @@
             <section class="ext-section" aria-labelledby="ext-write">
                 <flux:heading size="lg" id="ext-write">World edit access</flux:heading>
                 <flux:text size="sm">An app with edit access can read and change this world directly. Its changes appear in World activity.</flux:text>
-                @if($clients->isNotEmpty() && $editableWorlds->isNotEmpty())
+                @if($clients->isNotEmpty())
                     <form wire:submit="grantWorldWriting" class="space-y-3">
                         <div class="grid gap-3 sm:grid-cols-2">
                             <flux:select wire:model="writeAccess.client" label="Connected app" placeholder="Choose an app">
@@ -67,11 +67,28 @@
                                 @endforeach
                             </flux:select>
                         </div>
-                        <flux:button type="submit" icon="pencil-square" variant="primary">Grant edit access</flux:button>
+                        @if($editableWorlds->isNotEmpty())
+                            <flux:button type="submit" icon="pencil-square" variant="primary">Grant edit access</flux:button>
+                        @endif
+                        @can('create', \App\Models\World::class)
+                            <flux:button type="button" icon="plus" wire:click="grantWorldCreation">Allow app to create worlds</flux:button>
+                        @endcan
+                        @can('worlds.update')
+                            <flux:button type="button" icon="pencil-square" wire:click="grantPersonalNaming">Allow app to edit personal naming</flux:button>
+                        @endcan
                     </form>
                 @else
-                    <flux:text size="sm">Connect an app and create a world to grant edit access.</flux:text>
+                    <flux:text size="sm">Connect an app to grant world access.</flux:text>
                 @endif
+                @foreach($capabilityGrants as $grant)
+                    <div class="flex items-center justify-between gap-3" wire:key="world-capability-grant-{{ $grant->id }}">
+                        <span>{{ $clients->firstWhere('client_id', $grant->client_id)?->client?->name ?? 'Disconnected app' }} · {{ match ($grant->capability) {
+                            \App\Models\ExternalWorldCapability::CREATE_WORLD => 'Can create worlds',
+                            \App\Models\ExternalWorldCapability::EDIT_PERSONAL_NAMING => 'Can edit personal naming',
+                        } }}</span>
+                        <flux:button size="sm" icon="link-slash" wire:click="revokeWorldCapability({{ $grant->id }})">Revoke access</flux:button>
+                    </div>
+                @endforeach
                 @foreach($writeGrants as $grant)
                     <div class="flex items-center justify-between gap-3" wire:key="world-write-grant-{{ $grant->id }}">
                         <span>{{ $editableWorlds[$grant->world_id] ?? 'Unavailable world' }} · {{ $clients->firstWhere('client_id', $grant->client_id)?->client?->name ?? 'Disconnected app' }}</span>

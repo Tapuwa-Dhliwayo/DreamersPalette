@@ -39,6 +39,13 @@ class WorldContext
     public function url(World $world, string $key): string
     {
         [$kind,$id] = explode(':', $key);
+        if (in_array($kind, ['world', 'naming', 'book'], true)) {
+            return match ($kind) {
+                'world' => route('studio.world', $world),
+                'naming' => route('studio.world.sandbox', ['world' => $world, 'panel' => 'naming']),
+                'book' => route('studio.manuscript', $id),
+            };
+        }
         $section = match ($kind) {
             'person' => 'people','entry' => 'entries','event' => 'timeline','arc' => 'arcs','alignment' => 'alignments','relationship' => 'relationships','comparison' => 'comparisons', 'calendar' => 'calendars','investigation' => 'investigations','knowledge' => 'knowledge',default => $kind,
         };
@@ -51,13 +58,21 @@ class WorldContext
 
     public function target(World $world, string $key, bool $archived = false): Model
     {
-        if (! preg_match('/^([a-z]+):([1-9][0-9]*)$/D', $key, $parts) || ! isset(ProposalTypes::definitions()[$parts[1]]['relation'])) {
+        if (! preg_match('/^([a-z]+):([1-9][0-9]*)$/D', $key, $parts)) {
             throw ValidationException::withMessages(['context' => 'Choose a record from this world.']);
         }
-        $relation = ProposalTypes::definition($parts[1])['relation'];
+        if ($parts[1] === 'world' && $world->id === (int) $parts[2]) {
+            return $world->newQuery()->when($archived, fn ($query) => $query->withTrashed())->findOrFail($world->id);
+        }
+        $relation = $parts[1] === 'naming' ? 'namingConventions' : (ProposalTypes::definitions()[$parts[1]]['relation'] ?? null);
+        if (! $relation) {
+            throw ValidationException::withMessages(['context' => 'Choose a record from this world.']);
+        }
         $query = $world->{$relation}();
 
-        return ($archived ? $query->withTrashed() : $query)->whereKey($parts[2])->firstOrFail();
+        return ($archived ? $query->withTrashed() : $query)
+            ->when($parts[1] === 'naming', fn ($query) => $query->where('user_id', $world->author_id))
+            ->whereKey($parts[2])->firstOrFail();
     }
 
     public function snapshot(Model $record, bool $archivedChildren = false): array

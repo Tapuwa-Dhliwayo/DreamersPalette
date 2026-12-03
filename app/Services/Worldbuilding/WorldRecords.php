@@ -2,10 +2,13 @@
 
 namespace App\Services\Worldbuilding;
 
+use App\Models\ChapterReference;
 use App\Models\MagicSystem;
+use App\Models\NamingConvention;
 use App\Models\User;
 use App\Models\World;
 use App\Models\WorldMap;
+use App\Support\WorldTools;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,7 +19,7 @@ class WorldRecords
     public function save(World $world, User $author, string $kind, array $fields, ?Model $target = null, ?Closure $resolveBoardEvent = null): Model
     {
         $definition = ProposalTypes::definition($kind);
-        $attributes = collect($fields)->except([...array_keys($definition['children'] ?? []), 'children_mode', 'person_ids'])->all();
+        $attributes = collect($fields)->except([...array_keys($definition['children'] ?? []), 'children_mode', 'person_ids', 'child_states'])->all();
         $creating = ! $target;
         $target ??= $kind === 'system'
             ? MagicSystem::start($world, $attributes, $author)
@@ -45,7 +48,9 @@ class WorldRecords
             return;
         }
 
-        $this->children->restore($kind, $record, $before, $author);
+        if (! $record instanceof World && ! $record instanceof NamingConvention) {
+            $this->children->restore($kind, $record, $before, $author);
+        }
         $attributes = array_intersect_key($before, array_flip($record->getFillable()));
         if ($record instanceof MagicSystem) {
             $record->saveNotes($attributes, $record->revision, $author);
@@ -62,14 +67,29 @@ class WorldRecords
     public function requireNoNewLinks(World $world, string $key, array $changes): void
     {
         $changedKeys = array_column($changes, 'key');
+        [$kind,$id] = explode(':', $key);
+        $id = (int) $id;
+        if ($kind === 'world') {
+            foreach ([...WorldTools::relations(), 'manuscripts', 'namingConventions'] as $relation) {
+                if ($world->{$relation}()->exists()) {
+                    ProposalTypes::invalid('This world has records or books added after creation. Archive it directly if you want to keep those records.');
+                }
+            }
+
+            return;
+        }
+        $sameBatchBooks = array_map(fn (string $book) => (int) substr($book, 5), array_filter($changedKeys, fn (string $key) => str_starts_with($key, 'book:')));
+        if (in_array($kind, ['entry', 'person', 'system'], true)) {
+            if (ChapterReference::where('world_id', $world->id)->where('target_kind', $kind)->where('target_id', $id)->whereNotIn('manuscript_id', $sameBatchBooks)->exists()) {
+                ProposalTypes::invalid('A book passage links to this record. Remove the reference before undoing creation.');
+            }
+        }
         $relationships = $world->relationships()->where(fn ($query) => $query->where('source_key', $key)->orWhere('target_key', $key))->get();
         foreach ($relationships as $relationship) {
             if (! in_array('relationship:'.$relationship->id, $changedKeys, true)) {
                 ProposalTypes::invalid('New relationships depend on this record. Review them before undoing its creation.');
             }
         }
-        [$kind,$id] = explode(':', $key);
-        $id = (int) $id;
         if ($kind === 'event') {
             foreach ($world->arcs()->whereHas('beats', fn ($query) => $query->where('event_id', $id))->get() as $arc) {
                 if (! in_array('arc:'.$arc->id, $changedKeys, true)) {
@@ -119,7 +139,7 @@ class WorldRecords
                 }
             }
         }
-        if ($kind === 'system' && $this->context->target($world, $key)->variations()->exists()) {
+        if ($kind === 'system' && $this->context->target($world, $key)->variations()->whereNotIn('manuscript_id', $sameBatchBooks)->exists()) {
             ProposalTypes::invalid('New manuscript variations depend on this system.');
         }
         if (str_starts_with($key, 'person:')) {

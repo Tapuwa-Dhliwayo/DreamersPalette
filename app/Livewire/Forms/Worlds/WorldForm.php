@@ -12,6 +12,11 @@ class WorldForm extends Form
 
     public function rules(): array
     {
+        return self::writingRules();
+    }
+
+    public static function writingRules(): array
+    {
         return ['name' => ['required', 'string', 'max:255'], 'description' => ['nullable', 'string', 'max:10000']];
     }
 }

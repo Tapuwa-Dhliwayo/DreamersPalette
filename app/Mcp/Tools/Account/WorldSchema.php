@@ -10,19 +10,19 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('world_schema')]
-#[Description('Get the writable record types, required fields, and lookup IDs for a specific world with edit access. The world ID is the number in a world reference returned by list_material.')]
+#[Description('Get writable kinds and fields for a shared world, using the numeric ID from list_material. Omit world_id to check permission and the format for creating a new world.')]
 #[IsReadOnly]
 class WorldSchema extends AccountTool
 {
     public function handle(Request $request, DirectWorldWrites $writes)
     {
-        $fields = $request->validate(['world_id' => 'required|integer|min:1']);
+        $fields = $request->validate(['world_id' => 'nullable|integer|min:1']);
 
-        return $this->answer(fn (): array => $writes->specification($this->user($request), (int) $fields['world_id']));
+        return $this->answer(fn (): array => $writes->specification($this->user($request), isset($fields['world_id']) ? (int) $fields['world_id'] : null));
     }
 
     public function schema(JsonSchema $schema): array
     {
-        return ['world_id' => $schema->integer()->min(1)->required()];
+        return ['world_id' => $schema->integer()->min(1)];
     }
 }

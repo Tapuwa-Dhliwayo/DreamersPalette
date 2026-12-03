@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\ArchivesStudioRecords;
+use App\Models\Concerns\RevisesWorldRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
@@ -10,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class World extends Model
 {
-    use ArchivesStudioRecords;
+    use ArchivesStudioRecords, RevisesWorldRecord;
 
     protected $table = 'studio_worlds';
 
@@ -18,7 +19,21 @@ class World extends Model
 
     protected function casts(): array
     {
-        return ['author_id' => 'integer'];
+        return ['author_id' => 'integer', 'revision' => 'integer'];
+    }
+
+    public static function createFor(User $author, array $writing): self
+    {
+        $world = new self($writing);
+        $world->author_id = $author->id;
+        $world->save();
+
+        return $world->refresh();
+    }
+
+    public function namingConventions(): HasMany
+    {
+        return $this->hasMany(NamingConvention::class);
     }
 
     public function writeBatches(): HasMany

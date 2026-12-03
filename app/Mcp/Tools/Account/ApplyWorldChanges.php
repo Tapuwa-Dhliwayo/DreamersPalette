@@ -11,13 +11,13 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('apply_world_changes')]
-#[Description('Save a batch directly to the selected world when the author requests it. Fetch existing revisions and call world_schema for fields and lookup IDs. Return the receipt and record links to the author.')]
+#[Description('Write world details, records or book links directly when the author requests it. Omit world_id only for a single world create with an account creation grant. Fetch existing revisions and call world_schema for fields and lookup IDs. Return the receipt and record links to the author.')]
 class ApplyWorldChanges extends AccountTool
 {
     public function handle(Request $request, DirectWorldWrites $writes)
     {
         $fields = $request->validate([
-            'world_id' => 'required|integer|min:1',
+            'world_id' => 'nullable|integer|min:1',
             'request_id' => 'required|uuid',
             'title' => 'required|string|max:255',
             'operations' => 'required|array|list|min:1|max:'.DirectWorldWrites::MAX_OPERATIONS,
@@ -46,7 +46,7 @@ class ApplyWorldChanges extends AccountTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'world_id' => $schema->integer()->min(1)->required(),
+            'world_id' => $schema->integer()->min(1)->description('Numeric world ID. Omit only for a single world create operation.'),
             'request_id' => $schema->string()->description('A UUID unique to this batch. Reuse on an identical retry.')->required(),
             'title' => $schema->string()->description('A short label for the world activity history.')->max(255)->required(),
             'operations' => $schema->array()->min(1)->max(DirectWorldWrites::MAX_OPERATIONS)->items($schema->object([

@@ -4,9 +4,11 @@ namespace App\Services\Exchange;
 
 use App\Models\AssistantMessage;
 use App\Models\ExternalGrant;
+use App\Models\ExternalWorldCapability;
 use App\Models\ExternalWorldGrant;
 use App\Models\Manuscript;
 use App\Models\ManuscriptChapter;
+use App\Models\NamingConvention;
 use App\Models\Poem;
 use App\Models\PoemAnalysisConversation;
 use App\Models\PoemAnalysisSnapshot;
@@ -17,6 +19,7 @@ use App\Models\User;
 use App\Models\World;
 use App\Models\WorldExercise;
 use App\Services\Worldbuilding\ProposalTypes;
+use App\Services\Worldbuilding\WorldBookWrites;
 use App\Services\Worldbuilding\WorldContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
@@ -35,7 +38,7 @@ class AccountAccess
 
     private const SEARCHABLE_WORLD_COLUMNS = ['notes_md', 'description_md', 'summary_md', 'truth_md', 'question_md', 'conclusion_md', 'domain'];
 
-    public function __construct(private WorldContext $worlds) {}
+    public function __construct(private WorldContext $worlds, private WorldBookWrites $books) {}
 
     public function list(User $user): array
     {
@@ -60,6 +63,11 @@ class AccountAccess
         foreach ($this->readablePoems($user, $grants)->with('collection:id,title')->get() as $poem) {
             $list['poems'][] = ['id' => 'poem:'.$poem->id, 'title' => $poem->title, 'summary' => $poem->collection ? 'In '.$poem->collection->title : 'Uncollected', 'workspace_included' => $this->poemWorkspaceIncluded($poem, $grants)];
         }
+
+        $list['archived_editable_worlds'] = World::onlyTrashed()->whereIn('id', $editable)->where('author_id', $user->id)->get()
+            ->filter(fn (World $world) => Gate::forUser($user)->allows('restore', $world))
+            ->map(fn (World $world) => ['id' => 'world:'.$world->id, 'title' => $world->name, 'revision' => $world->revision])
+            ->values()->all();
 
         return $list;
     }
@@ -210,15 +218,36 @@ class AccountAccess
         [$world, $grant] = $this->resolve($user, 'world', World::class, $id);
         $records = collect($this->worlds->catalogue($world, true))->map(fn (array $record): array => ['ref' => 'world:'.$world->id.'/'.$record['key']] + $record)->values()->all();
 
-        return $this->page($world->name, $this->json(['world' => ['id' => $world->id, 'name' => $world->name, 'description' => $world->description], 'workspace_included' => $grant->includes_workspace, 'records' => $records]),
-            route('studio.world', $world), ['type' => 'world', 'state' => 'current', 'revision' => null]);
+        $naming = $this->namingConventions($user, $world)->orderBy('name')->get()
+            ->map(fn ($convention) => ['ref' => 'world:'.$world->id.'/naming:'.$convention->id, 'key' => 'naming:'.$convention->id,
+                'kind' => 'naming', 'name' => $convention->name, 'archived' => $convention->trashed(), 'revision' => $convention->revision]);
+        $details = ['id' => $world->id, 'name' => $world->name, 'description' => $world->description, 'revision' => $world->revision];
+
+        return $this->page($world->name, $this->json(['world' => $details, 'workspace_included' => $grant->includes_workspace, 'records' => [...$records, ...$naming->all()]]),
+            route('studio.world', $world), ['type' => 'world', 'state' => 'current', 'revision' => $world->revision, 'target_key' => 'world:'.$world->id]);
     }
 
     private function worldRecord(User $user, int $id, string $key): array
     {
+        if ($key === 'activity') {
+            return $this->worldActivity($user, $id);
+        }
+
         [$world] = $this->resolve($user, 'world', World::class, $id);
+        if (str_starts_with($key, 'book:')) {
+            try {
+                $book = $this->books->target($world, $user, (int) substr($key, 5));
+            } catch (ValidationException|ModelNotFoundException) {
+                throw new ExternalMaterialUnavailable;
+            }
+
+            return $this->page($book->title, $this->json($this->books->snapshot($world, $book)), route('studio.manuscript', $book),
+                ['type' => 'book', 'state' => 'current', 'revision' => $book->revision, 'target_key' => $key]);
+        }
         try {
-            $record = $this->worlds->target($world, $key, true);
+            $record = str_starts_with($key, 'naming:')
+                ? $this->namingConventions($user, $world)->findOrFail((int) substr($key, 7))
+                : $this->worlds->target($world, $key, true);
         } catch (ValidationException|ModelNotFoundException) {
             throw new ExternalMaterialUnavailable;
         }
@@ -228,6 +257,32 @@ class AccountAccess
 
         return $this->page($title, $this->json(['target_key' => $key, 'revision' => $record->revision, 'archived' => $record->trashed(), 'record' => $snapshot]),
             $this->worlds->url($world, $key), ['type' => explode(':', $key)[0], 'revision' => $record->revision, 'state' => $record->trashed() ? 'archived' : 'current', 'target_key' => $key]);
+    }
+
+    private function worldActivity(User $user, int $id): array
+    {
+        $client = ExternalWorldGrant::clientId($user);
+        $world = World::withTrashed()->where('author_id', $user->id)->find($id);
+        if (! $client || ! $world || ! in_array($id, $this->editableWorldIds($user), true)
+            || Gate::forUser($user)->denies($world->trashed() ? 'restore' : 'update', $world)) {
+            throw new ExternalMaterialUnavailable;
+        }
+        // Titles can mention a separately shared book or personal convention. Only list batch identifiers.
+        $batches = $world->writeBatches()->where('client_id', $client)->latest('id')->get(['id', 'created_at', 'reversed_at'])
+            ->map(fn ($batch) => ['batch_id' => $batch->id, 'created_at' => $batch->created_at, 'undone' => $batch->reversed_at !== null])->all();
+
+        return $this->page($world->name, $this->json(['world_id' => $world->id, 'batches' => $batches]),
+            route('studio.world.activity', $world), ['type' => 'world_activity', 'state' => $world->trashed() ? 'archived' : 'current']);
+    }
+
+    private function namingConventions(User $user, World $world)
+    {
+        return NamingConvention::withTrashed()->where('user_id', $user->id)->where(function ($query) use ($user, $world): void {
+            $query->where('world_id', $world->id);
+            if (ExternalWorldCapability::allows($user, ExternalWorldCapability::EDIT_PERSONAL_NAMING)) {
+                $query->orWhereNull('world_id');
+            }
+        });
     }
 
     private function manuscript(User $user, int $id): array
