@@ -120,6 +120,11 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
         return $this->hasMany(ExternalGrant::class);
     }
 
+    public function externalWorldGrants(): HasMany
+    {
+        return $this->hasMany(ExternalWorldGrant::class);
+    }
+
     public function replaceExternalGrants(array $grants): void
     {
         $this->getConnection()->transaction(function () use ($grants): void {
@@ -142,10 +147,11 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
     public function revokeConnectedClient(string $clientId): void
     {
         $this->getConnection()->transaction(function () use ($clientId): void {
-            foreach ($this->tokens()->with('refreshToken')->where('client_id', $clientId)->where('revoked', false)->get() as $token) {
+            foreach ($this->tokens()->with('refreshToken')->where('client_id', $clientId)->where('revoked', false)->lockForUpdate()->get() as $token) {
                 $token->revoke();
                 $token->refreshToken?->revoke();
             }
+            $this->externalWorldGrants()->where('client_id', $clientId)->delete();
         });
     }
 

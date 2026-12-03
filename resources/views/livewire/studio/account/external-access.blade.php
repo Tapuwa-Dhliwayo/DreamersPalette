@@ -13,7 +13,7 @@
                     <input type="text" readonly x-ref="address" value="{{ url('/mcp/account') }}" aria-label="Connection URL" class="ext-url-field" @focus="$el.select()">
                     <flux:button size="sm" icon="clipboard" x-on:click="navigator.clipboard.writeText($refs.address.value); copied = true; setTimeout(() => copied = false, 1600)"><span x-text="copied ? 'Copied' : 'Copy'">Copy</span></flux:button>
                 </div>
-                <flux:text size="sm">Hosted clients reach only the public HTTPS site, not a local address. Clients sign in with your account and can read only what you select below.</flux:text>
+                <flux:text size="sm">Hosted clients reach only the public HTTPS site, not a local address. Clients sign in with your account. Choose their access below.</flux:text>
                 <div class="ext-howto">
                     <details><summary>Claude</summary><p>Settings, Connectors, Add custom connector. Paste the URL, then sign in when asked.</p></details>
                     <details><summary>ChatGPT</summary><p>Settings, Connectors (or Apps), turn on developer mode, create a custom connector with this URL and OAuth, then sign in.</p></details>
@@ -49,6 +49,36 @@
                     <flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save">Save access</flux:button>
                 </div>
             </form>
+
+            <section class="ext-section" aria-labelledby="ext-write">
+                <flux:heading size="lg" id="ext-write">World edit access</flux:heading>
+                <flux:text size="sm">An app with edit access can read and change this world directly. Its changes appear in World activity.</flux:text>
+                @if($clients->isNotEmpty() && $editableWorlds->isNotEmpty())
+                    <form wire:submit="grantWorldWriting" class="space-y-3">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <flux:select wire:model="writeAccess.client" label="Connected app" placeholder="Choose an app">
+                                @foreach($clients as $token)
+                                    <flux:select.option value="{{ $token->client_id }}">{{ $token->client?->name ?? 'Unknown app' }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                            <flux:select wire:model="writeAccess.world" label="World" placeholder="Choose a world">
+                                @foreach($editableWorlds as $id => $name)
+                                    <flux:select.option value="{{ $id }}">{{ $name }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                        </div>
+                        <flux:button type="submit" icon="pencil-square" variant="primary">Grant edit access</flux:button>
+                    </form>
+                @else
+                    <flux:text size="sm">Connect an app and create a world to grant edit access.</flux:text>
+                @endif
+                @foreach($writeGrants as $grant)
+                    <div class="flex items-center justify-between gap-3" wire:key="world-write-grant-{{ $grant->id }}">
+                        <span>{{ $editableWorlds[$grant->world_id] ?? 'Unavailable world' }} · {{ $clients->firstWhere('client_id', $grant->client_id)?->client?->name ?? 'Disconnected app' }}</span>
+                        <flux:button size="sm" icon="link-slash" wire:click="revokeWorldWriting({{ $grant->id }})">Revoke edit access</flux:button>
+                    </div>
+                @endforeach
+            </section>
 
             <section class="ext-section" aria-labelledby="ext-clients">
                 <flux:heading size="lg" id="ext-clients">Connected clients</flux:heading>

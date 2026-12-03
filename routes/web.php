@@ -17,6 +17,7 @@ use App\Livewire\Studio\Manuscripts\Publishing;
 use App\Livewire\Studio\Manuscripts\RestoreDraft;
 use App\Livewire\Studio\Manuscripts\ReviewAccess;
 use App\Livewire\Studio\Manuscripts\Workspace;
+use App\Livewire\Studio\Worlds\Activity;
 use App\Livewire\Studio\Worlds\Calendars;
 use App\Livewire\Studio\Worlds\Development;
 use App\Livewire\Studio\Worlds\Home;
@@ -48,6 +49,7 @@ Route::prefix('studio')->name('studio.')->middleware([PreventAuthenticationCachi
     Route::get('/worlds/{world}/thinking', Thinking::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.thinking');
     Route::get('/worlds/{world}/develop', Development::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.develop');
     Route::get('/worlds/{world}/magic', App\Livewire\Studio\Worlds\Workspace::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.magic');
+    Route::get('/worlds/{world}/activity', Activity::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.activity');
     Route::get('/worlds/{world}', Home::class)->whereNumber('world')->middleware('can:worlds.view')->name('world');
     Route::get('/manuscripts/{manuscript}/review-access', ReviewAccess::class)->middleware('can:manuscripts.view')->whereNumber('manuscript')->name('manuscript.review-access');
     Route::get('/manuscripts/{manuscript}/publishing', Publishing::class)->middleware('can:manuscripts.view')->whereNumber('manuscript')->name('manuscript.publishing');

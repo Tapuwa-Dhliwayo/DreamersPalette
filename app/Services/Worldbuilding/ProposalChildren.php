@@ -3,12 +3,13 @@
 namespace App\Services\Worldbuilding;
 
 use App\Models\User;
-use App\Models\WorldExercise;
+use App\Models\World;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 
 class ProposalChildren
 {
-    public function apply(string $kind, Model $parent, array $fields, WorldExercise $exercise, array $resolved): void
+    public function apply(string $kind, Model $parent, array $fields, World $world, ?Closure $resolveBoardEvent = null): void
     {
         $createdRules = [];
         foreach (ProposalTypes::definition($kind)['children'] ?? [] as $collection => $relation) {
@@ -24,17 +25,21 @@ class ProposalChildren
                 $attributes = collect($child)->only($record->getFillable())->all();
                 if ($collection === 'beats') {
                     if (array_key_exists('event_id', $child) || array_key_exists('event_ref', $child) || ! $record->exists) {
-                        $attributes['event_id'] = $this->event($child, $exercise, $resolved);
+                        $attributes['event_id'] = $this->event($child, $world, $resolveBoardEvent);
                     }
                     if (array_key_exists('intensity', $child) || ! $record->exists) {
                         $attributes['intensity'] = $child['intensity'] ?? null;
                     }
                 }
-                if ($collection === 'rules' && ! $record->exists) {
-                    $attributes += ['conditions_md' => '', 'consequences_md' => '', 'exceptions_md' => '', 'reasoning_md' => '', 'decision_id' => 1];
-                }
-                if ($collection === 'cases' && ! $record->exists) {
-                    $attributes += ['outcome_md' => '', 'reasoning_md' => ''];
+                $defaults = match ($collection) {
+                    'rules' => ['conditions_md' => '', 'consequences_md' => '', 'exceptions_md' => '', 'reasoning_md' => '', 'decision_id' => 1],
+                    'cases' => ['outcome_md' => '', 'reasoning_md' => ''],
+                    default => [],
+                };
+                foreach ($defaults as $field => $default) {
+                    if (! $record->exists || array_key_exists($field, $attributes)) {
+                        $attributes[$field] ??= $default;
+                    }
                 }
                 $record->fill($attributes);
                 $record->revision = $record->exists ? $record->revision + 1 : 1;
@@ -56,7 +61,7 @@ class ProposalChildren
             }
             if (($fields['children_mode'] ?? 'merge') === 'replace') {
                 foreach ($parent->{$relation}()->whereNotIn('id', $retained)->lockForUpdate()->get() as $removed) {
-                    $removed->setArchived(true, $exercise->world->author_id, $removed->revision);
+                    $removed->setArchived(true, $world->author_id, $removed->revision);
                 }
             }
         }
@@ -65,7 +70,7 @@ class ProposalChildren
         }
     }
 
-    private function event(array $beat, WorldExercise $exercise, array $resolved): ?int
+    private function event(array $beat, World $world, ?Closure $resolveBoardEvent = null): ?int
     {
         if (! array_key_exists('event_ref', $beat)) {
             return $beat['event_id'] ?? null;
@@ -75,19 +80,13 @@ class ProposalChildren
             return null;
         }
         if (str_starts_with($reference, 'event:')) {
-            return $exercise->world->events()->withTrashed()->findOrFail((int) substr($reference, 6))->id;
+            return $world->events()->withTrashed()->findOrFail((int) substr($reference, 6))->id;
         }
-        if (! str_starts_with($reference, 'board:')) {
-            ProposalTypes::invalid('An event proposal reference was not staged.');
-        }
-        $id = (int) substr($reference, 6);
-        $idea = $exercise->ideas()->findOrFail($id);
-        $key = $resolved[$id] ?? $idea->target_key;
-        if (! $key || ! str_starts_with($key, 'event:')) {
-            ProposalTypes::invalid('Include the beat’s event proposal in this acceptance.');
+        if (! $resolveBoardEvent || ! str_starts_with($reference, 'board:')) {
+            ProposalTypes::invalid('Use an established event for this beat.');
         }
 
-        return $exercise->world->events()->withTrashed()->findOrFail((int) substr($key, 6))->id;
+        return $resolveBoardEvent((int) substr($reference, 6));
     }
 
     public function restore(string $kind, Model $parent, ?array $before, User $author): void

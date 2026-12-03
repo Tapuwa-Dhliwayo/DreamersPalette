@@ -22,7 +22,10 @@
 
         <div class="world-home-columns">
             <section class="world-home-section" aria-labelledby="world-home-recent">
-                <h2 id="world-home-recent">Recently changed</h2>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="world-home-recent">Recently changed</h2>
+                    <flux:button size="sm" icon="clock" :href="route('studio.world.activity', $world)" wire:navigate>World activity</flux:button>
+                </div>
                 <div class="world-home-list">
                     @forelse($recent as $record)
                         <a class="world-home-row" wire:navigate href="{{ $record['url'] }}"><span class="world-home-label" title="{{ $record['name'] }}">{{ $record['name'] }}</span><small>{{ $record['type'] }} · {{ $record['changed_at']->asDate() }}</small></a>

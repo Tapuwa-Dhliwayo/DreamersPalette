@@ -21,6 +21,11 @@ class World extends Model
         return ['author_id' => 'integer'];
     }
 
+    public function writeBatches(): HasMany
+    {
+        return $this->hasMany(WorldWriteBatch::class);
+    }
+
     public function exercises(): HasMany
     {
         return $this->hasMany(WorldExercise::class)->latest('updated_at');

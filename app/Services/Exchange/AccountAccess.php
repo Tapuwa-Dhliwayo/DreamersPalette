@@ -4,6 +4,7 @@ namespace App\Services\Exchange;
 
 use App\Models\AssistantMessage;
 use App\Models\ExternalGrant;
+use App\Models\ExternalWorldGrant;
 use App\Models\Manuscript;
 use App\Models\ManuscriptChapter;
 use App\Models\Poem;
@@ -41,9 +42,10 @@ class AccountAccess
         $this->assertConnected($user);
         $grants = $this->grants($user);
         $list = ['worlds' => [], 'exercises' => [], 'manuscripts' => [], 'collections' => [], 'poems' => []];
+        $editable = $this->editableWorldIds($user);
         foreach ($this->granted($user, 'world', World::class, 'view') as $world) {
             $workspace = $grants['world'][$world->id]->includes_workspace;
-            $list['worlds'][] = ['id' => 'world:'.$world->id, 'title' => $world->name, 'summary' => str($world->description ?? '')->squish()->limit(140)->toString(), 'workspace_included' => $workspace];
+            $list['worlds'][] = ['id' => 'world:'.$world->id, 'title' => $world->name, 'summary' => str($world->description ?? '')->squish()->limit(140)->toString(), 'workspace_included' => $workspace, 'can_edit' => in_array($world->id, $editable, true)];
             foreach ($workspace ? $world->exercises()->get() : [] as $exercise) {
                 $list['exercises'][] = ['id' => 'exercise:'.$exercise->id, 'title' => $exercise->title, 'summary' => 'Sandbox exercise in '.$world->name];
             }
@@ -126,7 +128,7 @@ class AccountAccess
         ];
     }
 
-    private function assertConnected(User $user): void
+    public function assertConnected(User $user): void
     {
         if (! $user->hasVerifiedEmail() || ! $user->can('account.external-access')) {
             throw new ExternalMaterialUnavailable;
@@ -141,7 +143,20 @@ class AccountAccess
             $grants[$grant->resource_type][$grant->resource_id] = $grant;
         }
 
+        foreach ($this->editableWorldIds($user) as $worldId) {
+            $grants['world'][$worldId] ??= new ExternalGrant(['resource_type' => 'world', 'resource_id' => $worldId, 'includes_workspace' => false]);
+        }
+
         return $grants;
+    }
+
+    private function editableWorldIds(User $user): array
+    {
+        $client = ExternalWorldGrant::clientId($user);
+
+        return $client && $user->can('worlds.update')
+            ? $user->externalWorldGrants()->where('client_id', $client)->pluck('world_id')->map(fn ($id) => (int) $id)->all()
+            : [];
     }
 
     /** Authorised, granted records of one type: policy view plus a grant, never either alone. */
