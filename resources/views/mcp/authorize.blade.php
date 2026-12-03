@@ -13,7 +13,8 @@
     <main id="studio-main" class="manuscript-library account-settings mcp-authorize">
         <h1 class="studio-page-title">Connect {{ $client->name }}</h1>
         <p>Signed in as <strong>{{ $user->email }}</strong>.</p>
-        <p><strong>{{ $client->name }}</strong> will get read access to the material you select under Settings, Apps that can read your writing. Nothing can be changed through this connection, and you can disconnect it there at any time.</p>
+        <p><strong>{{ $client->name }}</strong> can read the material you’ve shared in <flux:link :href="route('account.connections')">Account → External access</flux:link>.</p>
+        <p>To let {{ $client->name }} write to a world, grant it edit access to that world after connecting. You can revoke permissions or disconnect this client in External access.</p>
         <p class="mcp-authorize-meta">Returns to {{ request()->query('redirect_uri', $client->redirect_uris[0] ?? 'the client') }}</p>
         <div class="studio-form-actions mcp-authorize-actions">
             <form method="POST" action="{{ route('passport.authorizations.deny') }}">
@@ -22,14 +23,14 @@
                 <input type="hidden" name="state" value="{{ $request->state }}">
                 <input type="hidden" name="client_id" value="{{ $client->id }}">
                 <input type="hidden" name="auth_token" value="{{ $authToken }}">
-                <button type="submit" class="mcp-authorize-button">Cancel</button>
+                <flux:button type="submit" class="mcp-authorize-button">Cancel</flux:button>
             </form>
             <form method="POST" action="{{ route('passport.authorizations.approve') }}">
                 @csrf
                 <input type="hidden" name="state" value="{{ $request->state }}">
                 <input type="hidden" name="client_id" value="{{ $client->id }}">
                 <input type="hidden" name="auth_token" value="{{ $authToken }}">
-                <button type="submit" class="mcp-authorize-button mcp-authorize-primary">Allow read access</button>
+                <flux:button type="submit" variant="primary" class="mcp-authorize-button mcp-authorize-primary">Allow connection</flux:button>
             </form>
         </div>
     </main>
