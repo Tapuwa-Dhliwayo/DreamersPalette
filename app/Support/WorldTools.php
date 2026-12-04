@@ -26,6 +26,7 @@ class WorldTools
             'rules-setting' => ['label' => 'Rules & setting', 'icon' => 'sparkles', 'tools' => [
                 'magic' => ['label' => 'Magic', 'icon' => 'sparkles', 'relation' => 'systems'],
                 'maps' => ['label' => 'Maps', 'icon' => 'map', 'relation' => 'maps'],
+                'atlas' => ['label' => 'Atlas', 'icon' => 'globe-alt', 'relation' => 'atlasMaps'],
                 'calendars' => ['label' => 'Calendars', 'icon' => 'calendar-days', 'relation' => 'calendars'],
             ]],
             'thinking' => ['label' => 'Thinking', 'icon' => 'light-bulb', 'tools' => [
@@ -58,6 +59,7 @@ class WorldTools
         return match ($tool) {
             'sandbox' => route('studio.world.sandbox', $world),
             'magic' => route('studio.world.magic', $world),
+            'atlas' => route('studio.world.maps', ['world' => $world, 'kind' => 'atlas']),
             'maps', 'calendars' => route('studio.world.'.$tool, $world),
             'investigations', 'knowledge' => route('studio.world.reasoning', ['world' => $world, 'section' => $tool]),
             'relationships', 'comparisons' => route('studio.world.thinking', ['world' => $world, 'section' => $tool]),

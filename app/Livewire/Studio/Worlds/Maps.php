@@ -37,6 +37,9 @@ class Maps extends Component
     #[Url]
     public ?int $selected = null;
 
+    #[Url]
+    public string $kind = '';
+
     public bool $archived = false;
 
     public bool $editing = false;
@@ -54,6 +57,19 @@ class Maps extends Component
         $this->authorize('view', $world);
         $this->world = $world;
         auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => 'maps']);
+    }
+
+    public function isAtlasView(): bool
+    {
+        return match ($this->kind) {
+            'atlas' => true,
+            default => false,
+        };
+    }
+
+    private function listedMaps()
+    {
+        return $this->isAtlasView() ? $this->world->atlasMaps() : $this->world->maps();
     }
 
     public function select(int $id): void
@@ -217,7 +233,7 @@ class Maps extends Component
     public function render()
     {
         $this->authorize('view', $this->world);
-        $maps = $this->world->maps()->when($this->archived, fn ($query) => $query->onlyTrashed())->get();
+        $maps = $this->listedMaps()->when($this->archived, fn ($query) => $query->onlyTrashed())->get();
         $map = $this->selected ? $this->world->maps()->withTrashed()->findOrFail($this->selected) : $maps->first();
         if ($map && ! $this->selected) {
             $this->selected = $map->id;
@@ -230,6 +246,6 @@ class Maps extends Component
         $retained = $this->editingId ? collect($this->world->maps()->find($this->editingId)?->pins ?? [])->pluck('entry_id')->filter()->all() : [];
         $locations = $this->world->entries()->withTrashed()->whereHas('type', fn ($query) => $query->where('key', 'location'))->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', $retained))->get();
 
-        return view('livewire.studio.worlds.maps', ['archivedCount' => $this->world->maps()->onlyTrashed()->count(), 'maps' => $maps, 'map' => $map, 'viewMap' => $viewMap, 'locations' => $locations, 'editingAtlas' => $this->editingId && $this->world->maps()->find($this->editingId)?->isAtlas(), 'atlasTemplates' => AtlasTemplate::cases()]);
+        return view('livewire.studio.worlds.maps', ['atlasView' => $this->isAtlasView(), 'archivedCount' => $this->listedMaps()->onlyTrashed()->count(), 'maps' => $maps, 'map' => $map, 'viewMap' => $viewMap, 'locations' => $locations, 'editingAtlas' => $this->editingId && $this->world->maps()->find($this->editingId)?->isAtlas(), 'atlasTemplates' => AtlasTemplate::cases()]);
     }
 }

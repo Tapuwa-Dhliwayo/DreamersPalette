@@ -24,7 +24,7 @@ class AtlasMapController extends Controller
             'boot' => [
                 'title' => $atlas->title, 'definition' => $atlas->atlas_definition, 'state' => $atlas->atlas_state, 'revision' => $atlas->revision, 'needsFirstSave' => ! $atlas->image_path,
                 'saveUrl' => route('studio.world.map.atlas.save', [$world, $atlas->id]),
-                'backUrl' => route('studio.world.maps', ['world' => $world, 'selected' => $atlas->id]),
+                'backUrl' => route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]),
             ],
         ])->header('Cache-Control', 'private, no-store');
     }

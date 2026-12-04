@@ -1,19 +1,19 @@
 <div x-data="{ browse: false }">
     <x-studio.header active="worlds" :world="$world" />
-    <x-studio.world-tools :world="$world" active="maps" />
+    <x-studio.world-tools :world="$world" :active="$atlasView ? 'atlas' : 'maps'" />
     <div class="world-development" :class="{ 'browse-open': browse }">
-        <aside class="world-browser" aria-label="Maps"><div class="world-section-heading"><h2>Maps</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>
-            @if($maps->isNotEmpty())@can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan @endif
+        <aside class="world-browser" aria-label="{{ $atlasView ? 'Atlas' : 'Maps' }}"><div class="world-section-heading"><h2>{{ $atlasView ? 'Atlas' : 'Maps' }}</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>
+            @if($maps->isNotEmpty())@if($atlasView)@can('update', $world)<flux:button icon="globe-alt" variant="primary" wire:click="newAtlas">New generated map</flux:button>@endcan @else @can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan @endif @endif
 
             <div class="development-entries">@forelse($maps as $listed)<button wire:click="select({{ $listed->id }})" @click="browse = false" @class(['active' => $selected === $listed->id])>{{ $listed->title }}</button>
             
 @empty
-<p class="world-empty">No maps yet</p>
+<p class="world-empty">{{ $atlasView ? 'No generated maps yet' : 'No maps yet' }}</p>
             @endforelse</div>
                     <x-studio.archived-link :count="$archivedCount" :archived="$archived" />
         </aside>
         <main id="studio-main" class="world-document development-document" :inert="browse">
-            <button class="development-browse-toggle" @click="browse = true"><flux:icon.bars-3 variant="micro" />Browse maps</button><p role="status">{{ $notice }}</p>
+            <button class="development-browse-toggle" @click="browse = true"><flux:icon.bars-3 variant="micro" />{{ $atlasView ? 'Browse atlas' : 'Browse maps' }}</button><p role="status">{{ $notice }}</p>
             @error('conflict')<p class="studio-alert">{{ $message }}</p>
             @enderror
             @if($map)
@@ -69,7 +69,7 @@
             <x-studio.markdown :text="$viewMap->notes_md ?? ''" />
             
 @else
-<x-studio.empty-state icon="map" title="Maps" as="h1">Start with a blank canvas or an image. Place your locations and trace a journey.<x-slot:action>@can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan</x-slot:action></x-studio.empty-state>
+@if($atlasView)<x-studio.empty-state icon="globe-alt" title="Atlas" as="h1">Generate a planet, planetary system, city or multi-realm world from a template and a seed.<x-slot:action>@can('update', $world)<flux:button icon="globe-alt" variant="primary" wire:click="newAtlas">New generated map</flux:button>@endcan</x-slot:action></x-studio.empty-state>@else<x-studio.empty-state icon="map" title="Maps" as="h1">Add an image map to place locations and trace a journey, or generate a planet, system, city or multi-realm map from a template.<x-slot:action>@can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan</x-slot:action></x-studio.empty-state>@endif
             
 @endif
 

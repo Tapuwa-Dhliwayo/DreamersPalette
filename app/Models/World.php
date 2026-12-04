@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MapKind;
 use App\Models\Concerns\ArchivesStudioRecords;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -84,6 +85,11 @@ class World extends Model
     public function comparisons(): HasMany
     {
         return $this->hasMany(WorldComparison::class)->orderBy('title');
+    }
+
+    public function atlasMaps(): HasMany
+    {
+        return $this->maps()->where('kind', MapKind::Atlas);
     }
 
     public function entries(): HasMany
