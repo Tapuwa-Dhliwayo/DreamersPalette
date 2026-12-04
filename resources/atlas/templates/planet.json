@@ -1,0 +1,44 @@
+{
+  "id": "__id__",
+  "name": "__name__",
+  "kind": "planet",
+  "seed": "__seed__",
+  "views": [
+    {
+      "id": "surface",
+      "label": "Surface",
+      "title": "__TITLE__",
+      "subtitle": "A generated planet"
+    }
+  ],
+  "editableViews": ["surface"],
+  "features": {},
+  "planet": {
+    "continents": 4,
+    "islands": 24,
+    "warmth": 0,
+    "rainfall": 0
+  },
+  "layerGroups": [
+    {
+      "label": "Map",
+      "layers": [
+        ["labels", "Labels"],
+        ["grid", "Grid"],
+        ["rivers", "Rivers & lakes"]
+      ]
+    }
+  ],
+  "seedWords": [
+    "stone",
+    "tide",
+    "ember",
+    "fern",
+    "frost",
+    "dune",
+    "reef",
+    "vale",
+    "storm",
+    "cinder"
+  ]
+}

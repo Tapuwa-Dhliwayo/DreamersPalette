@@ -183,7 +183,7 @@ class World extends Model
                 'calendars' => $this->calendars()->get()->toArray(),
                 'investigations' => $this->investigations()->get()->toArray(),
                 'knowledge' => $this->knowledge()->where(fn ($query) => $query->whereNull('manuscript_id')->orWhere('manuscript_id', $manuscript->id))->with('revealChapter:id,manuscript_id,title,position,deleted_at')->get()->toArray(),
-                'maps' => $this->maps()->get()->toArray(),
+                'maps' => $this->maps()->get()->map->makeVisible(['atlas_definition', 'atlas_state'])->toArray(),
                 'relationships' => $this->relationships()->get()->toArray(),
                 'comparisons' => $this->comparisons()->get()->toArray(),
                 'entries' => $this->entries()->with('type')->get()->toArray(),

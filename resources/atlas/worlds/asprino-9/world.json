@@ -1,0 +1,141 @@
+{
+  "format": 3,
+  "id": "asprino-9",
+  "name": "Asprino 9",
+  "story": "Dawn of the Moon",
+  "kind": "multi-realm",
+  "rulesSource": "asprino-9-world-rules-v2.md",
+  "realms": [
+    {
+      "id": "order",
+      "label": "Order",
+      "name": "Order Realm",
+      "tone": "gold",
+      "editable": true,
+      "title": "THE ORDER REALM",
+      "subtitle": "Grove, Iravain, Zivarain, the poles & the aerial Floating Isles",
+      "terrainPalette": [
+        "forest",
+        "heartland",
+        "farmland",
+        "grazing belt",
+        "pastoral hills",
+        "open plains",
+        "wildlands",
+        "hills",
+        "desert",
+        "dune sea",
+        "mesa country",
+        "marsh",
+        "salt pan",
+        "basalt fields",
+        "ash plain"
+      ],
+      "riverThreshold": 150
+    },
+    {
+      "id": "chaos",
+      "label": "Chaos",
+      "name": "Chaos Realm",
+      "tone": "violet",
+      "editable": true,
+      "title": "THE CHAOS REALM",
+      "subtitle": "The Coves across the seam, stable drift nations & the wild frontier",
+      "terrainPalette": [
+        "heath",
+        "violet forest",
+        "pale stone",
+        "crystal ridge",
+        "fragment meadow",
+        "sage downs",
+        "chalk",
+        "rose limestone",
+        "obsidian"
+      ],
+      "wrap": "y",
+      "riverThreshold": 120
+    }
+  ],
+  "between": {
+    "id": "maelstrom",
+    "label": "Maelstrom",
+    "name": "The Maelstrom",
+    "title": "THE MAELSTROM",
+    "subtitle": "All open water: currents, vortices, Bridges, Gates, Nexus tears & the Barrier"
+  },
+  "overlap": {
+    "label": "Overlap",
+    "title": "REALM OVERLAP",
+    "subtitle": "Both co-located planetary realms in one frame — gold Order, violet Chaos"
+  },
+  "features": {
+    "seamWrap": {"realms": ["chaos"], "label": "Centre the seam"},
+    "journeys": true,
+    "unstableIslands": true,
+    "canonChecks": true,
+    "seasons": {"realm": "order", "landmass": "iravain", "biomes": ["open plains", "wildlands", "hills"]}
+  },
+  "calendar": {
+    "months": 18,
+    "suns": [
+      {"id": "yellow", "label": "Yellow Sun", "character": "summer"},
+      {"id": "red", "label": "Red Sun", "character": "winter"}
+    ],
+    "moons": 9,
+    "scheduleIsIllustrative": true
+  },
+  "events": [
+    {"id": "aurora", "action": "aurora", "label": "Phasing aurora", "icon": "sparkles"},
+    {"id": "nexusTear", "action": "tear", "label": "Nexus tear", "icon": "zap"},
+    {
+      "id": "nightmare",
+      "action": "alternate",
+      "label": "Shift Nightmare",
+      "icon": "shuffle",
+      "island": "nightmare"
+    }
+  ],
+  "layerGroups": [
+    {
+      "label": "Map",
+      "layers": [["labels", "Labels"], ["grid", "Grid"], ["rivers", "Rivers & lakes"], ["season", "Seasonal north"]]
+    },
+    {
+      "label": "Routes",
+      "layers": [
+        ["trade", "Trade"],
+        ["military", "Military"],
+        ["pirate", "Pirate"],
+        ["currents", "Maelstrom currents"],
+        ["rhumb", "Tower rhumb lines"]
+      ]
+    },
+    {"label": "Places", "layers": [["ports", "Ports"], ["infra", "Forts"], ["gates", "Gates"]]},
+    {
+      "label": "Phenomena",
+      "layers": [
+        ["aerial", "Floating Isles"],
+        ["history", "Crescia history"],
+        ["nexus", "Nexus activity"],
+        ["bridges", "Sea of Reeds"],
+        ["drift", "Drift zones"],
+        ["unstable", "Unstable isles"]
+      ]
+    }
+  ],
+  "seedWords": [
+    "tide",
+    "ember",
+    "reed",
+    "gramite",
+    "crescia",
+    "ziva",
+    "herald",
+    "turtle",
+    "cove",
+    "citadel",
+    "loam",
+    "ash"
+  ],
+  "layersOff": ["military"]
+}

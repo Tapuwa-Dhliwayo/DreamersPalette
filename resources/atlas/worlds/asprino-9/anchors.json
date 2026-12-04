@@ -1,0 +1,1142 @@
+{
+  "format": 3,
+  "landmasses": [
+    {
+      "id": "northpole",
+      "realm": "order",
+      "role": "polar-band",
+      "required": true,
+      "rivers": false,
+      "edge": "north",
+      "anchor": {"depth": 60},
+      "polar": {"warp": 46, "wobble": 40, "amp": 26, "scale": 70, "estuaries": true},
+      "elevation": {"base": 0.03, "variation": 0.04, "scale": 200, "oct": 3, "fade": 10},
+      "climate": {
+        "rules": [
+          {"biome": "bog pools", "when": {"noise": {"scale": 26, "oct": 3, "gt": 0.3}}},
+          {"biome": "bog pools", "when": {"noise": {"kind": "ridged", "scale": 60, "oct": 3, "gt": 0.86}}},
+          {"biome": "forest", "when": {"noise": {"scale": 26, "oct": 3, "lt": -0.35}}},
+          {"biome": "marsh"}
+        ]
+      },
+      "labels": [
+        {
+          "id": "l-np",
+          "text": "NORTH POLE",
+          "at": {"type": "edge", "edge": "north", "inset": 26},
+          "class": "continent",
+          "size": 15,
+          "pri": 88,
+          "spacing": 0.4,
+          "sub": {"text": "polar wetlands — swamp, bog & marsh, not ice", "dy": 22, "size": 11, "pri": 86}
+        }
+      ]
+    },
+    {
+      "id": "southpole",
+      "realm": "order",
+      "role": "polar-band",
+      "required": true,
+      "rivers": false,
+      "edge": "south",
+      "anchor": {"depth": 64},
+      "polar": {"warp": 20, "wobble": 25, "amp": 11, "scale": 120, "estuaries": false},
+      "elevation": {
+        "base": 0.12,
+        "variation": 0.1,
+        "scale": 260,
+        "oct": 4,
+        "fade": 14,
+        "mesas": {"scale": 120, "off": [30, 0], "threshold": 0.32, "rise": 0.14}
+      },
+      "climate": {
+        "rules": [
+          {"biome": "mesa country", "when": {"noise": {"scale": 120, "off": [30, 0], "oct": 3, "gt": 0.34}}},
+          {"biome": "salt pan", "when": {"noise": {"scale": 90, "off": [-12, 0], "oct": 3, "lt": -0.42}}},
+          {"biome": "dune sea", "when": {"noise": {"scale": 200, "off": [0, 5], "oct": 2, "gt": -0.15}}},
+          {"biome": "desert"}
+        ]
+      },
+      "labels": [
+        {
+          "id": "l-sp",
+          "text": "SOUTH POLE",
+          "at": {"type": "edge", "edge": "south", "inset": 40},
+          "class": "continent",
+          "size": 15,
+          "pri": 88,
+          "spacing": 0.4,
+          "sub": {"text": "polar desert · homeland of the Trogs", "dy": 22, "size": 11, "pri": 86}
+        }
+      ]
+    },
+    {
+      "id": "grove",
+      "realm": "order",
+      "role": "supercontinent",
+      "required": true,
+      "fallback": true,
+      "anchor": {"x": 735, "y": 655, "rx": 470, "ry": 330, "bounds": [80, 235, 1330, 1065]},
+      "shape": {"preset": "supercontinent"},
+      "core": [{"at": [735, 655], "r": 60}],
+      "relief": {
+        "ranges": [
+          {
+            "count": 1,
+            "steps": [9, 12],
+            "stepLen": [55, 80],
+            "width": [40, 56],
+            "height": [0.56, 0.68],
+            "scale": [70, 110]
+          },
+          {
+            "count": [3, 4],
+            "steps": [4, 8],
+            "stepLen": [55, 80],
+            "width": [26, 42],
+            "height": [0.32, 0.52],
+            "scale": [70, 110]
+          }
+        ],
+        "plateaus": [{"within": 0.45, "minInside": 140, "radius": [120, 170], "height": 0.2, "terrace": true}]
+      },
+      "climate": {
+        "arid": {"bearing": [0.62, 0.95], "reach": 330},
+        "wet": {"reach": 900, "near": 150},
+        "moisture": {
+          "base": 0.5,
+          "wet": 0.22,
+          "arid": -0.75,
+          "tune": 0.3,
+          "noise": [
+            {"scale": 360, "amp": 0.34, "off": [11, 0], "oct": 3},
+            {"scale": 55, "amp": 0.09, "off": [-3, 0], "oct": 3}
+          ]
+        },
+        "rules": [
+          {"biome": "high peaks", "when": {"elev": {"gt": 0.74}}},
+          {"biome": "mountains", "when": {"elev": {"gt": 0.48}}},
+          {"biome": "Mountain-Mover terraces", "when": {"zone": "terrace", "elev": {"gt": 0.24}}},
+          {
+            "biome": "dune sea",
+            "when": {
+              "arid": {"gt": 0.5},
+              "elev": {"lt": 0.4},
+              "noise": {"scale": 60, "oct": 2, "gt": -0.1},
+              "shore": {"gt": 18}
+            }
+          },
+          {"biome": "desert", "when": {"arid": {"gt": 0.5}, "elev": {"lt": 0.4}}},
+          {"biome": "forest", "when": {"elev": {"gt": 0.31}, "moist": {"gt": 0.62}}},
+          {"biome": "hills", "when": {"elev": {"gt": 0.31}}},
+          {"biome": "beach", "when": {"shore": {"lt": 7}, "noise": {"kind": "n2", "scale": 14, "gt": 0.15}}},
+          {"biome": "forest", "when": {"moist": {"gt": 0.6}}},
+          {"biome": "desert", "when": {"arid": {"gt": 0.25}}},
+          {"biome": "grazing belt"}
+        ]
+      },
+      "ports": [{"id": "grove-port", "count": 6, "spacing": 220}],
+      "params": {"moisture": true},
+      "labels": [
+        {
+          "id": "l-grove",
+          "text": "GROVE",
+          "at": {"type": "centroid", "dy": -30},
+          "class": "continent",
+          "size": 30,
+          "pri": 100,
+          "tilt": 0.25,
+          "spacing": 0.5,
+          "sub": {"text": "the supercontinent", "dy": 36, "size": 12, "pri": 99}
+        },
+        {
+          "id": "l-desert",
+          "text": "desert coast",
+          "at": {"type": "biome-peak", "biomes": ["desert", "dune sea"], "radius": 70},
+          "class": "region",
+          "size": 12,
+          "pri": 66
+        },
+        {
+          "id": "l-graze",
+          "text": "grazing belt",
+          "at": {"type": "biome-peak", "biomes": ["grazing belt"], "radius": 70},
+          "class": "region",
+          "size": 12,
+          "pri": 64
+        },
+        {
+          "id": "l-gforest",
+          "text": "forest country",
+          "at": {"type": "biome-peak", "biomes": ["forest"], "radius": 70},
+          "class": "region",
+          "size": 11,
+          "pri": 50,
+          "minS": 1.3
+        },
+        {
+          "id": "l-terr",
+          "text": "Mountain-Mover terraces",
+          "at": {"type": "relief", "feature": "terrace", "dy": 30},
+          "class": "region",
+          "size": 11,
+          "pri": 60,
+          "minS": 1.1
+        },
+        {
+          "id": "l-range",
+          "text": "mountain spine",
+          "at": {"type": "relief", "feature": "range", "index": 0, "t": 0.5, "dy": -4},
+          "class": "region",
+          "size": 11,
+          "pri": 58,
+          "minS": 1.1
+        }
+      ]
+    },
+    {
+      "id": "iravain",
+      "realm": "order",
+      "role": "continent",
+      "required": true,
+      "anchor": {"x": 1640, "y": 405, "rx": 210, "ry": 150, "bounds": [1395, 215, 1905, 575]},
+      "shape": {
+        "preset": "continent",
+        "lobeSpreadY": 0.75,
+        "lobeBiasY": -24,
+        "lobeR": [62, 92],
+        "spineR": 80,
+        "prom": 5,
+        "promR": [30, 48],
+        "gulfR": [40, 80],
+        "promAngOffset": -0.4,
+        "coastAmp": 24,
+        "warpAmp": 40,
+        "coastScale": 120,
+        "warpScale": 220,
+        "baseElev": 0.1,
+        "hillAmp": 0.07,
+        "cliffBias": 0.2
+      },
+      "core": [{"at": [1640, 405], "r": 40}],
+      "relief": {
+        "basin": {
+          "at": 0.62,
+          "jitterX": 30,
+          "radius": [66, 80],
+          "damp": 0.55,
+          "shield": {
+            "from": [150, 168],
+            "to": [372, 390],
+            "width": [26, 34],
+            "height": [0.62, 0.75],
+            "scale": 70,
+            "spur": {"width": 22, "height": 0.36, "scale": 60}
+          }
+        }
+      },
+      "climate": {
+        "rules": [
+          {"biome": "high peaks", "when": {"elev": {"gt": 0.62}}},
+          {"biome": "mountains", "when": {"elev": {"gt": 0.42}}},
+          {"biome": "forest", "when": {"zone": "basin", "elev": {"gt": 0.28}}},
+          {"biome": "forest", "when": {"zone": "basin", "noise": {"scale": 50, "oct": 2, "gt": 0.38}}},
+          {"biome": "heartland", "when": {"zone": "basin"}},
+          {"biome": "beach", "when": {"shore": {"lt": 6}, "noise": {"kind": "n2", "scale": 12, "gt": 0.2}}},
+          {"biome": "hills", "when": {"zone": "divide-south", "elev": {"gt": 0.22}}},
+          {
+            "biome": "forest",
+            "when": {"zone": "divide-south", "noise": {"scale": 45, "off": [2, 0], "oct": 2, "gt": 0.15}}
+          },
+          {"biome": "heartland", "when": {"zone": "divide-south"}},
+          {"biome": "wildlands", "when": {"noise": {"scale": 120, "off": [5, 0], "oct": 3, "gt": 0.22}}},
+          {"biome": "open plains"}
+        ]
+      },
+      "ports": [
+        {"id": "iravain-port-north", "count": 3, "spacing": 140, "side": "north"},
+        {"id": "iravain-port-south", "where": "basin-south", "radius": 220}
+      ],
+      "outposts": {
+        "id": "fort",
+        "count": 20,
+        "edge": "north",
+        "entity": "forts",
+        "glyph": "fort",
+        "layer": "infra",
+        "label": "Outpost fort {n} of {count}",
+        "caption": "20 outpost forts",
+        "minS": 1.2
+      },
+      "markers": [
+        {
+          "id": "citadel",
+          "entity": "citadel",
+          "glyph": "star",
+          "label": "Great Citadel",
+          "at": {"type": "basin", "dy": 6},
+          "caption": {"class": "feature strong", "size": 11, "pri": 84, "offsets": [[0, -16], [0, 18], [16, 4]]}
+        },
+        {
+          "id": "nexusworks",
+          "entity": "nexusworks",
+          "glyph": "works",
+          "layer": "infra",
+          "minS": 1.3,
+          "label": "Old Nexus gateway works (site proposed)",
+          "at": {"type": "biome-peak", "biomes": ["open plains", "wildlands"], "radius": 40, "dx": -50, "dy": 20}
+        }
+      ],
+      "labels": [
+        {
+          "id": "l-iravain",
+          "text": "IRAVAIN",
+          "at": {"type": "upper", "fraction": 0.3},
+          "class": "continent",
+          "size": 20,
+          "pri": 96,
+          "tilt": 0.2,
+          "spacing": 0.45
+        },
+        {
+          "id": "l-plains",
+          "text": "northern plains & wildlands",
+          "at": {"type": "biome-peak", "biomes": ["open plains", "wildlands"], "radius": 50, "dy": 20},
+          "class": "region",
+          "size": 11,
+          "pri": 72
+        },
+        {
+          "id": "l-heart",
+          "text": "mountain-shielded heartland",
+          "at": {"type": "relief", "feature": "basin", "dy": 30},
+          "class": "region",
+          "size": 11,
+          "pri": 71
+        }
+      ]
+    },
+    {
+      "id": "zivarain",
+      "realm": "order",
+      "role": "continent",
+      "required": true,
+      "anchor": {"x": 1610, "y": 912, "rx": 220, "ry": 150, "bounds": [1380, 750, 1890, 1080]},
+      "shape": {"preset": "continent"},
+      "core": [{"at": [1610, 912], "r": 40}],
+      "relief": {
+        "volcanoBelts": {
+          "belts": [{"at": [-0.75, -0.35], "heading": [-0.5, 0.1]}, {"at": [0.35, 0.45], "heading": [-0.3, 0.2]}],
+          "steps": [4, 6],
+          "stepLen": [36, 55],
+          "width": [20, 28],
+          "height": [0.3, 0.4],
+          "scale": 55,
+          "cones": [3, 5],
+          "bigChance": 0.7,
+          "activeChance": 0.45,
+          "craterChance": 0.6
+        }
+      },
+      "climate": {
+        "rules": [
+          {"biome": "caldera lake", "when": {"zone": "crater"}},
+          {
+            "biome": "active lava",
+            "when": {
+              "active": {"gt": 0.25},
+              "noise": {"kind": "ridged", "scale": 16, "oct": 3, "gt": 0.93, "shift": {"active": -0.12}}
+            }
+          },
+          {"biome": "basalt fields", "when": {"volcanic": {"gt": 0.62}, "elev": {"gt": 0.5}}},
+          {
+            "biome": "ash plain",
+            "when": {"volcanic": {"gt": 0.62}, "noise": {"scale": 30, "oct": 2, "gt": -0.1}}
+          },
+          {"biome": "basalt fields", "when": {"volcanic": {"gt": 0.62}}},
+          {"biome": "mountains", "when": {"elev": {"gt": 0.5}}},
+          {"biome": "beach", "when": {"shore": {"lt": 6}, "noise": {"kind": "n2", "scale": 12, "gt": 0.3}}},
+          {"biome": "pastoral hills", "when": {"elev": {"gt": 0.24}}},
+          {"biome": "pastoral hills", "when": {"volcanic": {"gt": 0.3}}},
+          {"biome": "farmland"}
+        ]
+      },
+      "ports": [{"id": "zivarain-port", "count": 3, "spacing": 150}],
+      "labels": [
+        {
+          "id": "l-zivarain",
+          "text": "ZIVARAIN",
+          "at": {"type": "centre", "dy": -10},
+          "class": "continent",
+          "size": 20,
+          "pri": 96,
+          "tilt": 0.2,
+          "spacing": 0.45
+        },
+        {
+          "id": "l-vbelt",
+          "text": "volcanic belt",
+          "at": {"type": "relief", "feature": "belt", "index": 0, "t": 0.5, "dy": 18},
+          "class": "region hot",
+          "size": 11,
+          "pri": 70
+        },
+        {
+          "id": "l-farm",
+          "text": "farmland valleys",
+          "at": {"type": "biome-peak", "biomes": ["farmland"], "radius": 40},
+          "class": "region",
+          "size": 11,
+          "pri": 66
+        },
+        {
+          "id": "l-past",
+          "text": "pastoral hills",
+          "at": {"type": "biome-peak", "biomes": ["pastoral hills"], "radius": 40},
+          "class": "region",
+          "size": 10.5,
+          "pri": 52,
+          "minS": 1.3
+        }
+      ]
+    },
+    {
+      "id": "feudal",
+      "realm": "order",
+      "role": "fragments",
+      "required": true,
+      "rivers": false,
+      "anchor": {"x": 1625, "y": 660, "r": 70},
+      "core": [{"at": [1625, 660], "r": 8}],
+      "fragments": {"pieces": 24},
+      "origin": {"aerial": "floating", "entity": "crescia", "layer": "history"},
+      "climate": {
+        "rules": [
+          {"biome": "fracture cliffs", "when": {"elev": {"gt": 0.3}}},
+          {"biome": "fracture cliffs", "when": {"shore": {"lt": 3.5}, "elev": {"gt": 0.16}}},
+          {"biome": "beach", "when": {"shore": {"lt": 2.2}}},
+          {"biome": "forest", "when": {"noise": {"scale": 20, "oct": 2, "gt": 0.3}}},
+          {"biome": "fragment meadow"}
+        ]
+      },
+      "ports": [
+        {
+          "id": "feudal-freeport",
+          "where": "anchor",
+          "radius": 120,
+          "label": "Feudal free port (proposed)",
+          "noun": "free port"
+        }
+      ],
+      "labels": [
+        {
+          "id": "l-feudal",
+          "text": "FEUDAL ISLES",
+          "at": {"type": "anchor", "dx": 165, "dy": 5},
+          "class": "island",
+          "size": 13,
+          "pri": 92,
+          "spacing": 0.25,
+          "sub": {"text": "fallen Crescia · free-trade", "dy": 19, "size": 10.5, "pri": 80}
+        }
+      ]
+    },
+    {
+      "id": "ares",
+      "realm": "order",
+      "role": "island",
+      "required": true,
+      "rivers": false,
+      "region": "zivarain",
+      "anchor": {"x": 1915, "y": 1015, "r": 26},
+      "core": [{"at": [1915, 1015], "r": 8}],
+      "climate": {
+        "rules": [
+          {"biome": "basalt fields", "when": {"elev": {"gt": 0.3}}},
+          {"biome": "beach", "when": {"shore": {"lt": 3}}},
+          {"biome": "pastoral hills"}
+        ]
+      },
+      "ports": [
+        {
+          "id": "ares-yards",
+          "where": "anchor",
+          "dx": -30,
+          "dy": -20,
+          "radius": 80,
+          "label": "Ares naval yards (proposed)",
+          "noun": "naval yards"
+        }
+      ],
+      "labels": [
+        {
+          "id": "l-ares",
+          "text": "Ares",
+          "at": {"type": "anchor", "dx": 0, "dy": 40},
+          "class": "island",
+          "size": 11.5,
+          "pri": 70,
+          "minS": 1.1
+        }
+      ]
+    },
+    {
+      "id": "floating",
+      "realm": "order",
+      "role": "aerial",
+      "archetype": "high",
+      "count": 7,
+      "size": [18, 34],
+      "jitter": [25, 20],
+      "route": [
+        [405, 420],
+        [640, 330],
+        [930, 395],
+        [1215, 470],
+        [1450, 585],
+        [1625, 655],
+        [1830, 735],
+        [1790, 985],
+        [1420, 1105],
+        [1060, 990],
+        [820, 860],
+        [560, 760],
+        [330, 640]
+      ],
+      "climate": [
+        {"biome": "pale stone", "when": {"elev": {"gt": 0.45}}},
+        {"biome": "forest", "when": {"noise": {"scale": 9, "oct": 2, "gt": 0.05}}},
+        {"biome": "fragment meadow"}
+      ],
+      "labels": [
+        {
+          "id": "l-float",
+          "text": "Floating Isles · high-cloud altitude",
+          "at": {"type": "aerial"},
+          "class": "feature strong sky",
+          "size": 10.5,
+          "pri": 87,
+          "layer": "aerial",
+          "offsets": [[0, -34], [0, 34], [60, 0]]
+        }
+      ]
+    },
+    {
+      "id": "coves",
+      "realm": "chaos",
+      "role": "seam-continent",
+      "required": true,
+      "fallback": true,
+      "anchor": {"x": 1010, "halfSpanX": 690, "depth": 205},
+      "shape": {"preset": "seam"},
+      "core": [{"at": [1010, 40], "r": 40}, {"at": [1010, 1240], "r": 40}],
+      "relief": {
+        "ring": {"radius": [95, 120], "width": 24, "height": 0.5, "scale": 60, "sink": 0.08},
+        "ranges": [
+          {
+            "count": 3,
+            "start": {"type": "band", "x": [-0.8, 0.8], "y": [-70, 70]},
+            "steps": [4, 7],
+            "stepLen": 55,
+            "minInside": 50,
+            "width": [22, 34],
+            "height": [0.4, 0.6],
+            "scale": 80
+          }
+        ]
+      },
+      "climate": {
+        "rules": [
+          {"biome": "crystal ridge", "when": {"elev": {"gt": 0.5}}},
+          {"biome": "pale stone", "when": {"elev": {"gt": 0.36}}},
+          {"biome": "beach", "when": {"shore": {"lt": 6}, "noise": {"kind": "n2", "scale": 12, "gt": 0.25}}},
+          {
+            "biome": "violet forest",
+            "when": {"zone": "hollow", "noise": {"scale": 150, "off": [4, 0], "oct": 3, "gt": 0}}
+          },
+          {"biome": "heath", "when": {"zone": "hollow"}},
+          {"biome": "violet forest", "when": {"noise": {"scale": 150, "off": [4, 0], "oct": 3, "gt": 0.15}}},
+          {"biome": "heath"}
+        ]
+      },
+      "centre": {
+        "entity": "dream",
+        "glyph": "dragon",
+        "label": "Dragon of Dreams — centre of The Coves (on the seam)",
+        "caption": "Dragon of Dreams ⇅ centre on the seam"
+      },
+      "labels": [
+        {
+          "id": "l-covesN",
+          "text": "THE COVES",
+          "at": {"type": "anchor-x", "dx": -240, "y": 120},
+          "class": "continent tone",
+          "size": 22,
+          "pri": 100,
+          "spacing": 0.45,
+          "sub": {
+            "text": "northern coasts · the same continent as the south edge",
+            "dy": 24,
+            "size": 10.5,
+            "pri": 97
+          }
+        },
+        {
+          "id": "l-covesS",
+          "text": "THE COVES",
+          "at": {"type": "anchor-x", "dx": 260, "y": 1140},
+          "class": "continent tone",
+          "size": 22,
+          "pri": 100,
+          "spacing": 0.45,
+          "sub": {"text": "southern coasts · continuous with the north edge", "dy": 24, "size": 10.5, "pri": 97}
+        }
+      ]
+    },
+    {
+      "id": "nubia",
+      "realm": "chaos",
+      "role": "archipelago-nation",
+      "hub": true,
+      "reserve": [[455, 505, 200]],
+      "zone": {"pad": 26, "colour": "#6fe0a0"},
+      "members": [
+        {"archetype": "high-main", "count": 1, "size": 46, "layout": {"type": "point", "at": [455, 505]}},
+        {
+          "archetype": "high",
+          "count": 6,
+          "size": [12, 22],
+          "layout": {"type": "scatter", "at": [455, 505], "spread": 120, "minGap": 62}
+        }
+      ],
+      "labels": [
+        {
+          "id": "l-nubia",
+          "text": "NUBIA",
+          "at": {"type": "zone", "dy": 12},
+          "class": "nation",
+          "size": 15,
+          "pri": 93,
+          "spacing": 0.3,
+          "sub": {"text": "stable drift region", "dy": 18, "size": 10.5, "pri": 90}
+        }
+      ]
+    },
+    {
+      "id": "ravite",
+      "realm": "chaos",
+      "role": "archipelago-nation",
+      "hub": true,
+      "reserve": [[585, 874, 190]],
+      "zone": {"pad": 26, "colour": "#ffb36b"},
+      "members": [
+        {
+          "archetype": "cone",
+          "count": 9,
+          "size": {"base": 9, "bulge": 18},
+          "layout": {"type": "arc", "at": [585, 1005], "radius": 175, "from": -158, "to": -28, "jitter": 10}
+        }
+      ],
+      "labels": [
+        {
+          "id": "l-ravite",
+          "text": "RAVITE",
+          "at": {"type": "zone", "dy": 12},
+          "class": "nation",
+          "size": 15,
+          "pri": 93,
+          "spacing": 0.3,
+          "sub": {"text": "stable drift region", "dy": 18, "size": 10.5, "pri": 90}
+        }
+      ]
+    },
+    {
+      "id": "lamia",
+      "realm": "chaos",
+      "role": "archipelago-nation",
+      "hub": true,
+      "reserve": [[1610, 520, 300]],
+      "zone": {"pad": 30, "colour": "#ff9cc0"},
+      "members": [
+        {
+          "archetype": "ria",
+          "count": 6,
+          "size": [16, 30],
+          "tag": "lamia",
+          "layout": {"type": "scatter", "at": [1515, 510], "spread": 95, "minGap": 52}
+        },
+        {
+          "archetype": "ria",
+          "count": 6,
+          "size": [14, 26],
+          "tag": "raebite",
+          "search": "Raebites (Lamia + Raebite)",
+          "layout": {"type": "scatter", "at": [1720, 555], "spread": 90, "minGap": 50},
+          "climate": [
+            {"biome": "beach", "when": {"shore": {"lt": 1.4}}},
+            {"biome": "rose limestone", "when": {"elev": {"gt": 0.3}}},
+            {"biome": "sage downs"}
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "id": "l-lamia",
+          "text": "LAMIA + RAEBITE",
+          "at": {"type": "zone", "dy": 12},
+          "class": "nation",
+          "size": 15,
+          "pri": 93,
+          "spacing": 0.3,
+          "sub": {"text": "one archipelago · one nation", "dy": 18, "size": 10.5, "pri": 90}
+        },
+        {
+          "id": "l-lamia-people",
+          "text": "Lamia",
+          "at": {"type": "islands-north", "tag": "lamia", "dy": -34},
+          "class": "region",
+          "size": 11.5,
+          "pri": 60
+        },
+        {
+          "id": "l-raebite-people",
+          "text": "Raebites",
+          "at": {"type": "islands-north", "tag": "raebite", "dy": -34},
+          "class": "region",
+          "size": 11.5,
+          "pri": 60
+        }
+      ]
+    },
+    {
+      "id": "foisate",
+      "realm": "chaos",
+      "role": "archipelago-nation",
+      "hub": true,
+      "behaviour": "frozen",
+      "reserve": [[1525, 890, 110]],
+      "zone": {"pad": 34, "colour": "#f3dc8a", "style": "dotted"},
+      "members": [{"archetype": "chalk", "count": 1, "size": 44, "layout": {"type": "point", "at": [1525, 890]}}],
+      "labels": [
+        {
+          "id": "l-foisate",
+          "text": "FOISATE",
+          "at": {"type": "zone", "dy": 12},
+          "class": "nation",
+          "size": 15,
+          "pri": 93,
+          "spacing": 0.3,
+          "sub": {"text": "unstable · frozen by the Herald of Time", "dy": 18, "size": 10.5, "pri": 90}
+        }
+      ]
+    },
+    {
+      "id": "nightmare",
+      "realm": "chaos",
+      "role": "alternating-island",
+      "archetype": "obsidian",
+      "size": 26,
+      "positions": [{"x": 860, "y": 430}, {"x": 1330, "y": 905}],
+      "reserve": [[860, 430, 90], [1330, 905, 90]],
+      "glyph": {"kind": "dragon", "label": "Dragon of Nightmare"},
+      "labels": [
+        {
+          "id": "l-nmpos",
+          "text": "Nightmare · known position {letter}",
+          "at": {"type": "positions", "dy": 16},
+          "class": "feature red",
+          "size": 10.5,
+          "pri": 85
+        }
+      ]
+    },
+    {
+      "id": "tower",
+      "realm": "chaos",
+      "role": "landmark",
+      "archetype": "tower",
+      "size": 24,
+      "at": [1185, 650],
+      "hub": true,
+      "reserve": [[1185, 650, 110]],
+      "rhumb": {"lines": 32, "rings": 3, "reach": 2600, "layer": "rhumb"},
+      "glyph": {"kind": "tower", "label": "Tower of God", "dy": -4},
+      "labels": [
+        {
+          "id": "l-tower",
+          "text": "TOWER OF GOD",
+          "at": {"type": "island", "dy": 34},
+          "class": "nation gold",
+          "size": 14,
+          "pri": 98,
+          "spacing": 0.25,
+          "sub": {"text": "historic centre of the known Chaos world", "dy": 18, "size": 10.5, "pri": 91}
+        }
+      ]
+    },
+    {
+      "id": "frontier",
+      "realm": "chaos",
+      "role": "frontier-family",
+      "members": [
+        {
+          "family": "atolls",
+          "archetype": "atoll",
+          "count": 6,
+          "size": [12, 28],
+          "reserve": [[1865, 790, 160]],
+          "zone": {"pad": 18, "colour": "#b9a0ff", "style": "faint"},
+          "drift": [9, 17],
+          "layout": {"type": "scatter", "at": [1865, 790], "spread": 120, "minGap": 48}
+        },
+        {
+          "family": "spires",
+          "archetype": "spire",
+          "count": 26,
+          "size": [2.5, 6.5],
+          "reserve": [[905, 760, 125]],
+          "zone": {"pad": 14, "colour": "#b9a0ff", "style": "faint"},
+          "drift": [9, 17],
+          "layout": {"type": "scatter", "at": [905, 760], "spread": 95, "minGap": 12}
+        },
+        {
+          "family": "shoals",
+          "archetype": "shoal",
+          "count": 7,
+          "size": {"base": 26, "swing": 10},
+          "reserve": [[150, 640, 90], [230, 730, 90], [205, 850, 90], [290, 935, 90]],
+          "zone": {"pad": 16, "colour": "#b9a0ff", "style": "faint"},
+          "drift": [9, 17],
+          "layout": {"type": "chain", "points": [[150, 640], [230, 730], [205, 850], [290, 935]]}
+        },
+        {
+          "family": "phase isles",
+          "archetype": "high",
+          "count": 9,
+          "size": [16, 30],
+          "behaviour": "phase",
+          "glyph": {"kind": "pin", "layer": "unstable", "minS": 1.3, "label": "Unstable phase isle (generated)"},
+          "layout": {"type": "open-water", "area": {"x": [140, 1908], "y": [330, 950]}, "clearance": 70}
+        },
+        {
+          "family": "phase islets",
+          "archetype": ["cone", "ria"],
+          "count": 12,
+          "size": [6, 12],
+          "behaviour": "phase",
+          "layout": {"type": "open-water", "area": {"x": [140, 1908], "y": [330, 950]}, "clearance": 70}
+        }
+      ],
+      "labels": [
+        {
+          "id": "l-atolls",
+          "text": "atoll field",
+          "at": {"type": "islands-south", "family": "atolls", "dy": 30},
+          "class": "region",
+          "size": 11,
+          "pri": 55
+        },
+        {
+          "id": "l-spires",
+          "text": "sea-stacks",
+          "at": {"type": "islands-south", "family": "spires", "dy": 30},
+          "class": "region",
+          "size": 11,
+          "pri": 55
+        },
+        {
+          "id": "l-shoals",
+          "text": "shoal chain",
+          "at": {"type": "islands-south", "family": "shoals", "dy": 30},
+          "class": "region",
+          "size": 11,
+          "pri": 55
+        },
+        {
+          "id": "l-frontier",
+          "text": "w i l d   f r o n t i e r",
+          "at": {"type": "point", "x": 260, "y": 470},
+          "class": "sea tone",
+          "size": 12,
+          "pri": 42
+        }
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "gate-grove",
+      "realm": "order",
+      "name": "Grove Gate",
+      "near": [1265, 560],
+      "snap": {"type": "coast", "landmass": "grove"}
+    },
+    {
+      "id": "gate-iravain",
+      "realm": "order",
+      "name": "Iravain Gate",
+      "near": [1580, 560],
+      "snap": {"type": "coast", "landmass": "iravain"}
+    },
+    {
+      "id": "gate-zivarain",
+      "realm": "order",
+      "name": "Zivarain Gate",
+      "near": [1470, 790],
+      "snap": {"type": "coast", "landmass": "zivarain"}
+    },
+    {
+      "id": "gate-nubia",
+      "realm": "chaos",
+      "name": "Nubian Gate",
+      "near": [560, 470],
+      "snap": {"type": "group", "group": "nubia"}
+    },
+    {
+      "id": "gate-lamia",
+      "realm": "chaos",
+      "name": "Lamia–Raebite Gate",
+      "near": [1460, 560],
+      "snap": {"type": "group", "group": "lamia"}
+    }
+  ],
+  "nexus": [
+    {"realm": "order", "x": 1290, "y": 300, "r": 95},
+    {"realm": "order", "x": 1225, "y": 1060, "r": 85},
+    {"realm": "chaos", "x": 700, "y": 640, "r": 110},
+    {"realm": "chaos", "x": 1440, "y": 360, "r": 90},
+    {"realm": "chaos", "x": 1010, "y": 980, "r": 95}
+  ],
+  "routes": [
+    {
+      "kind": "trade",
+      "realm": "order",
+      "label": "Iravain – Feudal free-trade",
+      "from": {"type": "port", "id": "iravain-port-south"},
+      "to": {"type": "port", "id": "feudal-freeport"}
+    },
+    {
+      "kind": "trade",
+      "realm": "order",
+      "label": "Feudal – Zivarain",
+      "from": {"type": "port", "id": "feudal-freeport"},
+      "to": {"type": "port", "rule": "zivarain-port", "index": 0}
+    },
+    {
+      "kind": "trade",
+      "realm": "order",
+      "label": "Feudal – Zivarain",
+      "from": {"type": "port", "id": "feudal-freeport"},
+      "to": {"type": "port", "rule": "zivarain-port", "index": 1}
+    },
+    {
+      "kind": "trade",
+      "realm": "order",
+      "label": "Grove – Feudal",
+      "from": {"type": "port", "rule": "grove-port", "rank": {"by": "x", "dir": "desc", "n": 0}},
+      "to": {"type": "port", "id": "feudal-freeport"}
+    },
+    {
+      "kind": "trade",
+      "realm": "order",
+      "label": "Grove – northern Iravain (summer trade)",
+      "from": {"type": "port", "rule": "grove-port", "rank": {"by": "x", "dir": "desc", "n": 1}},
+      "to": {"type": "port", "rule": "iravain-port-north", "index": 0}
+    },
+    {
+      "kind": "trade",
+      "realm": "order",
+      "label": "Grove – Zivarain",
+      "from": {"type": "port", "rule": "grove-port", "rank": {"by": "y", "dir": "desc", "n": 0}},
+      "to": {"type": "port", "rule": "zivarain-port", "index": -1}
+    },
+    {
+      "kind": "military",
+      "realm": "order",
+      "label": "Ares fleet lane",
+      "from": {"type": "port", "id": "ares-yards"},
+      "to": {"type": "port", "rule": "zivarain-port", "index": 0}
+    },
+    {
+      "kind": "military",
+      "realm": "order",
+      "label": "Ares fleet lane",
+      "from": {"type": "port", "id": "ares-yards"},
+      "to": {"type": "port", "rule": "zivarain-port", "index": 1}
+    },
+    {
+      "kind": "military",
+      "realm": "order",
+      "label": "Ares fleet lane",
+      "from": {"type": "port", "id": "ares-yards"},
+      "to": {"type": "port", "rule": "zivarain-port", "index": 2}
+    },
+    {
+      "kind": "military",
+      "realm": "order",
+      "label": "Ares – Feudal straits patrol",
+      "from": {"type": "port", "id": "ares-yards"},
+      "to": {"type": "port", "id": "feudal-freeport"}
+    },
+    {
+      "kind": "trade",
+      "realm": "chaos",
+      "label": "Nubia – Tower of God",
+      "from": {"type": "hub", "group": "nubia"},
+      "to": {"type": "hub", "group": "tower"}
+    },
+    {
+      "kind": "trade",
+      "realm": "chaos",
+      "label": "Tower – Lamia + Raebite",
+      "from": {"type": "hub", "group": "tower"},
+      "to": {"type": "hub", "group": "lamia"}
+    },
+    {
+      "kind": "trade",
+      "realm": "chaos",
+      "label": "Ravite – Tower of God",
+      "from": {"type": "hub", "group": "ravite"},
+      "to": {"type": "hub", "group": "tower"}
+    },
+    {
+      "kind": "trade",
+      "realm": "chaos",
+      "label": "Foisate – Lamia + Raebite",
+      "from": {"type": "hub", "group": "foisate"},
+      "to": {"type": "hub", "group": "lamia"}
+    },
+    {
+      "kind": "pirate",
+      "realm": "chaos",
+      "label": "Pirate run via Nexus",
+      "from": {"type": "hub", "group": "nubia"},
+      "to": {"type": "nexus", "realm": "chaos", "index": 0}
+    },
+    {
+      "kind": "pirate",
+      "realm": "chaos",
+      "label": "Pirate run via Nexus",
+      "from": {"type": "nexus", "realm": "chaos", "index": 0},
+      "to": {"type": "hub", "group": "foisate"}
+    },
+    {
+      "kind": "pirate",
+      "realm": "chaos",
+      "label": "Pirate run via Nexus",
+      "from": {"type": "hub", "group": "ravite"},
+      "to": {"type": "nexus", "realm": "chaos", "index": 2}
+    },
+    {
+      "kind": "pirate",
+      "realm": "chaos",
+      "label": "Pirate run via Nexus",
+      "from": {"type": "nexus", "realm": "chaos", "index": 1},
+      "to": {"type": "hub", "group": "lamia"}
+    },
+    {
+      "kind": "pirate",
+      "realm": "chaos",
+      "label": "Pirate run between tears",
+      "from": {"type": "nexus", "realm": "chaos", "index": 0},
+      "to": {"type": "nexus", "realm": "chaos", "index": 1}
+    }
+  ],
+  "bridge": {
+    "entity": "seaofreeds",
+    "title": "Sea of Reeds",
+    "layer": "bridges",
+    "caption": "SEA OF REEDS",
+    "manifestations": ["reef forests", "caverns", "ravines", "coral beds", "forests", "rotating islands"]
+  },
+  "journey": {
+    "from": "order",
+    "to": "chaos",
+    "gate": {
+      "rule": "§22",
+      "steps": [
+        "Sail to {gate} (proposed site).",
+        "Controlled crossing: customs, military control, trade regulation — or closure.",
+        "Continue through the Chaos Maelstrom from the same place."
+      ]
+    },
+    "bridge": {
+      "rule": "§18, §20",
+      "steps": [
+        "Reach the Sea of Reeds where it currently manifests ({topo}).",
+        "Comparatively seamless: the same water exists in both realms.",
+        "Needs current charts, a skilled pilot and local knowledge; its state shifts with moons and solar dormancy."
+      ]
+    },
+    "nexus": {
+      "rule": "§21, B2",
+      "steps": [
+        "Hunt a tear in a tracked Nexus activity zone.",
+        "Violent, unstable, unpredictable — bypasses controlled routes. Pirates use it.",
+        "Not safe for ordinary sapiens."
+      ]
+    },
+    "barrier": {
+      "rule": "§19",
+      "steps": [
+        "Take the long route \"around the world\" through normal geography instead of crossing directly.",
+        "Conceptual drawing: the rules define the Barrier as the long way round, not its mechanism."
+      ]
+    }
+  },
+  "celestialDefaults": {
+    "suns": {
+      "yellow": [
+        "order",
+        "order",
+        "order",
+        "order",
+        "order",
+        "order",
+        "order",
+        "order",
+        "dormant",
+        "chaos",
+        "chaos",
+        "chaos",
+        "chaos",
+        "chaos",
+        "chaos",
+        "chaos",
+        "chaos",
+        "dormant"
+      ],
+      "red": [
+        "chaos",
+        "chaos",
+        "chaos",
+        "chaos",
+        "chaos",
+        "chaos",
+        "dormant",
+        "dormant",
+        "dormant",
+        "order",
+        "order",
+        "order",
+        "order",
+        "order",
+        "order",
+        "dormant",
+        "dormant",
+        "dormant"
+      ]
+    },
+    "moons": [
+      {"presence": "order", "illum": "full"},
+      {"presence": "order", "illum": "half"},
+      {"presence": "chaos", "illum": "crescent"},
+      {"presence": "order", "illum": "dark"},
+      {"presence": "chaos", "illum": "full"},
+      {"presence": "chaos", "illum": "half"},
+      {"presence": "order", "illum": "crescent"},
+      {"presence": "chaos", "illum": "full"},
+      {"presence": "order", "illum": "half"}
+    ]
+  }
+}

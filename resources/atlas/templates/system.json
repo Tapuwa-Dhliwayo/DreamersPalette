@@ -1,0 +1,46 @@
+{
+  "id": "__id__",
+  "name": "__name__",
+  "kind": "system",
+  "seed": "__seed__",
+  "views": [
+    {
+      "id": "orbits",
+      "label": "Orbits",
+      "title": "__TITLE__",
+      "subtitle": "A star system · not to scale"
+    }
+  ],
+  "editableViews": [],
+  "features": {
+    "motion": true
+  },
+  "system": {
+    "planets": 6,
+    "moons": 1,
+    "belts": 1,
+    "stars": 1
+  },
+  "layerGroups": [
+    {
+      "label": "Map",
+      "layers": [
+        ["labels", "Labels"],
+        ["orbits", "Orbits"],
+        ["habitable", "Habitable zone"]
+      ]
+    }
+  ],
+  "seedWords": [
+    "stone",
+    "tide",
+    "ember",
+    "fern",
+    "frost",
+    "dune",
+    "reef",
+    "vale",
+    "storm",
+    "cinder"
+  ]
+}

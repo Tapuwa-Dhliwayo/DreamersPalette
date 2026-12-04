@@ -1,0 +1,576 @@
+{
+  "format": 3,
+  "SOURCE": "asprino-9-world-rules-v2.md",
+  "CANONICAL_SEED": "asprino-9-canonical",
+  "aliases": {
+    "zavarain": "zivarain",
+    "Zavarain": "Zivarain",
+    "raevite": "ravite",
+    "raevites": "ravite",
+    "Raevite": "Ravite",
+    "Raevites": "Ravite",
+    "foisates": "foisate"
+  },
+  "realms": {
+    "order": {"name": "Order Realm", "rules": ["§1", "§4"]},
+    "chaos": {"name": "Chaos Realm", "rules": ["§1", "§11"]},
+    "maelstrom": {"name": "The Maelstrom", "rules": ["§17"]}
+  },
+  "entities": {
+    "grove": {
+      "name": "Grove",
+      "realm": "order",
+      "type": "Supercontinent",
+      "status": "canon",
+      "rules": ["§4", "§5", "B3"],
+      "facts": [
+        "A supercontinent, vastly larger than the other major Order landmasses.",
+        "Contains desert coastline, hills, grazing regions and mountains.",
+        "Parts can be gradually altered by Mountain Movers; need not obey tectonic logic.",
+        "Associated with Gramite civilisation; never one uniform biome."
+      ]
+    },
+    "iravain": {
+      "name": "Iravain",
+      "realm": "order",
+      "type": "Continent",
+      "status": "canon",
+      "rules": ["§6", "B3"],
+      "facts": [
+        "North: open plains, wildlands, seasonal agriculture, trade ports, research settlements.",
+        "North is productive mainly during the Yellow Sun summer; winter reclaims much of it.",
+        "South: mountain-protected heartland, the Great Citadel, denser permanent settlement.",
+        "Twenty northern outpost forts; liquid slip-rail, tunnels, old Nexus gateway infrastructure."
+      ]
+    },
+    "zivarain": {
+      "name": "Zivarain",
+      "realm": "order",
+      "type": "Continent",
+      "status": "canon",
+      "rules": ["§7", "B1", "B3"],
+      "aliases": ["Zavarain"],
+      "facts": [
+        "Volcanoes, magma, volcanic engineering and ziva ore.",
+        "Settlements and royal structures can be built around volcanoes.",
+        "Not entirely wasteland: rolling hills, pastoral regions, settled farmland, major ports.",
+        "Contains an imperial society and the Great Library (site not yet approved — not placed)."
+      ]
+    },
+    "ares": {
+      "name": "Ares",
+      "realm": "order",
+      "type": "Island (Zivarain)",
+      "status": "canon",
+      "rules": ["§7"],
+      "facts": ["Associated with servicing military ships."],
+      "proposedNote": "Exact position off Zivarain is proposed."
+    },
+    "floating": {
+      "name": "Floating Isles",
+      "realm": "order",
+      "type": "Aerial landmasses",
+      "status": "canon",
+      "rules": ["§8", "§33"],
+      "facts": [
+        "True sky landmasses at high-cloud altitude — not low-hovering.",
+        "Can pass over oceans, mountain ranges, forests, cities and Grove itself.",
+        "Follow a predictable migration route, shown as a dotted aerial path.",
+        "A separate aerial map layer."
+      ],
+      "proposedNote": "Route geometry and speed are proposed; the rules fix only predictability and altitude."
+    },
+    "feudal": {
+      "name": "Feudal Isles",
+      "realm": "order",
+      "type": "Fallen fragment archipelago",
+      "status": "canon",
+      "rules": ["§9", "§33"],
+      "facts": [
+        "Fragments of Crescia, once part of the Floating Isles system.",
+        "Crescia fell into the Maelstrom and shattered (Simbalion vs. Ariella).",
+        "Now fixed at sea level, between Iravain and Zivarain.",
+        "A neutral / free-trade region between those states."
+      ]
+    },
+    "crescia": {
+      "name": "Crescia (historical)",
+      "realm": "order",
+      "type": "Former Floating Isle",
+      "status": "canon",
+      "rules": ["§9"],
+      "facts": ["Crescia was part of the Floating Isles system before it fell and shattered."],
+      "proposedNote": "The ghost outline and fall trajectory are illustrative reconstructions."
+    },
+    "northpole": {
+      "name": "North Pole",
+      "realm": "order",
+      "type": "Polar wetland",
+      "status": "canon",
+      "rules": ["§10"],
+      "facts": [
+        "Not icy. Swamps, wetlands, bogs, marshes and dense biological systems.",
+        "Humid, waterlogged, biologically rich."
+      ]
+    },
+    "southpole": {
+      "name": "South Pole",
+      "realm": "order",
+      "type": "Polar desert",
+      "status": "canon",
+      "rules": ["§10", "B3"],
+      "facts": ["Not icy. Dominated by desert.", "Homeland of Simbalion's Trog civilisation."]
+    },
+    "citadel": {
+      "name": "Great Citadel",
+      "realm": "order",
+      "type": "Fortress-city",
+      "status": "canon",
+      "rules": ["§6", "B3"],
+      "facts": ["Lies in southern Iravain's mountain-protected heartland."],
+      "proposedNote": "The exact site within the heartland is proposed."
+    },
+    "forts": {
+      "name": "Northern outpost forts (20)",
+      "realm": "order",
+      "type": "Fort line",
+      "status": "canon",
+      "rules": ["§6", "B3"],
+      "facts": ["Twenty forts protect the northern seasonal settlements and approaches."],
+      "proposedNote": "The count (20) is canon; the positions are proposed."
+    },
+    "nexusworks": {
+      "name": "Old Nexus gateway works",
+      "realm": "order",
+      "type": "Infrastructure",
+      "status": "canon",
+      "rules": ["§6", "B2"],
+      "facts": [
+        "Iravain has old Nexus gateway infrastructure giving access to the Maelstrom.",
+        "Nexus-style passage is not safe for ordinary sapiens."
+      ],
+      "proposedNote": "The site marker is proposed."
+    },
+    "coves": {
+      "name": "The Coves",
+      "realm": "chaos",
+      "type": "The only Chaos continent",
+      "status": "canon",
+      "rules": ["§11", "§12", "§33"],
+      "facts": [
+        "The only continent in the Chaos Realm: one single continuous landmass.",
+        "Occupies both the north and south polar boundaries of Chaos.",
+        "Travelling far north or far south reaches different coasts of the same continent.",
+        "Appears at the top and bottom edges of a flat map — one physical continent."
+      ],
+      "proposedNote": "Outline, interior and the seam-centred inset are proposed; the topology is canon."
+    },
+    "dream": {
+      "name": "Dragon of Dreams",
+      "realm": "chaos",
+      "type": "Chaos dragon",
+      "status": "canon",
+      "rules": ["§15"],
+      "facts": ["Trapped at the centre of The Coves — a geographic and cosmological centre."]
+    },
+    "nightmare": {
+      "name": "Dragon of Nightmare",
+      "realm": "chaos",
+      "type": "Phase-tracked island",
+      "status": "canon",
+      "rules": ["§15", "§33"],
+      "facts": [
+        "Suspended on an island that phases between two known, trackable locations.",
+        "Both locations appear on Chaos navigation maps."
+      ],
+      "proposedNote": "Which two points those are is proposed."
+    },
+    "tower": {
+      "name": "Tower of God",
+      "realm": "chaos",
+      "type": "Navigational landmark",
+      "status": "canon",
+      "rules": ["§16", "B3"],
+      "facts": [
+        "Historically the centre of the known Chaos world.",
+        "Nations competed to ascend it; the summit was believed to grant a wish.",
+        "No one succeeded before Turtulax.",
+        "Cultural/navigational centre — not necessarily the geometric centre."
+      ],
+      "proposedNote": "Its island and the portolan rhumb lines radiating from it are proposed cartography."
+    },
+    "nubia": {
+      "name": "Nubia",
+      "realm": "chaos",
+      "type": "Stable drift region",
+      "status": "canon",
+      "rules": ["§13", "§14"],
+      "facts": ["Nubians control their own stable island region, separate from Ravite territory."],
+      "proposedNote": "Island shapes, count and drift-zone outline are proposed."
+    },
+    "ravite": {
+      "name": "Ravite",
+      "realm": "chaos",
+      "type": "Stable drift region",
+      "status": "canon",
+      "rules": ["§14", "B1"],
+      "aliases": ["Raevite", "Raevites"],
+      "facts": [
+        "Ravites (formerly written Raevites) control their own stable region, separate from Nubia.",
+        "Not the same people as the Raebites."
+      ],
+      "proposedNote": "Island shapes, count and drift-zone outline are proposed."
+    },
+    "lamia": {
+      "name": "Lamia + Raebite",
+      "realm": "chaos",
+      "type": "Shared archipelago nation",
+      "status": "canon",
+      "rules": ["§14", "B1"],
+      "facts": [
+        "Lamia and the Raebites share one archipelago and function politically as one nation.",
+        "Mapped as one territorial bloc. Raebites are distinct from Ravites."
+      ],
+      "proposedNote": "The internal west (Lamia) / east (Raebite) split of island groups is a proposal only."
+    },
+    "foisate": {
+      "name": "Foisate",
+      "realm": "chaos",
+      "type": "Artificially stabilised island",
+      "status": "canon",
+      "rules": ["§14", "§33"],
+      "aliases": ["Foisates"],
+      "facts": [
+        "Its island is technically unstable.",
+        "It behaves as stable only because the Herald of Time has frozen it in time relative to himself."
+      ],
+      "proposedNote": "Shape and position are proposed."
+    },
+    "frontier": {
+      "name": "Wild frontier",
+      "realm": "chaos",
+      "type": "Unclaimed island seas",
+      "status": "canon",
+      "rules": ["§11", "§13"],
+      "facts": [
+        "Outside the major stable regions, Chaos is effectively the wild frontier.",
+        "Unstable islands can phase far from their previous position; charts go stale quickly."
+      ],
+      "proposedNote": "Every archipelago family here is generated and editable."
+    },
+    "maelstrom": {
+      "name": "The Maelstrom",
+      "realm": "maelstrom",
+      "type": "Ocean · realm · boundary",
+      "status": "canon",
+      "rules": ["§4", "§17", "B2"],
+      "facts": [
+        "All open water on Asprino 9 is the Maelstrom. There are no ordinary oceans.",
+        "Simultaneously a physical ocean, a realm, a boundary between Order and Chaos, and a world in its own right.",
+        "Entering it is not always equivalent to simply travelling across water.",
+        "Living and dangerous (story context: elephant-turtle migrations)."
+      ],
+      "search": {"at": "centre"}
+    },
+    "seaofreeds": {
+      "name": "Sea of Reeds",
+      "realm": "maelstrom",
+      "type": "Bridge region",
+      "status": "canon",
+      "rules": ["§18", "§20", "B2"],
+      "facts": [
+        "Exists in both Order and Chaos; the same Maelstrom space in both realms at once.",
+        "Not tied to one fixed geographic location — its importance is functional, not cartographic.",
+        "State affected by which moons are in phase and which sun is dormant.",
+        "Topography shifts: reef forests, caverns, ravines, coral beds, forests, rotating islands.",
+        "Navigation needs current charts, skilled pilots and local knowledge."
+      ],
+      "proposedNote": "The drawn region is an illustrative manifestation computed from the current sky state — never a fixed coordinate."
+    },
+    "gate": {
+      "name": "Gate",
+      "realm": "maelstrom",
+      "type": "Stable controlled crossing",
+      "status": "canon",
+      "rules": ["§22", "§33"],
+      "facts": [
+        "Stable, permanent or reliably persistent realm-crossing point.",
+        "Usually controlled by states; may involve customs, military control, trade regulation or closure."
+      ],
+      "proposedNote": "Gate sites are proposed."
+    },
+    "nexus": {
+      "name": "Nexus",
+      "realm": "maelstrom",
+      "type": "Violent realm tear",
+      "status": "canon",
+      "rules": ["§21", "§33"],
+      "facts": [
+        "Violent, unstable break between realms; appears unpredictably.",
+        "Activity can be tracked to some degree.",
+        "Pirates use them to bypass controlled routes. Dangerous; distinct from normal phasing."
+      ],
+      "proposedNote": "Activity zones are proposed; individual tears are simulated illustratively."
+    },
+    "bridge": {
+      "name": "Bridge",
+      "realm": "maelstrom",
+      "type": "Shared Maelstrom overlap",
+      "status": "canon",
+      "rules": ["§20"],
+      "facts": ["The same Maelstrom region exists in Order and Chaos simultaneously; comparatively seamless travel."]
+    },
+    "barrier": {
+      "name": "Barrier",
+      "realm": "maelstrom",
+      "type": "The long way around",
+      "status": "canon",
+      "rules": ["§19", "§33"],
+      "facts": [
+        "What people call travelling \"around the world\": the long route through normal geography rather than crossing directly.",
+        "Not necessarily a physical wall."
+      ],
+      "proposedNote": "The drawn route is conceptual. The rules do not say how the long way reaches the other realm.",
+      "search": {"at": "centre", "name": "Barrier (the long way around)"}
+    },
+    "vortex": {
+      "name": "Standing vortex",
+      "realm": "maelstrom",
+      "type": "Water feature",
+      "status": "proposed",
+      "rules": [],
+      "facts": [],
+      "proposedNote": "A generated cartographic proposal to give the Maelstrom navigational texture. Not canon."
+    }
+  },
+  "celestial": {
+    "monthsPerYear": 18,
+    "moons": 9,
+    "suns": ["yellow", "red"],
+    "canon": [
+      "1 year = 18 months; both realms share the year (§25).",
+      "Yellow Sun: warmer, summer/growth; the longer presence in both realms (§26, §28).",
+      "Red Sun: colder, winter/dormancy; the shorter presence (§27).",
+      "Suns phase slowly between realms, not one-for-one; one may be dormant (§28).",
+      "Nine moons phase independently, faster and looser than suns; no even split required (§29).",
+      "Ordinary speech counts moons in phase; illumination is secondary (§30).",
+      "Named events: Ninefold, Empty Sky, Crossing, Twin Phase, Moonfall (§31)."
+    ],
+    "events": {
+      "ninefold": {
+        "name": "Ninefold",
+        "rules": ["§31"],
+        "text": "All nine moons occupy one realm. Can strongly affect the Maelstrom.",
+        "when": {"type": "allMoonsIn"},
+        "effect": "mediumGlow",
+        "agitates": true
+      },
+      "empty": {
+        "name": "Empty Sky",
+        "rules": ["§31"],
+        "text": "No moons present in a realm. A moonless night, often ominous.",
+        "when": {"type": "noMoonsIn"},
+        "effect": "vignette"
+      },
+      "crossing": {
+        "name": "Crossing",
+        "rules": ["§31"],
+        "text": "Several moons phase simultaneously. Large aurora; can disturb the Maelstrom.",
+        "when": {"type": "phasing", "min": 3},
+        "agitates": true
+      },
+      "twin": {
+        "name": "Twin Phase",
+        "rules": ["§31"],
+        "text": "Two moons repeatedly phase together for a period.",
+        "when": {"type": "pairTogether"}
+      },
+      "moonfall": {
+        "name": "Moonfall",
+        "rules": ["§31"],
+        "text": "A moon looks enormous or unusually close during phasing — realm overlap, not a literal approach.",
+        "when": {"type": "manual"}
+      }
+    },
+    "illuminations": ["full", "half", "crescent", "dark"],
+    "phrases": {
+      "none": "moonless night",
+      "one": "one-moon night",
+      "all": "Ninefold — crowded sky",
+      "some": "{words} moons in",
+      "crowded": "{words} moons in · crowded sky",
+      "crowdedFrom": 7
+    }
+  },
+  "canonChecks": [
+    {
+      "id": "ocean",
+      "type": "oceanDominates",
+      "label": "Ocean (Maelstrom) dominates both realms",
+      "rule": "§1, §34",
+      "min": {"order": 0.55, "chaos": 0.7}
+    },
+    {
+      "id": "present",
+      "type": "present",
+      "label": "Every canonical landmass exists in its realm",
+      "rule": "§4, §11",
+      "summary": "Grove, Iravain, Zivarain, Feudal Isles, poles, Ares · The Coves"
+    },
+    {
+      "id": "hierarchy",
+      "type": "larger",
+      "label": "Grove visibly dwarfs Iravain and Zivarain",
+      "rule": "§5",
+      "subject": "grove",
+      "than": ["iravain", "zivarain"],
+      "factor": 3
+    },
+    {
+      "id": "iravain",
+      "type": "zoneBiomes",
+      "label": "Iravain: plains/wildlands north, mountain-shielded heartland south",
+      "rule": "§6",
+      "landmass": "iravain",
+      "divide": [0.25, 0.75],
+      "present": ["heartland"],
+      "expect": [
+        {
+          "side": "north",
+          "biomes": ["open plains", "wildlands"],
+          "minShare": 0.9,
+          "label": "of plains/wildlands north of the divide"
+        },
+        {
+          "side": "south",
+          "biomes": ["mountains", "high peaks", "heartland"],
+          "minShare": 0.6,
+          "label": "of mountains + heartland south"
+        }
+      ]
+    },
+    {
+      "id": "zivarain",
+      "type": "hasBiomes",
+      "label": "Zivarain: strong volcanic identity, yet farmland, pasture and ports",
+      "rule": "§7",
+      "landmass": "zivarain",
+      "needsPort": true,
+      "groups": [
+        {
+          "label": "volcanic ground",
+          "biomes": ["basalt fields", "active lava", "ash plain", "caldera lake"],
+          "minShare": 0.06
+        },
+        {
+          "label": "farmland/pasture/shore",
+          "biomes": ["farmland", "pastoral hills", "beach"],
+          "minShare": 0.3
+        }
+      ]
+    },
+    {
+      "id": "poles",
+      "type": "polar",
+      "label": "Poles are not ice: wetland north, Trog desert south",
+      "rule": "§10",
+      "note": "no ice biome exists in the generator",
+      "bands": [
+        {
+          "landmass": "northpole",
+          "label": "wetland",
+          "biomes": ["marsh", "bog pools", "forest"],
+          "minShare": 0.95
+        },
+        {
+          "landmass": "southpole",
+          "label": "desert",
+          "biomes": ["dune sea", "desert", "mesa country", "salt pan"],
+          "minShare": 0.95
+        }
+      ]
+    },
+    {
+      "id": "feudal",
+      "type": "between",
+      "label": "Feudal Isles lie between Iravain and Zivarain",
+      "rule": "§9",
+      "subject": "feudal",
+      "a": "iravain",
+      "b": "zivarain",
+      "along": [0.2, 0.8],
+      "perp": 0.35
+    },
+    {
+      "id": "floating",
+      "type": "routeCrosses",
+      "label": "Floating Isles: aerial layer, predictable route crossing Grove",
+      "rule": "§8",
+      "aerial": "floating",
+      "landmass": "grove",
+      "min": 5,
+      "interior": 30
+    },
+    {
+      "id": "coves",
+      "type": "onlyContinent",
+      "label": "Chaos has exactly one continent — The Coves, on both edges",
+      "rule": "§11, §12",
+      "realm": "chaos",
+      "landmass": "coves",
+      "edges": ["north", "south"],
+      "minArea": 40000,
+      "seam": 0.85
+    },
+    {
+      "id": "dream",
+      "type": "centredOn",
+      "label": "Dragon of Dreams sits at the centre of The Coves",
+      "rule": "§15",
+      "landmass": "coves"
+    },
+    {
+      "id": "nightmare",
+      "type": "positions",
+      "label": "Nightmare island phases between exactly two known positions",
+      "rule": "§15",
+      "island": "nightmare",
+      "count": 2
+    },
+    {
+      "id": "nations",
+      "type": "separate",
+      "label": "Nubia, Ravite, Lamia + Raebite and Foisate are separate",
+      "rule": "§14, B1",
+      "ids": ["nubia", "ravite", "lamia", "foisate"]
+    },
+    {
+      "id": "movement",
+      "type": "movement",
+      "label": "Stable islands drift in zones; unstable ones phase; Foisate frozen",
+      "rule": "§13, §14",
+      "frozen": "foisate"
+    },
+    {
+      "id": "suns",
+      "type": "sunLonger",
+      "label": "Yellow Sun has the longer presence in both realms",
+      "rule": "§26, §28",
+      "sun": "yellow"
+    },
+    {
+      "id": "moons",
+      "type": "calendar",
+      "label": "18-month year · nine independently phasing moons",
+      "rule": "§25, §29, §30",
+      "months": 18,
+      "moons": 9
+    },
+    {
+      "id": "reeds",
+      "type": "bridgeInEveryRealm",
+      "label": "Sea of Reeds is a shared Bridge in open water of both realms",
+      "rule": "§18, §20"
+    }
+  ]
+}

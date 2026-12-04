@@ -1,0 +1,40 @@
+{
+  "id": "__id__",
+  "name": "__name__",
+  "kind": "city",
+  "seed": "__seed__",
+  "views": [
+    {
+      "id": "streets",
+      "label": "Streets",
+      "title": "__TITLE__",
+      "subtitle": "A generated city"
+    }
+  ],
+  "editableViews": [],
+  "features": {},
+  "city": {
+    "size": 2,
+    "walls": 1,
+    "water": 1,
+    "districts": 7
+  },
+  "layerGroups": [
+    {
+      "label": "Map",
+      "layers": [["labels", "Labels"]]
+    }
+  ],
+  "seedWords": [
+    "stone",
+    "tide",
+    "ember",
+    "fern",
+    "frost",
+    "dune",
+    "reef",
+    "vale",
+    "storm",
+    "cinder"
+  ]
+}

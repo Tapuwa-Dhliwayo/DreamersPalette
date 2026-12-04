@@ -3,7 +3,7 @@
     <x-studio.world-tools :world="$world" active="maps" />
     <div class="world-development" :class="{ 'browse-open': browse }">
         <aside class="world-browser" aria-label="Maps"><div class="world-section-heading"><h2>Maps</h2><button class="development-browse-toggle" @click="browse = false" aria-label="Close browse"><flux:icon.x-mark /></button></div>
-            @if($maps->isNotEmpty())@can('update', $world)<flux:button icon="plus" variant="primary" wire:click="edit">New map</flux:button>@endcan @endif
+            @if($maps->isNotEmpty())@can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan @endif
 
             <div class="development-entries">@forelse($maps as $listed)<button wire:click="select({{ $listed->id }})" @click="browse = false" @class(['active' => $selected === $listed->id])>{{ $listed->title }}</button>
             
@@ -17,7 +17,7 @@
             @error('conflict')<p class="studio-alert">{{ $message }}</p>
             @enderror
             @if($map)
-            <div class="world-entry-heading"><h1>{{ $viewMap->title }}</h1><div class="studio-heading-actions">@can('update', $world)@if(!$map->trashed())<flux:button icon="pencil-square" wire:click="edit({{ $map->id }})">Edit map</flux:button>
+            <div class="world-entry-heading"><h1>{{ $viewMap->title }}</h1><div class="studio-heading-actions">@can('update', $world)@if(!$map->trashed())<flux:button icon="pencil-square" wire:click="edit({{ $map->id }})">Edit map</flux:button>@if($map->isAtlas() && !$version)<flux:button icon="map" variant="primary" :href="route('studio.world.map.atlas', ['world' => $world, 'map' => $map->id])">Open atlas</flux:button>@endif
             
 @endif
 
@@ -33,6 +33,9 @@
             
 @endif
 
+            @if($viewMap->isAtlas() && ! $viewMap->image_path)
+            <p class="world-empty">Not generated yet</p>
+            @else
             <div class="geography-board" style="aspect-ratio: {{ $viewMap->width_px }} / {{ $viewMap->height_px }}">
                 @if($viewMap->image_path)<img src="{{ route('studio.world.map.image', ['world' => $world, 'map' => $map->id, 'version' => $version]) }}" alt="{{ $viewMap->title }}">
                 
@@ -44,6 +47,7 @@
 @endforeach
 
             </div>
+            @endif
             <section class="geography-journey"><h2>Journey</h2><p>{{ $viewMap->width_units ? 'Map width: '.number_format($viewMap->width_units, 2).' '.$viewMap->unit : 'No scale set. Distances are not estimated.' }}</p>
             @foreach($viewMap->journeyLegs() as $leg)<div><span>{{ $leg['from'] }} → {{ $leg['to'] }}</span><strong>{{ $leg['distance'] !== null ? number_format($leg['distance'], 2).' '.$viewMap->unit : 'Unknown' }}</strong></div>
             
@@ -65,7 +69,7 @@
             <x-studio.markdown :text="$viewMap->notes_md ?? ''" />
             
 @else
-<x-studio.empty-state icon="map" title="Maps" as="h1">Start with a blank canvas or an image. Place your locations and trace a journey.<x-slot:action>@can('update', $world)<flux:button icon="plus" variant="primary" wire:click="edit">New map</flux:button>@endcan</x-slot:action></x-studio.empty-state>
+<x-studio.empty-state icon="map" title="Maps" as="h1">Start with a blank canvas or an image. Place your locations and trace a journey.<x-slot:action>@can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan</x-slot:action></x-studio.empty-state>
             
 @endif
 
@@ -76,9 +80,11 @@
             @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>
             @enderror
             <flux:input label="Title" wire:model="form.title" />
+            @unless($editingAtlas)
             <flux:input type="file" label="Map image (optional)" wire:model="form.image" accept="image/png,image/jpeg,image/webp" />
             <p wire:loading wire:target="form.image" role="status">Uploading map…</p>
             <div class="thinking-form-pair"><flux:input type="number" label="Canvas width" wire:model="form.width_px" /><flux:input type="number" label="Canvas height" wire:model="form.height_px" /></div>
+            @endunless
             <div class="thinking-form-pair"><flux:input type="number" step="any" label="Full map width in units (optional)" wire:model="form.width_units" /><flux:input label="Unit" wire:model="form.unit" placeholder="km, metres, light-years…" /></div>
             <section><div class="compile-section-heading"><h3>Place locations</h3><flux:button size="sm" icon="plus" wire:click="addPin">Add pin</flux:button></div><p class="compile-source-note">Click the canvas to add a pin. Drag a pin, or use its arrow keys to move it. Save the map to keep changes.</p>
             <div class="geography-board geography-edit" style="aspect-ratio: {{ max(100, $form->width_px) }} / {{ max(100, $form->height_px) }}" @click="if (!$event.target.closest('button')) { const bounds = $el.getBoundingClientRect(); $wire.addPin(($event.clientX - bounds.left) / bounds.width * 100, ($event.clientY - bounds.top) / bounds.height * 100); }">
@@ -108,6 +114,14 @@
 <flux:button size="sm" icon="plus" wire:click="addStop">Add stop</flux:button><flux:error name="form.journey" /><flux:error name="form.journey.*" /></section>
             <flux:textarea label="Geography & journey notes" wire:model="form.notes_md" rows="4" />
             <div class="thinking-actions"><flux:button wire:click="$set('editing', false)">Cancel</flux:button><flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save,form.image">Save map</flux:button></div>
+        </form>
+    </flux:modal>
+    <flux:modal wire:model="creatingAtlas" class="thinking-modal" :dismissible="false" :closable="false">
+        <form wire:submit="createAtlas" class="thinking-form"><h2>New generated map</h2>
+            <flux:input label="Title" wire:model="atlasForm.title" />
+            <flux:select label="Template" wire:model="atlasForm.template">@foreach($atlasTemplates as $template)<option value="{{ $template->value }}">{{ $template->label() }}</option>@endforeach</flux:select>
+            <flux:input label="Seed (optional)" wire:model="atlasForm.seed" spellcheck="false" autocomplete="off" />
+            <div class="thinking-actions"><flux:button wire:click="$set('creatingAtlas', false)">Cancel</flux:button><flux:button type="submit" variant="primary" icon="map" wire:loading.attr="disabled" wire:target="createAtlas">Create and open</flux:button></div>
         </form>
     </flux:modal>
 </div>

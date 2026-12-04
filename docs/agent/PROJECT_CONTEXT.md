@@ -445,3 +445,8 @@ flow, and all new screens in a browser. See `docs/MCP_AND_EXTERNAL_CHAT_WORKFLOW
 - Publish and Versions live on the book bar; the Publish page also holds the cover, "Take offline" and publishing history.
 - Lists use `<x-studio.archived-link>` for archived records, and archiving shows an undo toast that calls the same restore method.
 - `publishing_profiles.last_opened` (migration `2026_11_26_000001`) remembers the last book, chapter and world; it has been applied to the local database only.
+
+## Generated maps (atlas) — 2026/12/04
+
+- A map can be `kind = atlas`: a generator definition and V2 state live on `studio_world_maps` (`atlas_*` columns, migration `2026_12_04_000001`, applied locally only), edited in a dedicated page at `studio.world.map.atlas` and saved with a PNG preview through `AtlasMapController`. The engine source is `resources/js/atlas`; see `docs/WORLD_ATLAS.md`.
+- `studio:import-atlas` creates an atlas map from `resources/atlas/worlds/{definition}`. It has not been run against a real world.

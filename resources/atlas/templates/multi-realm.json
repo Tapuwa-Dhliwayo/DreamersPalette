@@ -1,0 +1,895 @@
+{
+  "format": 3,
+  "id": "__id__",
+  "name": "__name__",
+  "kind": "multi-realm",
+  "seed": "__seed__",
+  "realms": [
+    {
+      "id": "meridian",
+      "label": "Meridian",
+      "name": "Meridian Realm",
+      "tone": "gold",
+      "editable": true,
+      "subtitle": "Greatland, two continents, the Shards and the Northern Reach",
+      "terrainPalette": [
+        "forest",
+        "heartland",
+        "farmland",
+        "grazing belt",
+        "pastoral hills",
+        "open plains",
+        "wildlands",
+        "hills",
+        "desert",
+        "dune sea",
+        "tundra",
+        "taiga",
+        "ice",
+        "marsh"
+      ],
+      "riverThreshold": 150
+    },
+    {
+      "id": "umbra",
+      "label": "Umbra",
+      "name": "Umbra Realm",
+      "tone": "violet",
+      "editable": true,
+      "wrap": "y",
+      "subtitle": "Seamland across the seam, drifting nations and the frontier",
+      "terrainPalette": [
+        "heath",
+        "violet forest",
+        "pale stone",
+        "crystal ridge",
+        "fragment meadow",
+        "sage downs",
+        "marsh",
+        "salt pan"
+      ],
+      "riverThreshold": 120
+    }
+  ],
+  "between": {
+    "id": "tides",
+    "label": "Tides",
+    "name": "The Tides",
+    "title": "THE TIDES",
+    "subtitle": "All open water: currents, vortices, the bridge, gates and Nexus tears"
+  },
+  "overlap": {"label": "Overlap", "title": "REALM OVERLAP", "subtitle": "Both realms in one frame"},
+  "features": {
+    "seamWrap": {"realms": ["umbra"], "label": "Centre the seam"},
+    "journeys": true,
+    "unstableIslands": true,
+    "canonChecks": true,
+    "seasons": {"realm": "meridian", "landmass": "highland", "biomes": ["open plains", "wildlands", "hills"]}
+  },
+  "calendar": {
+    "months": 12,
+    "suns": [
+      {"id": "sun-a", "label": "Greater Sun", "character": "summer"},
+      {"id": "sun-b", "label": "Lesser Sun", "character": "winter"}
+    ],
+    "moons": 3,
+    "scheduleIsIllustrative": true
+  },
+  "events": [
+    {"id": "aurora", "action": "aurora", "label": "Phasing aurora", "icon": "sparkles"},
+    {"id": "nexusTear", "action": "tear", "label": "Nexus tear", "icon": "zap"},
+    {
+      "id": "wanderer",
+      "action": "alternate",
+      "label": "Shift the Wanderer",
+      "icon": "shuffle",
+      "island": "wanderer"
+    }
+  ],
+  "layerGroups": [
+    {
+      "label": "Map",
+      "layers": [["labels", "Labels"], ["grid", "Grid"], ["rivers", "Rivers & lakes"], ["season", "Seasonal north"]]
+    },
+    {
+      "label": "Routes",
+      "layers": [["trade", "Trade"], ["military", "Military"], ["pirate", "Pirate"], ["currents", "Water currents"]]
+    },
+    {"label": "Places", "layers": [["ports", "Ports"], ["gates", "Gates"]]},
+    {
+      "label": "Phenomena",
+      "layers": [
+        ["nexus", "Nexus activity"],
+        ["bridges", "Shoal Bridge"],
+        ["drift", "Drift zones"],
+        ["unstable", "Unstable isles"]
+      ]
+    }
+  ],
+  "seedWords": ["tide", "ember", "reed", "shard", "heron", "ziva", "loam", "ash", "gale", "cove"],
+  "layersOff": ["military"],
+  "rules": {
+    "SOURCE": "this starter world; edit it freely",
+    "realms": {
+      "meridian": {"name": "Meridian", "rules": []},
+      "umbra": {"name": "Umbra", "rules": []},
+      "tides": {"name": "The Tides", "rules": []}
+    },
+    "entities": {
+      "greatland": {"name": "Greatland", "type": "Supercontinent", "status": "proposed", "rules": [], "realm": "meridian"},
+      "highland": {"name": "Highland", "type": "Continent", "status": "proposed", "rules": [], "realm": "meridian"},
+      "lowland": {"name": "Lowland", "type": "Continent", "status": "proposed", "rules": [], "realm": "meridian"},
+      "northreach": {"name": "Northern Reach", "type": "Polar band", "status": "proposed", "rules": [], "realm": "meridian"},
+      "shards": {"name": "The Shards", "type": "Fragments", "status": "proposed", "rules": [], "realm": "meridian"},
+      "seamland": {"name": "Seamland", "type": "Seam continent", "status": "proposed", "rules": [], "realm": "umbra"},
+      "seamheart": {"name": "Seam heart", "type": "Landmark", "status": "proposed", "rules": [], "realm": "umbra"},
+      "reefholds": {
+        "name": "The Reefholds",
+        "type": "Archipelago nation",
+        "status": "proposed",
+        "rules": [],
+        "realm": "umbra"
+      },
+      "tidemarch": {
+        "name": "The Tidemarch",
+        "type": "Archipelago nation",
+        "status": "proposed",
+        "rules": [],
+        "realm": "umbra"
+      },
+      "wanderer": {
+        "name": "The Wanderer",
+        "type": "Alternating island",
+        "status": "proposed",
+        "rules": [],
+        "realm": "umbra"
+      },
+      "driftfield": {"name": "The drift field", "type": "Frontier", "status": "proposed", "rules": [], "realm": "umbra"},
+      "tides": {
+        "name": "The Tides",
+        "type": "Shared water",
+        "status": "proposed",
+        "rules": [],
+        "search": {"at": "centre"}
+      },
+      "shoalbridge": {"name": "Shoal Bridge", "type": "Bridge", "status": "proposed", "rules": []}
+    },
+    "celestial": {
+      "illuminations": ["full", "half", "crescent", "dark"],
+      "events": {
+        "allin": {
+          "name": "Full house",
+          "rules": [],
+          "text": "Every moon is in one realm.",
+          "when": {"type": "allMoonsIn"},
+          "effect": "mediumGlow",
+          "agitates": true
+        },
+        "empty": {
+          "name": "Empty sky",
+          "rules": [],
+          "text": "No moons in a realm.",
+          "when": {"type": "noMoonsIn"},
+          "effect": "vignette"
+        },
+        "crossing": {
+          "name": "Crossing",
+          "rules": [],
+          "text": "Several moons phase at once.",
+          "when": {"type": "phasing", "min": 2},
+          "agitates": true
+        },
+        "twin": {
+          "name": "Twin phase",
+          "rules": [],
+          "text": "Two moons phase together for a while.",
+          "when": {"type": "pairTogether"}
+        },
+        "moonfall": {
+          "name": "Moonfall",
+          "rules": [],
+          "text": "A moon looms enormous during phasing.",
+          "when": {"type": "manual"}
+        }
+      },
+      "phrases": {
+        "none": "moonless night",
+        "one": "one-moon night",
+        "all": "every moon in",
+        "some": "{words} moons in",
+        "crowded": "{words} moons in",
+        "crowdedFrom": 99
+      }
+    },
+    "canonChecks": [
+      {
+        "id": "ocean",
+        "type": "oceanDominates",
+        "label": "Open water dominates both realms",
+        "rule": "template",
+        "min": {"meridian": 0.5, "umbra": 0.65}
+      },
+      {
+        "id": "present",
+        "type": "present",
+        "label": "Every listed landmass exists in its realm",
+        "rule": "template",
+        "summary": "Greatland, Highland, Lowland, the Shards, the Northern Reach, Seamland"
+      },
+      {
+        "id": "hierarchy",
+        "type": "larger",
+        "label": "Greatland dwarfs Highland and Lowland",
+        "rule": "template",
+        "subject": "greatland",
+        "than": ["highland", "lowland"],
+        "factor": 2
+      },
+      {
+        "id": "seam",
+        "type": "onlyContinent",
+        "label": "Umbra has one continent, on both edges",
+        "rule": "template",
+        "realm": "umbra",
+        "landmass": "seamland",
+        "edges": ["north", "south"],
+        "minArea": 40000,
+        "seam": 0.85
+      },
+      {
+        "id": "heart",
+        "type": "centredOn",
+        "label": "The seam heart sits at the centre of Seamland",
+        "rule": "template",
+        "landmass": "seamland"
+      },
+      {
+        "id": "wanderer",
+        "type": "positions",
+        "label": "The Wanderer alternates between two positions",
+        "rule": "template",
+        "island": "wanderer",
+        "count": 2
+      },
+      {
+        "id": "nations",
+        "type": "separate",
+        "label": "The Reefholds and the Tidemarch are separate",
+        "rule": "template",
+        "ids": ["reefholds", "tidemarch"]
+      },
+      {
+        "id": "suns",
+        "type": "sunLonger",
+        "label": "The Greater Sun is in each sky longer than the Lesser",
+        "rule": "template",
+        "sun": "sun-a"
+      },
+      {
+        "id": "moons",
+        "type": "calendar",
+        "label": "Twelve months, three moons",
+        "rule": "template",
+        "months": 12,
+        "moons": 3
+      },
+      {
+        "id": "bridge",
+        "type": "bridgeInEveryRealm",
+        "label": "The Shoal Bridge is open water in both realms",
+        "rule": "template"
+      }
+    ]
+  },
+  "anchors": {
+    "format": 3,
+    "landmasses": [
+      {
+        "id": "northreach",
+        "realm": "meridian",
+        "role": "polar-band",
+        "required": true,
+        "rivers": false,
+        "edge": "north",
+        "anchor": {"depth": 58},
+        "polar": {"warp": 40, "wobble": 36, "amp": 24, "scale": 70, "estuaries": true},
+        "elevation": {"base": 0.05, "variation": 0.05, "scale": 200, "oct": 3, "fade": 10},
+        "climate": {
+          "rules": [
+            {"biome": "ice", "when": {"noise": {"scale": 90, "oct": 3, "gt": 0.2}}},
+            {"biome": "tundra", "when": {"noise": {"scale": 30, "oct": 3, "gt": -0.2}}},
+            {"biome": "taiga"}
+          ]
+        },
+        "labels": [
+          {
+            "id": "l-northreach",
+            "text": "NORTHERN REACH",
+            "at": {"type": "edge", "edge": "north", "inset": 26},
+            "class": "continent",
+            "size": 15,
+            "pri": 88,
+            "spacing": 0.4
+          }
+        ]
+      },
+      {
+        "id": "greatland",
+        "realm": "meridian",
+        "role": "supercontinent",
+        "required": true,
+        "fallback": true,
+        "anchor": {"x": 720, "y": 650, "rx": 450, "ry": 320, "bounds": [90, 250, 1320, 1050]},
+        "shape": {"preset": "supercontinent"},
+        "core": [{"at": [720, 650], "r": 60}],
+        "relief": {
+          "ranges": [
+            {
+              "count": 1,
+              "steps": [9, 12],
+              "stepLen": [55, 80],
+              "width": [40, 56],
+              "height": [0.56, 0.68],
+              "scale": [70, 110]
+            },
+            {
+              "count": [2, 3],
+              "steps": [4, 8],
+              "stepLen": [55, 80],
+              "width": [26, 42],
+              "height": [0.32, 0.52],
+              "scale": [70, 110]
+            }
+          ]
+        },
+        "climate": {
+          "arid": {"bearing": [0.62, 0.95], "reach": 320},
+          "wet": {"reach": 900, "near": 150},
+          "moisture": {
+            "base": 0.5,
+            "wet": 0.22,
+            "arid": -0.75,
+            "tune": 0.3,
+            "noise": [
+              {"scale": 360, "amp": 0.34, "off": [11, 0], "oct": 3},
+              {"scale": 55, "amp": 0.09, "off": [-3, 0], "oct": 3}
+            ]
+          },
+          "rules": [
+            {"biome": "high peaks", "when": {"elev": {"gt": 0.74}}},
+            {"biome": "mountains", "when": {"elev": {"gt": 0.48}}},
+            {
+              "biome": "dune sea",
+              "when": {
+                "arid": {"gt": 0.5},
+                "elev": {"lt": 0.4},
+                "noise": {"scale": 60, "oct": 2, "gt": -0.1},
+                "shore": {"gt": 18}
+              }
+            },
+            {"biome": "desert", "when": {"arid": {"gt": 0.5}, "elev": {"lt": 0.4}}},
+            {"biome": "forest", "when": {"elev": {"gt": 0.31}, "moist": {"gt": 0.62}}},
+            {"biome": "hills", "when": {"elev": {"gt": 0.31}}},
+            {"biome": "beach", "when": {"shore": {"lt": 7}, "noise": {"kind": "n2", "scale": 14, "gt": 0.15}}},
+            {"biome": "forest", "when": {"moist": {"gt": 0.6}}},
+            {"biome": "desert", "when": {"arid": {"gt": 0.25}}},
+            {"biome": "grazing belt"}
+          ]
+        },
+        "ports": [{"id": "greatland-port", "count": 5, "spacing": 200}],
+        "params": {"moisture": true},
+        "labels": [
+          {
+            "id": "l-greatland",
+            "text": "GREATLAND",
+            "at": {"type": "centroid", "dy": -26},
+            "class": "continent",
+            "size": 28,
+            "pri": 100,
+            "tilt": 0.25,
+            "spacing": 0.5,
+            "sub": {"text": "the supercontinent", "dy": 34, "size": 12, "pri": 99}
+          },
+          {
+            "id": "l-gl-dry",
+            "text": "dry coast",
+            "at": {"type": "biome-peak", "biomes": ["desert", "dune sea"], "radius": 70},
+            "class": "region",
+            "size": 12,
+            "pri": 66
+          },
+          {
+            "id": "l-gl-graze",
+            "text": "grazing belt",
+            "at": {"type": "biome-peak", "biomes": ["grazing belt"], "radius": 70},
+            "class": "region",
+            "size": 12,
+            "pri": 64
+          },
+          {
+            "id": "l-gl-range",
+            "text": "central range",
+            "at": {"type": "relief", "feature": "range", "index": 0, "t": 0.5, "dy": -4},
+            "class": "region",
+            "size": 11,
+            "pri": 58,
+            "minS": 1.1
+          }
+        ]
+      },
+      {
+        "id": "highland",
+        "realm": "meridian",
+        "role": "continent",
+        "required": true,
+        "anchor": {"x": 1620, "y": 420, "rx": 210, "ry": 150, "bounds": [1390, 240, 1910, 600]},
+        "shape": {"preset": "continent"},
+        "core": [{"at": [1620, 420], "r": 40}],
+        "relief": {
+          "basin": {
+            "at": 0.6,
+            "jitterX": 30,
+            "radius": [66, 80],
+            "damp": 0.55,
+            "shield": {"from": [150, 168], "to": [372, 390], "width": [26, 34], "height": [0.6, 0.72], "scale": 70}
+          }
+        },
+        "climate": {
+          "rules": [
+            {"biome": "high peaks", "when": {"elev": {"gt": 0.62}}},
+            {"biome": "mountains", "when": {"elev": {"gt": 0.42}}},
+            {"biome": "forest", "when": {"zone": "basin", "elev": {"gt": 0.28}}},
+            {"biome": "heartland", "when": {"zone": "basin"}},
+            {"biome": "beach", "when": {"shore": {"lt": 6}, "noise": {"kind": "n2", "scale": 12, "gt": 0.2}}},
+            {"biome": "hills", "when": {"zone": "divide-south", "elev": {"gt": 0.22}}},
+            {"biome": "heartland", "when": {"zone": "divide-south"}},
+            {"biome": "wildlands", "when": {"noise": {"scale": 120, "off": [5, 0], "oct": 3, "gt": 0.22}}},
+            {"biome": "open plains"}
+          ]
+        },
+        "ports": [{"id": "highland-port", "count": 3, "spacing": 140, "side": "north"}],
+        "labels": [
+          {
+            "id": "l-highland",
+            "text": "HIGHLAND",
+            "at": {"type": "upper", "fraction": 0.3},
+            "class": "continent",
+            "size": 20,
+            "pri": 96,
+            "tilt": 0.2,
+            "spacing": 0.45
+          }
+        ]
+      },
+      {
+        "id": "lowland",
+        "realm": "meridian",
+        "role": "continent",
+        "required": true,
+        "anchor": {"x": 1610, "y": 905, "rx": 220, "ry": 150, "bounds": [1380, 740, 1890, 1070]},
+        "shape": {"preset": "continent"},
+        "core": [{"at": [1610, 905], "r": 40}],
+        "relief": {
+          "ranges": [
+            {
+              "count": 2,
+              "steps": [4, 7],
+              "stepLen": [45, 70],
+              "width": [20, 30],
+              "height": [0.3, 0.45],
+              "scale": 60
+            }
+          ]
+        },
+        "climate": {
+          "rules": [
+            {"biome": "mountains", "when": {"elev": {"gt": 0.5}}},
+            {"biome": "beach", "when": {"shore": {"lt": 6}, "noise": {"kind": "n2", "scale": 12, "gt": 0.3}}},
+            {"biome": "pastoral hills", "when": {"elev": {"gt": 0.24}}},
+            {"biome": "farmland"}
+          ]
+        },
+        "ports": [{"id": "lowland-port", "count": 3, "spacing": 150}],
+        "labels": [
+          {
+            "id": "l-lowland",
+            "text": "LOWLAND",
+            "at": {"type": "centre", "dy": -10},
+            "class": "continent",
+            "size": 20,
+            "pri": 96,
+            "tilt": 0.2,
+            "spacing": 0.45
+          }
+        ]
+      },
+      {
+        "id": "shards",
+        "realm": "meridian",
+        "role": "fragments",
+        "required": true,
+        "rivers": false,
+        "anchor": {"x": 1480, "y": 665, "r": 64},
+        "core": [{"at": [1480, 665], "r": 8}],
+        "fragments": {"pieces": 20},
+        "climate": {
+          "rules": [
+            {"biome": "fracture cliffs", "when": {"elev": {"gt": 0.3}}},
+            {"biome": "beach", "when": {"shore": {"lt": 2.2}}},
+            {"biome": "forest", "when": {"noise": {"scale": 20, "oct": 2, "gt": 0.3}}},
+            {"biome": "fragment meadow"}
+          ]
+        },
+        "ports": [
+          {
+            "id": "shards-port",
+            "where": "anchor",
+            "radius": 120,
+            "label": "Shards free port (proposed)",
+            "noun": "free port"
+          }
+        ],
+        "labels": [
+          {
+            "id": "l-shards",
+            "text": "THE SHARDS",
+            "at": {"type": "anchor", "dx": 120, "dy": 5},
+            "class": "island",
+            "size": 13,
+            "pri": 92,
+            "spacing": 0.25
+          }
+        ]
+      },
+      {
+        "id": "seamland",
+        "realm": "umbra",
+        "role": "seam-continent",
+        "required": true,
+        "fallback": true,
+        "anchor": {"x": 1010, "halfSpanX": 680, "depth": 200},
+        "shape": {"preset": "seam"},
+        "core": [{"at": [1010, 40], "r": 40}, {"at": [1010, 1240], "r": 40}],
+        "relief": {
+          "ring": {"radius": [95, 120], "width": 24, "height": 0.5, "scale": 60, "sink": 0.08},
+          "ranges": [
+            {
+              "count": 3,
+              "start": {"type": "band", "x": [-0.8, 0.8], "y": [-70, 70]},
+              "steps": [4, 7],
+              "stepLen": 55,
+              "minInside": 50,
+              "width": [22, 34],
+              "height": [0.4, 0.6],
+              "scale": 80
+            }
+          ]
+        },
+        "climate": {
+          "rules": [
+            {"biome": "crystal ridge", "when": {"elev": {"gt": 0.5}}},
+            {"biome": "pale stone", "when": {"elev": {"gt": 0.36}}},
+            {"biome": "beach", "when": {"shore": {"lt": 6}, "noise": {"kind": "n2", "scale": 12, "gt": 0.25}}},
+            {
+              "biome": "violet forest",
+              "when": {"zone": "hollow", "noise": {"scale": 150, "off": [4, 0], "oct": 3, "gt": 0}}
+            },
+            {"biome": "heath", "when": {"zone": "hollow"}},
+            {"biome": "violet forest", "when": {"noise": {"scale": 150, "off": [4, 0], "oct": 3, "gt": 0.15}}},
+            {"biome": "heath"}
+          ]
+        },
+        "centre": {
+          "entity": "seamheart",
+          "glyph": "dragon",
+          "label": "Seam heart: the centre of Seamland, on the seam",
+          "caption": "Seam heart, on the seam"
+        },
+        "labels": [
+          {
+            "id": "l-seamN",
+            "text": "SEAMLAND",
+            "at": {"type": "anchor-x", "dx": -240, "y": 120},
+            "class": "continent tone",
+            "size": 22,
+            "pri": 100,
+            "spacing": 0.45,
+            "sub": {"text": "north edge, continuous with the south edge", "dy": 24, "size": 10.5, "pri": 97}
+          },
+          {
+            "id": "l-seamS",
+            "text": "SEAMLAND",
+            "at": {"type": "anchor-x", "dx": 260, "y": 1140},
+            "class": "continent tone",
+            "size": 22,
+            "pri": 100,
+            "spacing": 0.45,
+            "sub": {"text": "south edge, continuous with the north edge", "dy": 24, "size": 10.5, "pri": 97}
+          }
+        ]
+      },
+      {
+        "id": "reefholds",
+        "realm": "umbra",
+        "role": "archipelago-nation",
+        "hub": true,
+        "reserve": [[470, 520, 200]],
+        "zone": {"pad": 26, "colour": "#6fe0a0"},
+        "members": [
+          {"archetype": "high-main", "count": 1, "size": 44, "layout": {"type": "point", "at": [470, 520]}},
+          {
+            "archetype": "high",
+            "count": 5,
+            "size": [12, 22],
+            "layout": {"type": "scatter", "at": [470, 520], "spread": 120, "minGap": 62}
+          }
+        ],
+        "labels": [
+          {
+            "id": "l-reefholds",
+            "text": "THE REEFHOLDS",
+            "at": {"type": "zone", "dy": 12},
+            "class": "nation",
+            "size": 15,
+            "pri": 93,
+            "spacing": 0.3,
+            "sub": {"text": "stable drift region", "dy": 18, "size": 10.5, "pri": 90}
+          }
+        ]
+      },
+      {
+        "id": "tidemarch",
+        "realm": "umbra",
+        "role": "archipelago-nation",
+        "hub": true,
+        "reserve": [[1560, 560, 280]],
+        "zone": {"pad": 30, "colour": "#ffb36b"},
+        "members": [
+          {
+            "archetype": "ria",
+            "count": 7,
+            "size": [16, 28],
+            "layout": {"type": "scatter", "at": [1560, 560], "spread": 130, "minGap": 54}
+          }
+        ],
+        "labels": [
+          {
+            "id": "l-tidemarch",
+            "text": "THE TIDEMARCH",
+            "at": {"type": "zone", "dy": 12},
+            "class": "nation",
+            "size": 15,
+            "pri": 93,
+            "spacing": 0.3,
+            "sub": {"text": "stable drift region", "dy": 18, "size": 10.5, "pri": 90}
+          }
+        ]
+      },
+      {
+        "id": "wanderer",
+        "realm": "umbra",
+        "role": "alternating-island",
+        "archetype": "obsidian",
+        "size": 24,
+        "positions": [{"x": 880, "y": 430}, {"x": 1300, "y": 900}],
+        "reserve": [[880, 430, 90], [1300, 900, 90]],
+        "glyph": {"kind": "dragon", "label": "The Wanderer"},
+        "labels": [
+          {
+            "id": "l-wanderer",
+            "text": "The Wanderer, known position {letter}",
+            "at": {"type": "positions", "dy": 16},
+            "class": "feature red",
+            "size": 10.5,
+            "pri": 85
+          }
+        ]
+      },
+      {
+        "id": "driftfield",
+        "realm": "umbra",
+        "role": "frontier-family",
+        "members": [
+          {
+            "family": "atolls",
+            "archetype": "atoll",
+            "count": 5,
+            "size": [12, 26],
+            "reserve": [[1850, 800, 150]],
+            "zone": {"pad": 18, "colour": "#b9a0ff", "style": "faint"},
+            "drift": [9, 17],
+            "layout": {"type": "scatter", "at": [1850, 800], "spread": 110, "minGap": 48}
+          },
+          {
+            "family": "spires",
+            "archetype": "spire",
+            "count": 18,
+            "size": [2.5, 6.5],
+            "reserve": [[930, 780, 120]],
+            "zone": {"pad": 14, "colour": "#b9a0ff", "style": "faint"},
+            "drift": [9, 17],
+            "layout": {"type": "scatter", "at": [930, 780], "spread": 90, "minGap": 12}
+          },
+          {
+            "family": "phase isles",
+            "archetype": "high",
+            "count": 7,
+            "size": [16, 28],
+            "behaviour": "phase",
+            "glyph": {"kind": "pin", "layer": "unstable", "minS": 1.3, "label": "Unstable phase isle (generated)"},
+            "layout": {"type": "open-water", "area": {"x": [140, 1908], "y": [330, 950]}, "clearance": 70}
+          }
+        ],
+        "labels": [
+          {
+            "id": "l-atolls",
+            "text": "atoll field",
+            "at": {"type": "islands-south", "family": "atolls", "dy": 30},
+            "class": "region",
+            "size": 11,
+            "pri": 55
+          },
+          {
+            "id": "l-spires",
+            "text": "sea-stacks",
+            "at": {"type": "islands-south", "family": "spires", "dy": 30},
+            "class": "region",
+            "size": 11,
+            "pri": 55
+          }
+        ]
+      }
+    ],
+    "gates": [
+      {
+        "id": "gate-greatland",
+        "realm": "meridian",
+        "name": "Greatland Gate",
+        "near": [1270, 560],
+        "snap": {"type": "coast", "landmass": "greatland"}
+      },
+      {
+        "id": "gate-highland",
+        "realm": "meridian",
+        "name": "Highland Gate",
+        "near": [1570, 560],
+        "snap": {"type": "coast", "landmass": "highland"}
+      },
+      {
+        "id": "gate-reefholds",
+        "realm": "umbra",
+        "name": "Reefhold Gate",
+        "near": [560, 480],
+        "snap": {"type": "group", "group": "reefholds"}
+      }
+    ],
+    "nexus": [
+      {"realm": "meridian", "x": 1280, "y": 300, "r": 90},
+      {"realm": "umbra", "x": 720, "y": 650, "r": 105},
+      {"realm": "umbra", "x": 1420, "y": 360, "r": 90}
+    ],
+    "routes": [
+      {
+        "kind": "trade",
+        "realm": "meridian",
+        "label": "Greatland to Highland",
+        "from": {"type": "port", "rule": "greatland-port", "rank": {"by": "x", "dir": "desc", "n": 0}},
+        "to": {"type": "port", "rule": "highland-port", "index": 0}
+      },
+      {
+        "kind": "trade",
+        "realm": "meridian",
+        "label": "Greatland to Lowland",
+        "from": {"type": "port", "rule": "greatland-port", "rank": {"by": "y", "dir": "desc", "n": 0}},
+        "to": {"type": "port", "rule": "lowland-port", "index": 0}
+      },
+      {
+        "kind": "trade",
+        "realm": "meridian",
+        "label": "Shards free trade",
+        "from": {"type": "port", "id": "shards-port"},
+        "to": {"type": "port", "rule": "lowland-port", "index": 1}
+      },
+      {
+        "kind": "trade",
+        "realm": "umbra",
+        "label": "Reefholds to Tidemarch",
+        "from": {"type": "hub", "group": "reefholds"},
+        "to": {"type": "hub", "group": "tidemarch"}
+      },
+      {
+        "kind": "pirate",
+        "realm": "umbra",
+        "label": "Pirate run via Nexus",
+        "from": {"type": "hub", "group": "reefholds"},
+        "to": {"type": "nexus", "realm": "umbra", "index": 0}
+      },
+      {
+        "kind": "pirate",
+        "realm": "umbra",
+        "label": "Pirate run via Nexus",
+        "from": {"type": "nexus", "realm": "umbra", "index": 0},
+        "to": {"type": "hub", "group": "tidemarch"}
+      }
+    ],
+    "bridge": {
+      "entity": "shoalbridge",
+      "title": "Shoal Bridge",
+      "layer": "bridges",
+      "caption": "SHOAL BRIDGE",
+      "manifestations": ["reef forests", "caverns", "coral beds", "rotating islands"]
+    },
+    "journey": {
+      "from": "meridian",
+      "to": "umbra",
+      "gate": {
+        "rule": "gate",
+        "steps": [
+          "Sail to {gate} (proposed site).",
+          "Controlled crossing: customs and trade regulation.",
+          "Continue through the Tides from the same place."
+        ]
+      },
+      "bridge": {
+        "rule": "bridge",
+        "steps": [
+          "Reach the Shoal Bridge where it currently manifests ({topo}).",
+          "The same water exists in both realms.",
+          "Its state shifts with the moons and dormant suns."
+        ]
+      },
+      "nexus": {
+        "rule": "nexus",
+        "steps": [
+          "Hunt a tear in a tracked Nexus activity zone.",
+          "Violent and unpredictable; bypasses controlled routes.",
+          "Not safe for ordinary travellers."
+        ]
+      },
+      "barrier": {
+        "rule": "barrier",
+        "steps": [
+          "Take the long route around the world through ordinary geography.",
+          "A conceptual drawing of the long way round."
+        ]
+      }
+    },
+    "celestialDefaults": {
+      "suns": {
+        "sun-a": [
+          "meridian",
+          "meridian",
+          "meridian",
+          "meridian",
+          "meridian",
+          "dormant",
+          "umbra",
+          "umbra",
+          "umbra",
+          "umbra",
+          "umbra",
+          "dormant"
+        ],
+        "sun-b": [
+          "umbra",
+          "umbra",
+          "umbra",
+          "dormant",
+          "dormant",
+          "meridian",
+          "meridian",
+          "meridian",
+          "meridian",
+          "dormant",
+          "dormant",
+          "dormant"
+        ]
+      },
+      "moons": [
+        {"presence": "meridian", "illum": "full"},
+        {"presence": "umbra", "illum": "half"},
+        {"presence": "meridian", "illum": "crescent"}
+      ]
+    }
+  }
+}

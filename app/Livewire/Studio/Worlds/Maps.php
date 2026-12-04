@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Studio\Worlds;
 
+use App\Enums\AtlasTemplate;
 use App\Livewire\Concerns\OffersUndoArchive;
+use App\Livewire\Forms\Worlds\AtlasMapForm;
 use App\Livewire\Forms\Worlds\MapForm;
 use App\Models\World;
 use App\Models\WorldMap;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -26,6 +29,10 @@ class Maps extends Component
     public World $world;
 
     public MapForm $form;
+
+    public AtlasMapForm $atlasForm;
+
+    public bool $creatingAtlas = false;
 
     #[Url]
     public ?int $selected = null;
@@ -67,6 +74,27 @@ class Maps extends Component
             $this->form->fill([...$map->only(['title', 'unit', 'width_units', 'width_px', 'height_px', 'pins', 'journey', 'revision']), 'notes_md' => $map->notes_md ?? '']);
         }
         $this->editing = true;
+    }
+
+    public function newAtlas(): void
+    {
+        $this->authorize('update', $this->world);
+        $this->atlasForm->reset();
+        $this->resetValidation();
+        $this->creatingAtlas = true;
+    }
+
+    public function createAtlas()
+    {
+        $this->authorize('update', $this->world);
+        $fields = $this->atlasForm->fields();
+        $map = DB::transaction(function () use ($fields): WorldMap {
+            World::whereKey($this->world->id)->lockForUpdate()->firstOrFail();
+
+            return WorldMap::createAtlas($this->world, $fields['title'], $fields['template'], $fields['seed'], auth()->id());
+        });
+
+        return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
     public function addPin(float $x = 50, float $y = 50): void
@@ -117,9 +145,10 @@ class Maps extends Component
     {
         $this->authorize('update', $this->world);
         $fields = $this->form->fields();
+        $editingAtlas = $this->editingId && $this->world->maps()->findOrFail($this->editingId)->isAtlas();
         $newPath = null;
         try {
-            if ($this->form->image) {
+            if ($this->form->image && ! $editingAtlas) {
                 $newPath = $this->form->image->store('studio-maps', 'local');
                 if (! $newPath) {
                     throw new \RuntimeException('Map image could not be saved.');
@@ -144,6 +173,10 @@ class Maps extends Component
                     if (! in_array($key, $keys, true)) {
                         throw ValidationException::withMessages(['form.journey' => 'A journey stop was removed. Choose an existing pin.']);
                     }
+                }
+                if ($map?->isAtlas()) {
+                    // The atlas PNG sets the canvas size.
+                    $fields = Arr::except($fields, ['width_px', 'height_px']);
                 }
                 if ($map) {
                     $map->revise($fields, $this->form->revision, fn ($saved) => $saved->captureVersion(auth()->id()));
@@ -197,6 +230,6 @@ class Maps extends Component
         $retained = $this->editingId ? collect($this->world->maps()->find($this->editingId)?->pins ?? [])->pluck('entry_id')->filter()->all() : [];
         $locations = $this->world->entries()->withTrashed()->whereHas('type', fn ($query) => $query->where('key', 'location'))->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', $retained))->get();
 
-        return view('livewire.studio.worlds.maps', ['archivedCount' => $this->world->maps()->onlyTrashed()->count(), 'maps' => $maps, 'map' => $map, 'viewMap' => $viewMap, 'locations' => $locations]);
+        return view('livewire.studio.worlds.maps', ['archivedCount' => $this->world->maps()->onlyTrashed()->count(), 'maps' => $maps, 'map' => $map, 'viewMap' => $viewMap, 'locations' => $locations, 'editingAtlas' => $this->editingId && $this->world->maps()->find($this->editingId)?->isAtlas(), 'atlasTemplates' => AtlasTemplate::cases()]);
     }
 }

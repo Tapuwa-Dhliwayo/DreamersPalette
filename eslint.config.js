@@ -27,6 +27,12 @@ export default defineConfig([
     },
   },
   {
+    // The atlas engine predates the React UI: classic namespace modules whose callbacks keep
+    // positional parameters, linted for errors only.
+    files: ['resources/js/atlas/engine/**/*.js'],
+    rules: { 'no-unused-vars': 'off', 'no-empty': 'off', 'no-cond-assign': 'off' },
+  },
+  {
     // This module exports route configuration, not a component for Fast Refresh.
     files: ['resources/js/app/router.jsx'],
     rules: { 'react-refresh/only-export-components': 'off' },

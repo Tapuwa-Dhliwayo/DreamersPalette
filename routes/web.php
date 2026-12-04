@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Studio\AtlasMapController;
 use App\Http\Controllers\Studio\DownloadCompileController;
 use App\Http\Controllers\Studio\DraftMapImageController;
 use App\Http\Controllers\Studio\ExportDraftController;
@@ -44,6 +45,8 @@ Route::prefix('studio')->name('studio.')->middleware([PreventAuthenticationCachi
     Route::get('/worlds/{world}/calendars', Calendars::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.calendars');
     Route::get('/worlds/{world}/maps', Maps::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.maps');
     Route::get('/worlds/{world}/maps/{map}/image', MapImageController::class)->whereNumber(['world', 'map'])->middleware('can:worlds.view')->name('world.map.image');
+    Route::get('/worlds/{world}/maps/{map}/atlas', [AtlasMapController::class, 'show'])->whereNumber(['world', 'map'])->middleware('can:worlds.update')->name('world.map.atlas');
+    Route::post('/worlds/{world}/maps/{map}/atlas', [AtlasMapController::class, 'save'])->whereNumber(['world', 'map'])->middleware('can:worlds.update')->name('world.map.atlas.save');
     Route::get('/worlds/{world}/reasoning', Reasoning::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.reasoning');
     Route::get('/worlds/{world}/thinking', Thinking::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.thinking');
     Route::get('/worlds/{world}/develop', Development::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.develop');
