@@ -70,10 +70,13 @@
     const r = mapContainer.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   }
+  let pressedTarget = null;
   function onPointerDown(e) {
     if (e.target.closest(".map-ui")) {
       return;
     }
+    // pointer capture retargets the release to the map, so remember what was pressed
+    pressedTarget = e.target;
     mapContainer.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, pointerPosition(e));
     hasPointerMoved = false;
@@ -189,7 +192,7 @@
       return;
     }
     if (drag && !hasPointerMoved) {
-      const hit = interaction.pick(p[0], p[1], e.target);
+      const hit = interaction.pick(p[0], p[1], pressedTarget);
       interaction.select(hit);
     }
     drag = null;
@@ -351,6 +354,11 @@
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
+  // an exact name first, then names that start with the query, then the rest in index order
+  const rank = (item, q) => {
+    const name = normalise(item.name);
+    return name === q ? 0 : name.startsWith(q) ? 1 : 2;
+  };
   // Up to nine places whose name or older spelling contains the query.
   interaction.search = function (query) {
     const q = normalise(query.trim());
@@ -365,6 +373,7 @@
         return nameMatches || aliasMatches ? Object.assign({ viaAlias: aliasMatches }, item) : null;
       })
       .filter(Boolean)
+      .sort((a, b) => rank(a, q) - rank(b, q))
       .slice(0, 9);
   };
   // Switch to the place's realm, fly to it and select it.
@@ -386,7 +395,7 @@
       }
     }
     y = A9.render.mapY(realm, y);
-    A9.render.flyTo(x, y);
+    A9.render.flyTo(x, y, item.zoomRel && item.zoomRel * A9.render.fitS);
     A9.app.viewChanged();
     interaction.select({ key: item.key, title: item.name, ref: item.ref });
   };

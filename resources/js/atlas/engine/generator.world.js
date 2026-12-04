@@ -358,8 +358,83 @@
     }
   }
 
+  // Where a settlement stands: at a point, on an island of a group, or riding an aerial isle.
+  // Land settlements are pulled onto their landmass (`snap: "land"`) or to its coast
+  // (`snap: "coast"`) when the coordinates fall in water, so a regenerated coast never
+  // strands them; a settlement on an island group or aerial isle is not moved.
+  function settlementSite(world, def, spec) {
+    const at = spec.at;
+    if (Array.isArray(at)) {
+      return settlementSnap(world, def, spec, { x: at[0], y: at[1] });
+    }
+    if (at.aerial) {
+      const aerial = world.aerials.find((entry) => entry.id === at.aerial);
+      const isle = aerial && aerial.isles[at.isle || 0];
+      return isle && { aerial, isle, ...A9.sim.aerialPos(aerial, isle) };
+    }
+    const island = world.islands.filter((o) => o.group === at.group)[at.index || 0];
+    return island && settlementSnap(world, def, spec, { x: island.home.x + (at.dx || 0), y: island.home.y + (at.dy || 0) });
+  }
+  function settlementSnap(world, def, spec, site) {
+    const surface = generator.SURFACE_ROLES.includes(def.role);
+    const snap = spec.snap || (surface && Array.isArray(spec.at) ? "land" : "none");
+    if (snap === "none") {
+      return site;
+    }
+    if (!surface) {
+      throw new Error("Settlement " + spec.id + " can only snap to a landmass that draws land");
+    }
+    const R = world[def.realm];
+    const index = landmassIndex(R, def.id);
+    switch (snap) {
+      case "land": {
+        const here = generator.sampleGrid(R.grid, site.x, site.y);
+        if (here && here.F > 0 && here.id === index) {
+          return site;
+        }
+        return generator.nearestCoast(R.grid, site.x, site.y, index, 320) || site;
+      }
+      case "coast":
+        return generator.nearestCoast(R.grid, site.x, site.y, index, 320) || site;
+      default:
+        throw new Error("Unknown settlement snap: " + snap);
+    }
+  }
+  function settlementsOf(world, def) {
+    return (def.settlements || [])
+      .map((spec) => {
+        const site = settlementSite(world, def, spec);
+        return site && { ...spec, entity: spec.entity || spec.id, realm: def.realm, landmass: def.id, ...site };
+      })
+      .filter(Boolean);
+  }
+
+  // An entrance joins sites in different realms; each end is drawn in its own realm. An end is
+  // a settlement (`settlement`) or a point/island of a landmass (`landmass`, `at`, `snap`), and
+  // names the rules entity it belongs to (`site`) so that site's inspector can list the entrance.
+  function entranceEnd(world, f, end) {
+    if (end.settlement) {
+      const place = f.settlements.find((entry) => entry.id === end.settlement);
+      if (!place) {
+        throw new Error("An entrance names a settlement that is not placed: " + end.settlement);
+      }
+      return { realm: place.realm, x: place.x, y: place.y, site: end.site || place.entity };
+    }
+    const def = A9.anchors.landmass(end.landmass);
+    if (!def) {
+      throw new Error("An entrance names an unknown landmass: " + end.landmass);
+    }
+    const site = settlementSite(world, def, { id: end.landmass, at: end.at, snap: end.snap });
+    if (!site) {
+      throw new Error("An entrance end could not be placed on " + end.landmass);
+    }
+    return { realm: def.realm, x: site.x, y: site.y, site: end.site || end.landmass };
+  }
+
   generator.features = function (state, world) {
     const f = {
+      settlements: [],
+      entrances: [],
       ports: [],
       gates: [],
       outposts: [],
@@ -394,6 +469,14 @@
         }),
       );
     });
+
+    A9.anchors.landmasses.forEach((def) => f.settlements.push(...settlementsOf(world, def)));
+
+    f.entrances = (A9.anchors.entrances || []).map((spec) => ({
+      id: spec.id,
+      entity: spec.entity || spec.id,
+      ends: spec.ends.map((end) => entranceEnd(world, f, end)),
+    }));
 
     // gates: proposed sites, snapped to a landmass's coast or pulled toward an island group
     (A9.anchors.gates || []).forEach((g) => {
@@ -463,6 +546,7 @@
           realm: route.realm,
           pts: lane.pts,
           label: route.label,
+          entity: route.entity,
           wraps: lane.wraps,
           from: a.id,
           to: b.id,

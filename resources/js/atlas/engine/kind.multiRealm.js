@@ -196,6 +196,20 @@
     const add = (key, name, realm, x, y, extra) =>
       list.push({ key, name, realm, x, y, ...(extra || {}) });
     A9.anchors.landmasses.forEach((def) => searchLandmass(world, def, add));
+    world.features.settlements.forEach((place) => {
+      const where = place.aerial ? { dyn: () => A9.sim.aerialPos(place.aerial, place.isle) } : {};
+      add(place.entity, entityName(place.entity, place.id), place.realm, place.x, place.y, where);
+      (place.landmarks || []).forEach((landmark) =>
+        add(
+          landmark,
+          entityName(landmark, landmark) + " (" + entityName(place.entity, place.id) + ")",
+          place.realm,
+          place.x,
+          place.y,
+          { ...where, zoomRel: A9.LANDMARK_ZOOM + 0.5 },
+        ),
+      );
+    });
     world.aerials.forEach((aerial) => {
       const isle = aerial.isles[0];
       if (isle) {
@@ -212,15 +226,69 @@
         dyn: () => A9.sim.bridge(),
       });
     }
-    Object.entries(A9.rules.entities).forEach(([key, entity]) => {
-      if (entity.search && medium) {
-        add(key, entity.search.name || entity.name, medium.id, W / 2, H / 2);
-      }
-    });
+    Object.entries(A9.rules.entities).forEach(([key, entity]) => searchEntity(world, key, entity, add));
+    searchRoutes(world, add);
+    searchEntrances(world, add);
     world.medium.vortices.forEach((v, i) =>
       add("vortex", "Standing vortex " + (i + 1), mediumId(), v.x, v.y),
     );
+    searchLabelled(list);
     return list;
+  }
+  // An entity says where to find it when the map draws it nowhere else: `search.at` "centre" of
+  // the medium, a point `[x, y]` in `search.realm`, or the `search.seat` settlement it is
+  // governed from.
+  function searchEntity(world, key, entity, add) {
+    const spec = entity.search;
+    if (!spec) {
+      return;
+    }
+    const name = spec.name || entity.name;
+    if (spec.seat) {
+      const place = world.features.settlements.find((entry) => entry.id === spec.seat);
+      place && add(key, name, place.realm, place.x, place.y);
+      return;
+    }
+    if (Array.isArray(spec.at)) {
+      add(key, name, spec.realm, spec.at[0], spec.at[1]);
+      return;
+    }
+    const medium = A9.realms.medium();
+    medium && add(key, name, medium.id, W / 2, H / 2);
+  }
+  // a route is found by the middle of its line
+  function searchRoutes(world, add) {
+    const found = new Set();
+    Object.values(world.features.routes).forEach((routes) =>
+      routes.forEach((route) => {
+        const key = route.entity;
+        const middle = route.pts[Math.floor(route.pts.length / 2)];
+        if (!key || !middle || found.has(key)) {
+          return;
+        }
+        found.add(key);
+        add(key, entityName(key, route.label), route.realm, middle[0], middle[1]);
+      }),
+    );
+  }
+  function searchEntrances(world, add) {
+    world.features.entrances.forEach((entrance) => {
+      const end = entrance.ends[0];
+      add(entrance.entity, entityName(entrance.entity, entrance.id), end.realm, end.x, end.y);
+    });
+  }
+  // everything the map prints a rules name for is a place: whatever the specific searches missed
+  // is found at its label
+  function searchLabelled(list) {
+    const found = new Set(list.map((item) => item.key + "|" + item.realm));
+    A9.labels.all().forEach((label) => {
+      const mark = label.key + "|" + label.realm;
+      if (!label.key || label.dyn || !A9.rules.entities[label.key] || !A9.realms.has(label.realm) || found.has(mark)) {
+        return;
+      }
+      found.add(mark);
+      list.push({ key: label.key, name: entityName(label.key, label.text), realm: label.realm, x: label.x, y: label.y });
+    });
   }
   function searchLandmass(world, def, add) {
     const aliases = (A9.rules.entities[def.id] || {}).aliases;
@@ -365,6 +433,24 @@
     }
     return facts;
   }
+  // the entrances an entity is, or is a site of, as sentences for the inspector
+  function entranceLinks(world, key) {
+    const realmName = (realm) => (A9.rules.realms[realm] || {}).name || realm;
+    const endText = (end) =>
+      entityName(end.site, end.site) + ", " + realmName(end.realm) + " " + gridRef(end.x, end.y);
+    const out = [];
+    world.features.entrances.forEach((entrance) => {
+      const name = entityName(entrance.entity, entrance.id);
+      if (entrance.entity === key) {
+        out.push("Joins " + entrance.ends.map(endText).join(" and "));
+        return;
+      }
+      const here = entrance.ends.filter((end) => end.site === key);
+      const there = entrance.ends.filter((end) => end.site !== key);
+      here.length && out.push(name + " leads to " + (there.map(endText).join(" and ") || "the same site"));
+    });
+    return out;
+  }
   function inspect(hit, world) {
     const def = definitionOf(hit.key);
     const entity = A9.rules.entities[hit.key] || {};
@@ -396,6 +482,7 @@
     }
     return {
       type: entity.type || hit.sub || "",
+      entrances: entranceLinks(world, hit.key),
       details,
       region: regionOf(hit.key),
       tunable: tunableOf(regionOf(hit.key) || hit.key),

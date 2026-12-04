@@ -13,6 +13,8 @@
  *   volcanic, active   influence of volcano belts and of active cones {gt, lt}
  *   zone               a named region of the landmass, or a list of them
  *   centre {lt}        distance from an island's centre, as a fraction of its size
+ *   area {at, rx, ry, wobble?}   an elliptical stretch of the map, in map units (or a list
+ *                      of them: any one holds); its edge is roughened by `wobble` units
  *
  * Zones: terrace (plateau terraces), basin (a shielded basin), divide-north and
  * divide-south (either side of a basin's divide), crater (a caldera floor), hollow
@@ -211,6 +213,18 @@
         return (x, y) => inRange(fields.active(x, y), value);
       case "centre":
         return (x, y) => inRange(Math.hypot(x, y) / L.size, value);
+      case "area": {
+        const nT = L.nT;
+        const areas = asList(value);
+        return (x, y) =>
+          areas.some((area) => {
+            const wobble = area.wobble === undefined ? 24 : area.wobble;
+            const along = (x - area.at[0]) / area.rx,
+              across = (y - area.at[1]) / area.ry;
+            const edge = wobble ? (wobble * nT.fbm(x / 90, y / 90, 2)) / Math.min(area.rx, area.ry) : 0;
+            return Math.hypot(along, across) + edge < 1;
+          });
+      }
       case "zone": {
         const tests = asList(value).map((name) => zoneTest(L, name));
         return (x, y) => tests.every((test) => test(x, y));

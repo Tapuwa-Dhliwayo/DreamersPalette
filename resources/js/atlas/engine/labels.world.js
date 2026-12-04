@@ -147,7 +147,7 @@
     (def.labels || []).forEach((spec) => {
       const base = {
         id: spec.id,
-        key: def.id,
+        key: spec.entity || def.id,
         cls: classOf(spec.class, realm),
         size: spec.size,
         pri: spec.pri,
@@ -275,6 +275,8 @@
     );
     outpostSymbols(features.outposts, api);
     features.markers.forEach((marker) => markerSymbols(marker, api));
+    settlementSymbols(features.settlements, api);
+    entranceSymbols(features.entrances, api);
     features.volcanoes.forEach((volcano) =>
       api.glyph({
         id: volcano.id,
@@ -289,6 +291,113 @@
           (volcano.caldera ? "Caldera" : "Volcano") + (volcano.active ? " · active" : "") + " (generated)",
       }),
     );
+  }
+
+  // What each kind of settlement draws as: its glyph, the zoom from which it shows (so the
+  // whole map is not a field of symbols at the overview) and its label priority. A capital
+  // shows at every zoom. Landmarks listed on a settlement are labels at a high zoom only.
+  const SETTLEMENT_STYLE = {
+    capital: { glyph: "star", minS: 0, pri: 82 },
+    city: { glyph: "city", minS: 1.1, pri: 66 },
+    town: { glyph: "town", minS: 1.6, pri: 56 },
+    port: { glyph: "port", minS: 1.4, pri: 60 },
+    fortress: { glyph: "fort", minS: 1.4, pri: 58 },
+    sanctuary: { glyph: "sanctuary", minS: 1.4, pri: 58 },
+    "sky-city": { glyph: "skycity", minS: 0.9, pri: 70 },
+    "underground-city": { glyph: "undercity", minS: 0.9, pri: 70 },
+    tribal: { glyph: "tribal", minS: 1.5, pri: 54 },
+    ruin: { glyph: "ruin", minS: 1.6, pri: 50 },
+  };
+  const LANDMARK_ZOOM = 3;
+  A9.settlementStyle = (kind) => {
+    const style = SETTLEMENT_STYLE[kind];
+    if (!style) {
+      throw new Error("Unknown settlement kind: " + kind);
+    }
+    return style;
+  };
+  A9.LANDMARK_ZOOM = LANDMARK_ZOOM;
+
+  function settlementSymbols(settlements, api) {
+    settlements.forEach((place) => {
+      const style = A9.settlementStyle(place.kind);
+      const name = (A9.rules.entities[place.entity] || {}).name || place.id;
+      const minS = place.minS === undefined ? style.minS : place.minS;
+      const where = place.aerial ? { dyn: () => A9.sim.aerialPos(place.aerial, place.isle) } : {};
+      api.glyph({
+        id: "g-" + place.id,
+        kind: style.glyph,
+        key: place.entity,
+        x: place.x,
+        y: place.y,
+        realm: place.realm,
+        minS: minS,
+        label: name,
+        ...where,
+      });
+      api.add({
+        id: "l-" + place.id,
+        text: name,
+        key: place.entity,
+        x: place.x,
+        y: place.y,
+        cls: "lbl-settlement" + (place.kind === "capital" ? " lbl-strong" : ""),
+        size: place.kind === "capital" ? 11.5 : 10,
+        pri: place.pri || style.pri,
+        realm: place.realm,
+        minS: minS,
+        offsets: [[0, 15], [0, -15], [44, 0], [-44, 0]],
+        ...where,
+      });
+      (place.landmarks || []).forEach((landmark, i) =>
+        api.add({
+          id: "l-" + place.id + "-" + landmark,
+          text: (A9.rules.entities[landmark] || {}).name || landmark,
+          key: landmark,
+          x: place.x,
+          y: place.y,
+          cls: "lbl-landmark",
+          size: 9.5,
+          pri: 40,
+          realm: place.realm,
+          minS: LANDMARK_ZOOM,
+          offsets: [[0, 28 + i * 13], [0, -(28 + i * 13)]],
+          ...where,
+        }),
+      );
+    });
+  }
+
+  // Each end of an entrance is a glyph in its own realm, all sharing the entrance's entity.
+  function entranceSymbols(entrances, api) {
+    entrances.forEach((entrance) => {
+      const name = (A9.rules.entities[entrance.entity] || {}).name || entrance.id;
+      entrance.ends.forEach((end, i) => {
+        api.glyph({
+          id: "g-" + entrance.id + "-" + i,
+          kind: "entrance",
+          key: entrance.entity,
+          x: end.x,
+          y: end.y,
+          realm: end.realm,
+          minS: 1.4,
+          label: name,
+        });
+        api.add({
+          id: "l-" + entrance.id + "-" + i,
+          text: name,
+          key: entrance.entity,
+          x: end.x,
+          y: end.y,
+          cls: "lbl-landmark",
+          size: 9.5,
+          pri: 44,
+          realm: end.realm,
+          minS: 2.2,
+          offsets: [[0, 15], [0, -15]],
+        });
+      });
+    });
   }
 
   function outpostSymbols(outposts, api) {

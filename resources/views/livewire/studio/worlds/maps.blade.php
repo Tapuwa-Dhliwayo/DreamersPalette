@@ -16,6 +16,7 @@
             <button class="development-browse-toggle" @click="browse = true"><flux:icon.bars-3 variant="micro" />{{ $atlasView ? 'Browse atlas' : 'Browse maps' }}</button><p role="status">{{ $notice }}</p>
             @error('conflict')<p class="studio-alert">{{ $message }}</p>
             @enderror
+            @if($atlasView)<livewire:studio.worlds.atlas-geography :world="$world" :map-id="$map?->id" :key="'atlas-geography-'.($map?->id ?? 'none')" />@endif
             @if($map)
             <div class="world-entry-heading"><h1>{{ $viewMap->title }}</h1><div class="studio-heading-actions">@can('update', $world)@if(!$map->trashed())<flux:button icon="pencil-square" wire:click="edit({{ $map->id }})">Edit map</flux:button>@if($map->isAtlas() && !$version)<flux:button icon="map" variant="primary" :href="route('studio.world.map.atlas', ['world' => $world, 'map' => $map->id])">Open atlas</flux:button>@endif
             
@@ -69,7 +70,7 @@
             <x-studio.markdown :text="$viewMap->notes_md ?? ''" />
             
 @else
-@if($atlasView)<x-studio.empty-state icon="globe-alt" title="Atlas" as="h1">Generate a planet, planetary system, city or multi-realm world from a template and a seed.<x-slot:action>@can('update', $world)<flux:button icon="globe-alt" variant="primary" wire:click="newAtlas">New generated map</flux:button>@endcan</x-slot:action></x-studio.empty-state>@else<x-studio.empty-state icon="map" title="Maps" as="h1">Add an image map to place locations and trace a journey, or generate a planet, system, city or multi-realm map from a template.<x-slot:action>@can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan</x-slot:action></x-studio.empty-state>@endif
+@if($atlasView)<x-studio.empty-state icon="globe-alt" title="Atlas" as="h1">Read the world's records, then generate a map of its geography. A planet, system, city or multi-realm map can also start from a template.<x-slot:action>@can('update', $world)<flux:button icon="globe-alt" wire:click="newAtlas">Map from a template</flux:button>@endcan</x-slot:action></x-studio.empty-state>@else<x-studio.empty-state icon="map" title="Maps" as="h1">Add an image map to place locations and trace a journey, or generate a planet, system, city or multi-realm map from a template.<x-slot:action>@can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan</x-slot:action></x-studio.empty-state>@endif
             
 @endif
 

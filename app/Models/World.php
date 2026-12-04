@@ -92,6 +92,11 @@ class World extends Model
         return $this->maps()->where('kind', MapKind::Atlas);
     }
 
+    public function geographyRecords(): HasMany
+    {
+        return $this->hasMany(WorldGeographyRecord::class);
+    }
+
     public function entries(): HasMany
     {
         return $this->hasMany(WorldEntry::class)->orderBy('name');

@@ -651,6 +651,20 @@
         r *= Rc.range(0.68, 0.82);
       }
     }
+    // land bridges: capsules of land added to the skeleton after every random draw (so a
+    // continent without them is unchanged). A gulf that would cut through one is dropped.
+    (cfg.bridges || []).forEach((bridge) => {
+      const reach = bridge.width / 2;
+      segs.cap(bridge.from[0], bridge.from[1], reach, bridge.to[0], bridge.to[1], reach);
+      for (let k = cuts.length - 4; k >= 0; k -= 4) {
+        const gap =
+          polyDist(cuts[k], cuts[k + 1], [bridge.from[0], bridge.from[1], bridge.to[0], bridge.to[1]]) -
+          cuts[k + 2];
+        if (gap < reach) {
+          cuts.splice(k, 4);
+        }
+      }
+    });
     const L = new Landmass({
       id: id,
       realm: realm,

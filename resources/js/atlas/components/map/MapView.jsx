@@ -10,6 +10,7 @@ import BottomStrip from "../shell/BottomStrip.jsx";
 import GeneratePanel from "../panels/GeneratePanel.jsx";
 import LayersPanel from "../panels/LayersPanel.jsx";
 import SkyPanel from "../panels/SkyPanel.jsx";
+import OrbitalSkyPanel from "../panels/OrbitalSkyPanel.jsx";
 import EventsPanel from "../panels/EventsPanel.jsx";
 import KeyPanel from "../panels/KeyPanel.jsx";
 import Inspector from "./Inspector.jsx";
@@ -56,7 +57,7 @@ export default function MapView({ backUrl, initialState, onSave }) {
   );
 
   const panel = openPanel && app.state && PANELS[openPanel];
-  const PanelContent = panel && panel[1];
+  const PanelContent = panel && (openPanel === "sky" && world.sky ? OrbitalSkyPanel : panel[1]);
 
   return (
     <div className="map-wrap" id="mapWrap" ref={containerRef}>

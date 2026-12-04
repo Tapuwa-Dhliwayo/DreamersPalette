@@ -39,6 +39,53 @@ export default function Inspector() {
   );
 }
 
+// An encyclopedia entry opens in its own tab so unsaved map edits survive; an entry this
+// world does not have (or has archived) is plain text.
+function EntryLink({ id, children }) {
+  const links = useAtlas().links;
+  if (!links || !links.entries[id]) {
+    return <>{children}</>;
+  }
+  return (
+    <a
+      className="entry-link"
+      href={links.entryUrl.replace("__ID__", id)}
+      target="_blank"
+      rel="noopener"
+    >
+      {children} <span aria-hidden="true">↗</span>
+    </a>
+  );
+}
+
+// Relationships of the world's entries that touch this entry, read-only.
+function Connections({ entryId }) {
+  const links = useAtlas().links;
+  const mine = entryId && links ? links.relationships.filter((r) => r.source.id === entryId || r.target.id === entryId) : [];
+  if (!mine.length) {
+    return null;
+  }
+  return (
+    <div className="insp-sec">
+      <div className="sec-t">Connections</div>
+      <ul className="facts">
+        {mine.map((relationship) => {
+          const other = relationship.source.id === entryId ? relationship.target : relationship.source;
+          return (
+            <li key={relationship.id}>
+              {relationship.label}
+              {relationship.mutual ? " (mutual)" : ""}
+              {" — "}
+              {other.id ? <EntryLink id={other.id}>{other.name}</EntryLink> : other.name}
+              {relationship.period ? ", " + relationship.period : ""}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function InspectorBody({ hit }) {
   const app = useAtlas();
   // each kind describes its own selections
@@ -61,6 +108,11 @@ function InspectorBody({ hit }) {
       : []
   ).concat(described.details);
   const region = described.region;
+  // entities kept inside this one (a settlement's landmarks) and the one this sits in
+  const all = A9.rules.entities;
+  const children = Object.entries(all).filter(([, child]) => child.parent === hit.key);
+  const parent = entity.parent && all[entity.parent];
+  const polity = entity.polity && all[entity.polity];
 
   return (
     <>
@@ -74,6 +126,17 @@ function InspectorBody({ hit }) {
           )}
         </div>
       </div>
+      {entity.entryId && (
+        <p className="alias">
+          <EntryLink id={entity.entryId}>Encyclopedia entry {entity.entryId}</EntryLink>
+        </p>
+      )}
+      {polity && (
+        <p className="alias">
+          Part of{" "}
+          {polity.entryId ? <EntryLink id={polity.entryId}>{polity.name}</EntryLink> : polity.name}
+        </p>
+      )}
       {entity.aliases && (
         <p className="alias">
           Also written: {entity.aliases.join(", ")} (older spelling, kept as an import alias)
@@ -89,6 +152,40 @@ function InspectorBody({ hit }) {
           </ul>
         </div>
       )}
+      {parent && entity.parent !== entity.polity && <p className="alias">Within {parent.name}</p>}
+      {children.length > 0 && (
+        <div className="insp-sec">
+          <div className="sec-t">Within {entity.name}</div>
+          <ul className="facts">
+            {children.map(([key, child]) => (
+              <li key={key}>
+                <b>{child.name}</b>
+                {child.entryId ? (
+                  <>
+                    {" ("}
+                    <EntryLink id={child.entryId}>entry {child.entryId}</EntryLink>
+                    {")"}
+                  </>
+                ) : (
+                  ""
+                )}
+                {child.facts && child.facts[0] ? " — " + child.facts[0] : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {described.entrances && described.entrances.length > 0 && (
+        <div className="insp-sec">
+          <div className="sec-t">Entrances</div>
+          <ul className="facts">
+            {described.entrances.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Connections entryId={entity.entryId} />
       {generated.length > 0 && (
         <div className="insp-sec">
           <div className="sec-t">

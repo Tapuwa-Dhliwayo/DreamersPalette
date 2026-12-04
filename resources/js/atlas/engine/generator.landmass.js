@@ -9,8 +9,11 @@
  *   seam-continent              one continent that wraps across the top and bottom edges
  * Island families, landmarks and aerial isles are built in generator.islands.js.
  *
+ * A continent may list `bridges: [{from: [x, y], to: [x, y], width}]`: narrow necks of its own land
+ * that reach toward another landmass.
+ *
  * Shape is data (`shape`: a named preset plus overrides), relief is data (`relief`:
- * mountain ranges, plateaus, a shielded basin, volcano belts, a ring of ridges) and
+ * mountain ranges, hand-placed ridges, plateaus, a shielded basin, volcano belts, a ring of ridges) and
  * biomes are data (`climate`, see generator.climate.js). Nothing here names a world. */
 (function (A9) {
   "use strict";
@@ -349,10 +352,42 @@
     L.vgrid = { x0: bb[0], y0: bb[1], cell: cell, w: gw, h: gh, v: influence, a: active };
   }
 
+  // Hand-placed ridges: each is a polyline of map points with its own width and height.
+  function buildRidges(L, ridges) {
+    const rel = L.params.relief;
+    return ridges.map((ridge) =>
+      mkRange(ridge.path, ridge.width, ridge.height * rel, ridge.scale || 70),
+    );
+  }
+
+  // Seas inside a continent: elliptical water bodies carved out of the landmass's field.
+  // The shore is roughened by noise from the landmass's own seed, so a regeneration moves it.
+  function carveInlandSeas(L, seas) {
+    const baseField = L.F;
+    const noise = L.nC;
+    L.F = function (x, y, oct) {
+      let f = baseField.call(this, x, y, oct);
+      for (let k = 0; k < seas.length; k++) {
+        const sea = seas[k];
+        const roughness = 1 + sea.shore * noise.fbm(x / 70 + k * 7, y / 70, 2);
+        const e = Math.hypot((x - sea.at[0]) / sea.rx, (y - sea.at[1]) / sea.ry) * roughness;
+        const water = (e - 1) * Math.min(sea.rx, sea.ry);
+        if (water < f) {
+          f = water;
+        }
+      }
+      return f;
+    };
+    L.inlandSeas = seas;
+  }
+
   function applyRelief(L, relief) {
     L.ranges = [];
     if (relief.ranges) {
       L.ranges = buildRanges(L, relief.ranges);
+    }
+    if (relief.ridges) {
+      L.ranges = L.ranges.concat(buildRidges(L, relief.ridges));
     }
     if (relief.plateaus) {
       L.plateaus = buildPlateaus(L, relief.plateaus);
@@ -391,13 +426,19 @@
     const L = buildContinent(
       state,
       def.id,
-      resolveShape(def.shape, def.role),
+      Object.assign(resolveShape(def.shape, def.role), { bridges: def.bridges }),
       A9.anchors.get(state, def.id),
       def.realm,
     );
     L.role = def.role;
     applyRelief(L, def.relief || {});
     applyClimate(L, def.climate);
+    if (def.inlandSeas) {
+      carveInlandSeas(
+        L,
+        def.inlandSeas.map((sea) => ({ shore: 0.12, ...sea })),
+      );
+    }
     return L;
   }
 

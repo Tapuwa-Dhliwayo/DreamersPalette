@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import "./atlas.css";
 import "./shell.css";
-import {
+import A9, {
   atlas,
   atlasPersistence,
   atlasState,
@@ -14,7 +14,7 @@ import App from "./App.jsx";
 // One atlas per document. DreamersPalette owns the map, its access and its revisions.
 export function mountAtlas(
   root,
-  { definition, state, revision, save, backUrl, needsFirstSave = state === null },
+  { definition, state, revision, save, backUrl, links = null, focusEntryId = 0, needsFirstSave = state === null },
 ) {
   if (atlas.definition) {
     throw new Error("Dispose of the open atlas before mounting another map in this document.");
@@ -47,11 +47,28 @@ export function mountAtlas(
     throw new Error(`The saved map could not be opened. ${problems[0]}.`);
   }
   openWorld(world);
+  // entry links and relationships belong to the host, not to the saved definition
+  atlas.links = links;
 
   const snapshot = (mapState) => JSON.stringify(atlasPersistence.snapshotForStorage(mapState));
   let savedSnapshot = snapshot(initialState);
   let mustSave = needsFirstSave;
   let currentRevision = revision;
+  const stopInitialFocus = A9.on("built", () => {
+    stopInitialFocus();
+    if (!Number.isSafeInteger(focusEntryId) || focusEntryId < 1) {
+      return;
+    }
+    const matches = A9.ix.index().filter(
+      ({ key }) => Number(A9.rules.entities[key]?.entryId) === focusEntryId,
+    );
+    const name = links?.entries?.[focusEntryId];
+    const match = matches.find((item) => A9.rules.entities[item.key]?.name === name) ?? matches[0];
+    if (match) {
+      atlas.goToSearchResult(match);
+      savedSnapshot = snapshot(atlas.state);
+    }
+  });
 
   const warnAboutUnsavedEdits = (event) => {
     if (atlas.state && snapshot(atlas.state) !== savedSnapshot) {
@@ -93,7 +110,9 @@ export function mountAtlas(
     }
     disposed = true;
     window.removeEventListener("beforeunload", warnAboutUnsavedEdits);
+    stopInitialFocus();
     editor.unmount();
     openWorld(null);
+    atlas.links = null;
   };
 }

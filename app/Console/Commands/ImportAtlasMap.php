@@ -60,12 +60,33 @@ class ImportAtlasMap extends Command
         return $definition;
     }
 
-    /** A light check that a multi-realm definition has the parts the engine cannot open without. */
+    /** A light check that a definition has the parts the engine cannot open without. */
     private function checkShape(array $definition, string $name): void
     {
-        if (($definition['kind'] ?? null) !== 'multi-realm') {
-            return;
+        match ($definition['kind'] ?? null) {
+            'multi-realm' => $this->checkMultiRealmShape($definition, $name),
+            'system' => $this->checkSystemShape($definition, $name),
+            default => null,
+        };
+    }
+
+    private function checkSystemShape(array $definition, string $name): void
+    {
+        $bodies = $definition['system']['bodies'] ?? [];
+        $problem = match (true) {
+            blank($definition['seed'] ?? null) => 'it needs a seed',
+            empty($definition['views']) => 'it needs a view',
+            collect($bodies)->contains(fn ($body) => blank($body['name'] ?? null)) => 'every named body needs a name',
+            collect($bodies)->pluck('id')->filter()->duplicates()->isNotEmpty() => 'body ids must be distinct',
+            default => null,
+        };
+        if ($problem) {
+            throw new \RuntimeException("The packaged definition {$name} cannot be opened: {$problem}.");
         }
+    }
+
+    private function checkMultiRealmShape(array $definition, string $name): void
+    {
         $realms = collect($definition['realms'] ?? [])->pluck('id')->filter()->values();
         $landmasses = $definition['anchors']['landmasses'] ?? [];
         $problem = match (true) {

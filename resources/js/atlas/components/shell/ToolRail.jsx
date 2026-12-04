@@ -50,7 +50,7 @@ export default function ToolRail({ openPanel, onTogglePanel, onClosePanel }) {
   const panels = [
     { id: "generate", label: "Generate", icon: Dices },
     { id: "layers", label: "Layers", icon: Layers },
-    world.calendar && { id: "sky", label: "Sky", icon: Moon },
+    (world.calendar || world.sky) && { id: "sky", label: "Sky", icon: Moon },
     world.events && world.events.length > 0 && { id: "events", label: "Events", icon: Zap },
     { id: "key", label: "Key", icon: BookOpen },
   ].filter(Boolean);

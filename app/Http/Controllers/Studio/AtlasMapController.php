@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Studio\SaveAtlasMapRequest;
 use App\Models\World;
 use App\Models\WorldMap;
+use App\Models\WorldRelationship;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class AtlasMapController extends Controller
                 'title' => $atlas->title, 'definition' => $atlas->atlas_definition, 'state' => $atlas->atlas_state, 'revision' => $atlas->revision, 'needsFirstSave' => ! $atlas->image_path,
                 'saveUrl' => route('studio.world.map.atlas.save', [$world, $atlas->id]),
                 'backUrl' => route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]),
+                'links' => $this->links($world, $atlas->atlas_definition),
             ],
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -43,6 +45,46 @@ class AtlasMapController extends Controller
         });
 
         return response()->json(['revision' => $revision])->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * What the map's entry ids mean in this world: which entries exist, where they open and how
+     * the world relates them. Read fresh on every open, never stored in the map definition.
+     */
+    private function links(World $world, array $definition): array
+    {
+        $referenced = collect($definition['rules']['entities'] ?? [])->pluck('entryId')->filter()->map(fn ($id): int => (int) $id)->unique()->values();
+        $relationships = $world->relationships()->get()->filter(
+            fn (WorldRelationship $relationship): bool => $referenced->contains($this->entryIdOf($relationship->source_key))
+                || $referenced->contains($this->entryIdOf($relationship->target_key))
+        );
+        $wanted = $referenced->merge($relationships->flatMap(fn (WorldRelationship $relationship): array => [
+            $this->entryIdOf($relationship->source_key), $this->entryIdOf($relationship->target_key),
+        ]))->filter()->unique()->values();
+        $entries = $world->entries()->whereIn('id', $wanted)->pluck('name', 'id');
+        $side = fn (string $key, string $name): array => [
+            'name' => $name,
+            'id' => $entries->has($this->entryIdOf($key)) ? $this->entryIdOf($key) : null,
+        ];
+
+        return [
+            // Opens in its own tab, so the placeholder is filled in by the editor.
+            'entryUrl' => route('studio.world.develop', ['world' => $world, 'section' => 'entries', 'selected' => '__ID__']),
+            'entries' => $entries,
+            'relationships' => $relationships->map(fn (WorldRelationship $relationship): array => [
+                'id' => $relationship->id,
+                'label' => $relationship->displayLabel(),
+                'period' => $relationship->period,
+                'mutual' => $relationship->is_mutual,
+                'source' => $side($relationship->source_key, $relationship->source_name),
+                'target' => $side($relationship->target_key, $relationship->target_name),
+            ])->values(),
+        ];
+    }
+
+    private function entryIdOf(string $key): ?int
+    {
+        return str_starts_with($key, 'entry:') ? (int) substr($key, 6) : null;
     }
 
     private function findAtlas(World $world, int $map): WorldMap

@@ -26,6 +26,14 @@
     works: "M-5 4 V-2 L0 -6 L5 -2 V4 Z M-2 4 V0 H2 V4",
     hourglass: "M-4 -6 H4 L-4 6 H4 Z",
     pin: "M0 8 C-5 1 -6 -2 -6 -3.5 A6 6 0 0 1 6 -3.5 C6 -2 5 1 0 8 Z",
+    city: "M-5 5 V-2 H-2 V-6 H2 V-2 H5 V5 Z",
+    town: "M0 0 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0",
+    sanctuary: "M0 -6.5 C5.5 -3 5.5 3 0 6.5 C-5.5 3 -5.5 -3 0 -6.5 Z M0 -4 V4",
+    skycity: "M0 -6 L5.5 0 L0 6 L-5.5 0 Z",
+    undercity: "M-5 -4.5 H5 L0 5.5 Z",
+    tribal: "M0 -6 L6 5 H-6 Z M0 -1 V5",
+    entrance: "M-5 6 V-1 A5 5 0 0 1 5 -1 V6 M-5 6 H5 M0 6 V0",
+    ruin: "M-4.5 5 V-2 L-1.5 -5 V0 L2 -2.5 V5 Z",
   };
   labels.GLYPH = GLYPH;
   function add(o) {

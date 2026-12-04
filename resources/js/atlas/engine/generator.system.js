@@ -5,7 +5,12 @@
  * re-roll with its own regeneration counter, so a locked planet keeps them. Planet types
  * follow insolation and the frost line: scorched and desert worlds close in, temperate and
  * ocean worlds in the habitable zone, ice beyond, giants past the frost line. Distances
- * are drawn on a logarithmic scale; nothing here is to scale or canon. */
+ * are drawn on a logarithmic scale; nothing here is to scale or canon.
+ *
+ * A definition may also name its bodies: `system.star` overrides the generated star and
+ * `system.bodies` lists planets in orbital order, each with the fields it wants fixed
+ * (id, name, type, size, colour, label, rings, moons, a, periodYears, habitable, rocky,
+ * surface, entryId). Whatever a body leaves out is generated from the seed as before. */
 (function (A9) {
   "use strict";
 
@@ -19,8 +24,9 @@
     const fromWorld = (A9.world && A9.world.system) || {};
     const fromState = (state.params && state.params.world) || {};
     const s = Object.assign({}, DEFAULT_SETTINGS, fromWorld, fromState);
+    const named = ((A9.world && A9.world.system) || {}).bodies;
     return {
-      planets: clamp(Math.round(s.planets), 1, 10),
+      planets: named && named.length ? named.length : clamp(Math.round(s.planets), 1, 10),
       moons: clamp(+s.moons, 0, 2),
       belts: clamp(Math.round(s.belts), 0, 2),
       stars: clamp(Math.round(s.stars), 1, 2),
@@ -91,17 +97,22 @@
   const gen = (state, id) => (state.gen && state.gen[id]) || { coast: 0, terrain: 0 };
 
   // ---------------- layout (fixed by the seed and settings) ----------------
+  const namedStar = () => ((A9.world && A9.world.system) || {}).star || null;
+  const namedBodies = () => ((A9.world && A9.world.system) || {}).bodies || [];
+
   system.layout = function (state) {
     const settings = system.settings(state);
     const R = A9.Rand([state.seed, "system", "layout", settings.planets, settings.stars]);
     const nextName = A9.gen.planet.namer(state.seed + "|system");
     const starClass = pickWeighted(R, STAR_CLASSES);
-    const starName = nextName();
+    const given = namedStar();
+    const starName = given ? given.name : nextName();
     const stars = [
       {
         id: "star",
         name: starName,
         ...starClass,
+        ...(given || {}),
         radius: 30 + 10 * Math.log10(starClass.luminosity + 1) * 3,
       },
     ];
@@ -117,16 +128,18 @@
     const orbits = [];
     let a = R.range(0.22, 0.42) * Math.sqrt(luminosity) * (settings.stars > 1 ? 1.6 : 1);
     for (let i = 0; i < settings.planets; i++) {
+      const body = namedBodies()[i] || {};
+      const semiMajor = body.a === undefined ? a : body.a;
       orbits.push({
-        id: "planet-" + (i + 1),
-        name: nextName(),
-        a,
+        id: body.id || "planet-" + (i + 1),
+        name: body.name || nextName(),
+        a: semiMajor,
         eccentricity: R.range(0, 0.07),
         tilt: R.range(0, Math.PI * 2),
         phase: R.range(0, Math.PI * 2),
-        periodYears: Math.sqrt((a * a * a) / mass),
+        periodYears: body.periodYears || Math.sqrt((semiMajor * semiMajor * semiMajor) / mass),
       });
-      a *= R.range(1.45, 1.95);
+      a = semiMajor * R.range(1.45, 1.95);
     }
     // belts sit in the widest gap near the frost line, and past the last planet
     const belts = [];
@@ -179,12 +192,14 @@
     return layout.orbits.map((orbit) => {
       const g = gen(state, orbit.id);
       const R = A9.Rand([state.seed, orbit.id, "details", g.terrain]);
-      const type = planetType(R, orbit, layout);
+      const body = namedBodies().find((entry) => (entry.id || entry.name) === orbit.id || entry.name === orbit.name) || {};
+      const type = body.type || planetType(R, orbit, layout);
       const info = system.TYPES[type];
-      const giant = !info.rocky;
-      const size = giant
+      const giant = body.rocky === undefined ? !info.rocky : !body.rocky;
+      const generatedSize = giant
         ? R.range(type === "gas" ? 20 : 14, type === "gas" ? 30 : 19)
         : R.range(6, 11);
+      const size = body.size === undefined ? generatedSize : body.size;
       const moonCount = Math.round((giant ? R.int(2, 7) : R.int(0, 2)) * settings.moons);
       const moonNamer = A9.gen.planet.namer([state.seed, orbit.id, "moons", g.terrain].join("|"));
       const moons = [];
@@ -198,15 +213,40 @@
           phase: R.range(0, Math.PI * 2),
         });
       }
-      const habitable = orbit.a >= layout.habitable[0] && orbit.a <= layout.habitable[1];
+      // moons the definition names replace the generated ones; a period in days is read
+      // against the body's own year, and a retrograde moon runs the other way round
+      const namedMoons = (body.moons || []).map((moon, i) => ({
+        id: orbit.id + "-moon-" + (i + 1),
+        name: moon.name,
+        colour: moon.colour,
+        entryId: moon.entryId,
+        distance: size + 8 + i * 7,
+        size: moon.size || 2.2,
+        period:
+          (moon.periodDays ? (orbit.periodYears * moon.periodDays) / body.yearDays : moon.period) *
+          (moon.retrograde ? -1 : 1),
+        phase: R.range(0, Math.PI * 2),
+      }));
+      const ringed = body.rings === undefined ? giant && R.next() < 0.45 : !!body.rings;
+      const habitable =
+        body.habitable === undefined
+          ? orbit.a >= layout.habitable[0] && orbit.a <= layout.habitable[1]
+          : body.habitable;
+      const ringSize = ringed ? R.range(1.8, 2.3) : 0;
       return Object.assign({}, orbit, {
         type,
         size,
-        moons,
-        rings:
-          giant && R.next() < 0.45 ? { inner: size * 1.3, outer: size * R.range(1.8, 2.3) } : null,
+        moons: body.moons ? namedMoons : moons,
+        rings: ringed ? { inner: size * 1.3, outer: size * ringSize } : null,
         habitable,
         band: giant ? R.range(0, 1) : 0,
+        colour: body.colour || null,
+        label: body.label || null,
+        rocky: !giant,
+        hasSurface: body.surface !== false,
+        orbitIsGiven: body.a !== undefined,
+        entryId: body.entryId || null,
+        named: !!body.name,
       });
     });
   };

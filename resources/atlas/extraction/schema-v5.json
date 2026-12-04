@@ -1,0 +1,341 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "places",
+    "facts",
+    "issues"
+  ],
+  "properties": {
+    "places": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entry",
+          "name",
+          "kind",
+          "settlement",
+          "nature",
+          "layer",
+          "source"
+        ],
+        "properties": {
+          "entry": {
+            "type": "integer",
+            "description": "Id of an existing entry that is a geographical or cosmological place."
+          },
+          "name": {
+            "type": "string",
+            "description": "The entry name exactly as given."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "world",
+              "plane",
+              "continent",
+              "supercontinent",
+              "island",
+              "archipelago",
+              "region",
+              "territory",
+              "mountain_range",
+              "hills",
+              "forest",
+              "desert",
+              "plain",
+              "wetland",
+              "ice_field",
+              "volcano",
+              "ocean",
+              "sea",
+              "lake",
+              "river",
+              "bay",
+              "strait",
+              "settlement",
+              "landmark",
+              "underground_area",
+              "sky_area",
+              "star",
+              "planet",
+              "moon"
+            ]
+          },
+          "settlement": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "capital",
+              "city",
+              "town",
+              "village",
+              "port",
+              "fortress",
+              "outpost",
+              null
+            ]
+          },
+          "nature": {
+            "type": "string",
+            "enum": [
+              "physical",
+              "political",
+              "cosmological"
+            ]
+          },
+          "layer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "sky",
+              "underground",
+              "undersea",
+              "other_plane",
+              null
+            ]
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "record",
+              "quote"
+            ],
+            "properties": {
+              "record": {
+                "type": "string",
+                "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+              },
+              "quote": {
+                "type": "string",
+                "description": "Exact words copied from that record that state the fact."
+              }
+            }
+          }
+        }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "subject",
+          "subject_name",
+          "object",
+          "object_name",
+          "second_object",
+          "second_object_name",
+          "value",
+          "number",
+          "source"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "inside",
+              "direction_in",
+              "direction_from",
+              "distance_from",
+              "adjacent_to",
+              "larger_than",
+              "coastal",
+              "offshore_of",
+              "above",
+              "below",
+              "between",
+              "size",
+              "terrain",
+              "climate",
+              "elevation",
+              "connection",
+              "orbits",
+              "orbital_order",
+              "orbital_period_days"
+            ]
+          },
+          "subject": {
+            "type": "integer"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "object": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "object_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "second_object": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "second_object_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "north",
+              "northeast",
+              "east",
+              "southeast",
+              "south",
+              "southwest",
+              "west",
+              "northwest",
+              "centre",
+              "near",
+              "far",
+              "tiny",
+              "small",
+              "medium",
+              "large",
+              "vast",
+              "grassland",
+              "forest",
+              "jungle",
+              "desert",
+              "mountains",
+              "hills",
+              "tundra",
+              "ice",
+              "swamp",
+              "volcanic",
+              "plateau",
+              "badlands",
+              "coast",
+              "farmland",
+              "arid",
+              "temperate",
+              "tropical",
+              "cold",
+              "polar",
+              "wet",
+              "lowland",
+              "highland",
+              "subterranean",
+              "land_bridge",
+              "road",
+              "river",
+              "sea_route",
+              "entrance",
+              "underground_passage",
+              "realm_crossing",
+              "sky_route",
+              null
+            ]
+          },
+          "number": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "record",
+              "quote"
+            ],
+            "properties": {
+              "record": {
+                "type": "string",
+                "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+              },
+              "quote": {
+                "type": "string",
+                "description": "Exact words copied from that record that state the fact."
+              }
+            }
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "entries",
+          "mention",
+          "detail",
+          "sources"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "contradiction",
+              "ambiguous_reference",
+              "place_without_entry"
+            ]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "mention": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "record",
+                "quote"
+              ],
+              "properties": {
+                "record": {
+                  "type": "string",
+                  "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+                },
+                "quote": {
+                  "type": "string",
+                  "description": "Exact words copied from that record that state the fact."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

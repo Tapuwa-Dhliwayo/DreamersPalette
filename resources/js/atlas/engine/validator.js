@@ -70,6 +70,106 @@
     return world[def.realm].stats.byId[id];
   };
 
+  // The grid index of a landmass and the grid of its realm.
+  const gridOf = (world, id) => {
+    const def = A9.anchors.landmass(id);
+    const R = world[def.realm];
+    return { grid: R.grid, index: R.landmasses.findIndex((L) => L.id === id), landmasses: R.landmasses };
+  };
+  // Where land of landmass `index` touches land of landmass `other`: clusters of touching
+  // cells (8-connected), each with its longest extent in map units. A narrow bridge between
+  // two regions is one short line of contact; a broad join is a long one.
+  function landContacts(grid, index, other) {
+    const w = grid.w,
+      h = grid.h,
+      cells = w * h,
+      owner = grid.id;
+    const touching = new Uint8Array(cells);
+    for (let k = 0; k < cells; k++) {
+      if (grid.F[k] <= 0 || owner[k] !== index) {
+        continue;
+      }
+      const i = k % w;
+      for (const q of [i < w - 1 ? k + 1 : -1, i > 0 ? k - 1 : -1, k + w < cells ? k + w : -1, k - w >= 0 ? k - w : -1]) {
+        if (q >= 0 && grid.F[q] > 0 && owner[q] === other) {
+          touching[k] = 1;
+          touching[q] = 1;
+        }
+      }
+    }
+    const extents = [];
+    const stack = [];
+    for (let k = 0; k < cells; k++) {
+      if (touching[k] !== 1) {
+        continue;
+      }
+      let x0 = w,
+        x1 = 0,
+        y0 = h,
+        y1 = 0;
+      touching[k] = 2;
+      stack.push(k);
+      while (stack.length) {
+        const c = stack.pop();
+        const ci = c % w,
+          cj = (c / w) | 0;
+        x0 = Math.min(x0, ci);
+        x1 = Math.max(x1, ci);
+        y0 = Math.min(y0, cj);
+        y1 = Math.max(y1, cj);
+        for (let dj = -1; dj <= 1; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            const ni = ci + di,
+              nj = cj + dj;
+            if (ni < 0 || nj < 0 || ni >= w || nj >= h) {
+              continue;
+            }
+            if (touching[nj * w + ni] === 1) {
+              touching[nj * w + ni] = 2;
+              stack.push(nj * w + ni);
+            }
+          }
+        }
+      }
+      extents.push({
+        extent: Math.hypot(x1 - x0 + 1, y1 - y0 + 1) * grid.px,
+        x: ((x0 + x1 + 1) / 2) * grid.px,
+        y: ((y0 + y1 + 1) / 2) * grid.px,
+      });
+    }
+    return extents;
+  }
+  // Does land of landmass `index` reach land of any of the `targets` over land alone?
+  function landReaches(grid, index, targets) {
+    const w = grid.w,
+      h = grid.h,
+      F = grid.F,
+      owner = grid.id;
+    const seen = new Uint8Array(w * h);
+    const stack = [];
+    for (let k = 0; k < w * h; k++) {
+      if (F[k] > 0 && owner[k] === index) {
+        seen[k] = 1;
+        stack.push(k);
+      }
+    }
+    while (stack.length) {
+      const c = stack.pop();
+      if (owner[c] !== index && targets.includes(owner[c])) {
+        return true;
+      }
+      const i = c % w;
+      const neighbours = [i < w - 1 ? c + 1 : -1, i > 0 ? c - 1 : -1, c + w < w * h ? c + w : -1, c - w >= 0 ? c - w : -1];
+      for (const q of neighbours) {
+        if (q >= 0 && !seen[q] && F[q] > 0) {
+          seen[q] = 1;
+          stack.push(q);
+        }
+      }
+    }
+    return false;
+  }
+
   // Each check type reads the world and returns {ok, detail}.
   const CHECKS = {
     oceanDominates(check, world) {
@@ -311,6 +411,217 @@
           state.celestial.moons.length === check.moons &&
           state.celestial.suns[first.id].length === check.months,
         detail: "presence and illumination tracked separately",
+      };
+    },
+    located(check, world) {
+      const stat = statsOf(world, check.subject);
+      const across = stat.cx / A9.W,
+        down = stat.cy / A9.H;
+      const holds = (value, bounds) => !bounds || (value > bounds[0] && value < bounds[1]);
+      const where = [
+        check.x ? "across " + percent(across) : "",
+        check.y ? "down " + percent(down) : "",
+      ].filter(Boolean);
+      return {
+        ok: holds(across, check.x) && holds(down, check.y),
+        detail: check.subject + " sits " + where.join(" and ") + " of the map (draft centre of mass)",
+      };
+    },
+    relative(check, world) {
+      const subject = statsOf(world, check.subject),
+        other = statsOf(world, check.of);
+      const margin = (check.margin === undefined ? 0.06 : check.margin) * A9.W;
+      let offset;
+      switch (check.direction) {
+        case "west":
+          offset = other.cx - subject.cx;
+          break;
+        case "east":
+          offset = subject.cx - other.cx;
+          break;
+        case "north":
+          offset = other.cy - subject.cy;
+          break;
+        case "south":
+          offset = subject.cy - other.cy;
+          break;
+        default:
+          throw new Error("Unknown direction in a relative check: " + check.direction);
+      }
+      return {
+        ok: offset > margin,
+        detail:
+          check.subject + " lies " + check.direction + " of " + check.of + " by " + Math.round(offset) + " map units",
+      };
+    },
+    above(check, world) {
+      const aerial = world.aerials.find((entry) => entry.id === check.subject);
+      const group = world.islands.filter((o) => o.group === check.subject);
+      const own = A9.anchors.landmass(check.subject);
+      const surface = own && A9.gen.SURFACE_ROLES.includes(own.role) ? statsOf(world, check.subject) : null;
+      const points = aerial
+        ? aerial.route.map((p) => ({ x: p[0], y: p[1] }))
+        : surface
+          ? [{ x: surface.cx, y: surface.cy }]
+          : group.map((o) => o.home);
+      const stat = statsOf(world, check.landmass);
+      const centre = points.reduce((sum, p) => ({ x: sum.x + p.x / points.length, y: sum.y + p.y / points.length }), { x: 0, y: 0 });
+      return {
+        ok:
+          points.length > 0 &&
+          centre.x > stat.minX &&
+          centre.x < stat.maxX &&
+          centre.y > stat.minY &&
+          centre.y < stat.maxY,
+        detail: check.subject + " is centred within the map footprint of " + check.landmass + " (a position on the map, not a height or depth)",
+      };
+    },
+    apart(check, world) {
+      // the open water between two landmasses, measured between their bounding boxes
+      const first = statsOf(world, check.subject),
+        second = statsOf(world, check.of);
+      const gapX = Math.max(0, first.minX - second.maxX, second.minX - first.maxX);
+      const gapY = Math.max(0, first.minY - second.maxY, second.minY - first.maxY);
+      const gap = Math.hypot(gapX, gapY);
+      return {
+        ok: gap > check.min * A9.W,
+        detail: check.subject + " and " + check.of + " are " + Math.round(gap) + " map units of open water apart",
+      };
+    },
+    joined(check, world) {
+      // The two landmasses meet by land, and only where a bridge of theirs runs. Along a narrow
+      // neck the cells can change owner more than once, so several contacts on one bridge are one
+      // connection. Without a bridge, exactly one narrow meeting place is required.
+      const first = gridOf(world, check.a),
+        second = gridOf(world, check.b);
+      const contacts = landContacts(first.grid, first.index, second.index);
+      const bridges = [check.a, check.b].flatMap((id) => (A9.anchors.landmass(id) || {}).bridges || []);
+      if (!contacts.length) {
+        return { ok: false, detail: check.a + " and " + check.b + " do not meet by land" };
+      }
+      if (bridges.length) {
+        const off = contacts.filter(
+          (c) => !bridges.some((b) => A9.gen.polyDist(c.x, c.y, [b.from[0], b.from[1], b.to[0], b.to[1]]) <= check.maxWidth),
+        );
+        return {
+          ok: off.length === 0,
+          detail: off.length
+            ? check.a + " and " + check.b + " also meet away from their land bridge, at " + off.map((c) => Math.round(c.x) + "," + Math.round(c.y)).join("; ")
+            : check.a + " and " + check.b + " meet by land only along their land bridge",
+        };
+      }
+      const widest = Math.round(Math.max(...contacts.map((c) => c.extent)));
+      return {
+        ok: contacts.length === 1 && widest <= check.maxWidth,
+        detail: contacts.length + " land connection" + (contacts.length === 1 ? "" : "s") + ", the widest " + widest + " map units across (the limit is " + check.maxWidth + ")",
+      };
+    },
+    detached(check, world) {
+      // no path over land from the subject to any of the landmasses it must stand apart from
+      const subject = gridOf(world, check.subject);
+      const targets = check.from.map((id) => gridOf(world, id).index);
+      const reached = landReaches(subject.grid, subject.index, targets);
+      return {
+        ok: !reached,
+        detail: check.subject + (reached ? " is joined to " : " has open water all round from ") + check.from.join(" and "),
+      };
+    },
+    inlandSea(check, world) {
+      const def = A9.anchors.landmass(check.landmass);
+      const L = world[def.realm].landmasses.find((landmass) => landmass.id === check.landmass);
+      const sea = ((L && L.inlandSeas) || [])[check.index || 0];
+      if (!sea) {
+        return { ok: false, detail: check.landmass + " has no inland sea" };
+      }
+      const grid = world[def.realm].grid;
+      const centre = A9.gen.sampleGrid(grid, sea.at[0], sea.at[1]);
+      let shoreLand = 0;
+      for (let k = 0; k < 8; k++) {
+        const angle = (k / 8) * Math.PI * 2;
+        const shore = A9.gen.sampleGrid(grid, sea.at[0] + Math.cos(angle) * sea.rx * 1.5, sea.at[1] + Math.sin(angle) * sea.ry * 1.5);
+        if (shore && shore.F > 0 && world[def.realm].landmasses[shore.id].id === check.landmass) {
+          shoreLand++;
+        }
+      }
+      return {
+        ok: !!centre && centre.F < 0 && shoreLand >= 7,
+        detail: "water at the centre, " + shoreLand + " of 8 compass shores are " + check.landmass + " land",
+      };
+    },
+    settlementOn(check, world) {
+      const def = A9.anchors.landmass(check.landmass);
+      const R = world[def.realm];
+      const index = R.landmasses.findIndex((L) => L.id === check.landmass);
+      const L = R.landmasses[index];
+      const sea = check.shore && L && (L.inlandSeas || [])[check.shore.sea || 0];
+      const misplaced = check.settlements.filter((id) => {
+        const place = world.features.settlements.find((entry) => entry.id === id);
+        if (!place) {
+          return true;
+        }
+        const sample = A9.gen.sampleGrid(R.grid, place.x, place.y);
+        const away = sea ? Math.hypot((place.x - sea.at[0]) / sea.rx, (place.y - sea.at[1]) / sea.ry) : 0;
+        return !(
+          place.realm === def.realm &&
+          sample &&
+          sample.F > 0 &&
+          sample.id === index &&
+          (!check.shore || (sea && away < check.shore.within))
+        );
+      });
+      return {
+        ok: misplaced.length === 0,
+        detail: misplaced.length
+          ? "Not on " + check.landmass + (check.shore ? " by the inland sea" : "") + ": " + misplaced.join(", ")
+          : check.settlements.length + " on " + check.landmass + " land" + (check.shore ? ", by the inland sea" : "") + " (map positions)",
+      };
+    },
+    settlementRelative(check, world) {
+      const find = (id) => world.features.settlements.find((entry) => entry.id === id);
+      const subject = find(check.subject),
+        other = find(check.of);
+      if (!subject || !other) {
+        return { ok: false, detail: "a settlement of this check is not placed" };
+      }
+      const margin = (check.margin === undefined ? 0.01 : check.margin) * A9.W;
+      let offset;
+      switch (check.direction) {
+        case "west":
+          offset = other.x - subject.x;
+          break;
+        case "east":
+          offset = subject.x - other.x;
+          break;
+        case "north":
+          offset = other.y - subject.y;
+          break;
+        case "south":
+          offset = subject.y - other.y;
+          break;
+        default:
+          throw new Error("Unknown direction in a settlementRelative check: " + check.direction);
+      }
+      return {
+        ok: offset > margin,
+        detail: check.subject + " lies " + check.direction + " of " + check.of + " by " + Math.round(offset) + " map units",
+      };
+    },
+    orbitalSky(check) {
+      const sky = A9.world.sky;
+      const monthDays = sky.months.map((month) => month.days);
+      const yearDays = monthDays.reduce((sum, days) => sum + days, 0);
+      const cycles = sky.moons.map((moon) => yearDays / moon.periodDays);
+      const month = sky.moons.find((moon) => moon.id === check.monthMoon);
+      const holds =
+        yearDays === sky.yearDays &&
+        sky.months.length === check.months &&
+        monthDays.every((days) => month && days === month.periodDays) &&
+        cycles.every(Number.isInteger);
+      return {
+        ok: holds,
+        detail:
+          sky.months.length + " months of " + (monthDays[0] || 0) + " days = " + yearDays + " days · " +
+          sky.moons.map((moon, i) => moon.label + " " + cycles[i] + " cycles").join(" · "),
       };
     },
     bridgeInEveryRealm(check, world) {

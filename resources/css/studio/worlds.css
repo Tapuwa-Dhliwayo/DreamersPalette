@@ -106,3 +106,17 @@ a.world-home-row:hover { background:var(--studio-surface); }
 .sandbox-add-menu small { color:var(--studio-muted, #6b7280); font-size:12px; white-space:nowrap; }
 .sandbox-begin-actions { display:flex; align-items:center; gap:1rem; }
 .sandbox-begin-actions .sandbox-text-action { display:inline-flex; align-items:center; gap:.35rem; white-space:nowrap; }
+.atlas-geography { margin:0 0 28px; padding-bottom:20px; border-bottom:1px solid var(--studio-line); }
+.atlas-geography .compile-section-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
+.atlas-geography h2 { font-family:ui-serif, Georgia, serif; font-size:22px; }
+.atlas-progress { height:6px; margin:8px 0 10px; border-radius:3px; background:var(--studio-line); overflow:hidden; }
+.atlas-progress span { display:block; height:100%; background:var(--studio-accent); transition:width .4s ease; }
+.atlas-report-summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:1px; margin:14px 0; background:var(--studio-line); border:1px solid var(--studio-line); }
+.atlas-report-summary div { padding:8px 10px; background:var(--studio-white); }
+.atlas-report-summary dt { font-size:11px; color:var(--studio-body); }
+.atlas-report-summary dd { font-size:18px; font-variant-numeric:tabular-nums; color:var(--studio-ink); }
+.atlas-report-list { margin:6px 0; font-size:13px; color:var(--studio-body); }
+.atlas-report-list summary { cursor:pointer; color:var(--studio-ink); padding:4px 0; }
+.atlas-report-list ul { display:grid; gap:6px; margin:6px 0 10px; padding-left:0; list-style:none; max-height:320px; overflow-y:auto; }
+.atlas-report-list li { display:grid; gap:2px; }
+.atlas-report-list li span { font-size:12px; }

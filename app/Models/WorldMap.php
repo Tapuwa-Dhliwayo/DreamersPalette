@@ -22,7 +22,7 @@ class WorldMap extends Model
     /** Pins the generator build that drew the saved state, so a later engine release can be told apart. */
     public const ATLAS_ENGINE = 'atlas-1';
 
-    protected $fillable = ['kind', 'title', 'image_path', 'width_px', 'height_px', 'width_units', 'unit', 'pins', 'journey', 'notes_md', 'atlas_definition', 'atlas_state', 'atlas_engine'];
+    protected $fillable = ['kind', 'title', 'image_path', 'width_px', 'height_px', 'width_units', 'unit', 'pins', 'journey', 'notes_md', 'atlas_definition', 'atlas_state', 'atlas_engine', 'atlas_source'];
 
     // Kept out of toArray() so MCP reads and world-context snapshots do not carry the generator state.
     protected $hidden = ['atlas_definition', 'atlas_state'];
@@ -53,6 +53,36 @@ class WorldMap extends Model
         $map->captureVersion($authorId);
 
         return $map;
+    }
+
+    /** A map compiled from the world's own records; `$source` is the geography fingerprint it was built from. */
+    public static function buildFromWorld(World $world, string $title, array $definition, string $source, int $authorId): self
+    {
+        $map = $world->maps()->create([
+            'kind' => MapKind::Atlas, 'title' => $title, 'pins' => [], 'journey' => [],
+            'atlas_definition' => $definition, 'atlas_source' => $source, 'atlas_engine' => self::ATLAS_ENGINE,
+        ]);
+        $map->captureVersion($authorId);
+
+        return $map;
+    }
+
+    /**
+     * Replaces the definition with one compiled from the world as it is now. The saved state is kept:
+     * places keep their ids, so an author's moved anchors, locks and paint still apply to them.
+     * The image is cleared so the editor draws and saves the new map when it next opens.
+     */
+    public function rebuildFromWorld(array $definition, string $source, int $expectedRevision, int $authorId): void
+    {
+        if (! $this->isBuiltFromWorld()) {
+            throw new RuntimeException('Only a map built from the world can be rebuilt from it.');
+        }
+        $this->revise(['atlas_definition' => $definition, 'atlas_source' => $source, 'image_path' => null], $expectedRevision, fn ($saved) => $saved->captureVersion($authorId));
+    }
+
+    public function isBuiltFromWorld(): bool
+    {
+        return $this->isAtlas() && $this->atlas_source !== null;
     }
 
     public function isAtlas(): bool

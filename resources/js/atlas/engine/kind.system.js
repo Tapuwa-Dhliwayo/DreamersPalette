@@ -107,8 +107,16 @@
     ctx.arc(at.x, at.y, Math.max(star.radius * 0.55, 3 * px), 0, TAU);
     ctx.fill();
   }
+  // what a planet is made of for drawing and the inspector: its type, with any colour,
+  // label or rockiness the definition fixed for this body
+  const infoOf = (p) =>
+    Object.assign({}, A9.gen.system.TYPES[p.type], {
+      ...(p.colour ? { colour: p.colour } : {}),
+      ...(p.label ? { label: p.label } : {}),
+      rocky: p.rocky,
+    });
   function drawPlanet(ctx, p, at, light, px, isSelected) {
-    const info = A9.gen.system.TYPES[p.type];
+    const info = infoOf(p);
     const r = Math.max(p.size, 2.5 * px);
     if (p.rings) {
       ctx.strokeStyle = "rgba(225, 210, 180, 0.45)";
@@ -172,9 +180,9 @@
     world.planets.forEach((p) => {
       const at = onOrbit(p, time);
       drawPlanet(ctx, p, at, primary, px, selected === p.id);
-      ctx.fillStyle = "#c9d3dc";
       p.moons.forEach((moon) => {
         const m = moonPosition(at, moon, time);
+        ctx.fillStyle = moon.colour || "#c9d3dc";
         ctx.beginPath();
         ctx.arc(m.x, m.y, Math.max(moon.size, 1.2 * px), 0, TAU);
         ctx.fill();
@@ -185,9 +193,11 @@
   // ---------------- inspection ----------------
   const fixed = (n) => (n >= 10 ? n.toFixed(0) : n >= 1 ? n.toFixed(1) : n.toFixed(2));
   function describePlanet(p, world) {
-    const info = A9.gen.system.TYPES[p.type];
+    const info = infoOf(p);
     const details = [
-      "Orbit " + fixed(p.a) + " AU · year " + fixed(p.periodYears) + " standard years",
+      p.orbitIsGiven
+        ? "Orbit " + fixed(p.a) + " AU · year " + fixed(p.periodYears) + " standard years (set by the definition)"
+        : "Orbit " + fixed(p.a) + " AU · year " + fixed(p.periodYears) + " standard years (generated, to scale of this diagram only)",
       p.habitable
         ? "In the habitable zone"
         : p.a > world.layout.frostLine
@@ -204,12 +214,16 @@
     if (p.rings) {
       details.push("Ringed");
     }
+    const entity = A9.rules.entities[p.id];
+    if (entity && entity.proposedNote) {
+      details.unshift(entity.proposedNote);
+    }
     return {
       type: info.label.charAt(0).toUpperCase() + info.label.slice(1),
       details,
       region: p.id,
       tunable: { sliders: false, coast: false, terrainLabel: "New details" },
-      surface: info.rocky ? { planetId: p.id, name: p.name, settings: info.surface } : null,
+      surface: info.rocky && p.hasSurface ? { planetId: p.id, name: p.name, settings: info.surface } : null,
     };
   }
 
@@ -301,7 +315,7 @@
           key: best.p.id,
           realm: REALM,
           title: best.p.name,
-          sub: A9.gen.system.TYPES[best.p.type].label,
+          sub: infoOf(best.p).label,
         };
       }
       for (const star of world.stars) {
@@ -367,16 +381,19 @@
       }
       const star = world.stars.find((s) => s.id === hit.key);
       if (star) {
+        const note = (A9.rules.entities[star.id] || {}).proposedNote;
         return {
           type: star.label.charAt(0).toUpperCase() + star.label.slice(1),
-          details: [
-            "Class " + star.cls + " · " + fixed(star.luminosity) + "× a yellow dwarf’s light",
+          details: (note ? [note] : []).concat([
+            star.cls
+              ? "Class " + star.cls + " · " + fixed(star.luminosity) + "× a yellow dwarf’s light"
+              : "Class, mass and temperature are not fixed; the diagram assumes a yellow dwarf’s light",
             "Habitable zone " +
               fixed(world.layout.habitable[0]) +
               "–" +
               fixed(world.layout.habitable[1]) +
               " AU",
-          ],
+          ]),
           region: null,
         };
       }

@@ -15,6 +15,8 @@ return new class extends Migration
             $table->json('atlas_definition')->nullable()->after('notes_md');
             $table->json('atlas_state')->nullable()->after('atlas_definition');
             $table->string('atlas_engine', 40)->nullable()->after('atlas_state');
+            // For a map built from the world's records: the geography fingerprint it was compiled from.
+            $table->char('atlas_source', 64)->nullable()->after('atlas_engine');
             $table->index(['world_id', 'kind']);
         });
     }

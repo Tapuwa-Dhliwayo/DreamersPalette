@@ -26,6 +26,18 @@
     "landmark",
     "aerial",
   ];
+  const SETTLEMENT_KINDS = [
+    "capital",
+    "city",
+    "town",
+    "port",
+    "fortress",
+    "sanctuary",
+    "sky-city",
+    "underground-city",
+    "tribal",
+    "ruin",
+  ];
   const BEHAVIOURS = ["drift", "phase", "alternate", "frozen", "fixed"];
   const LAYOUTS = ["point", "scatter", "arc", "chain", "open-water"];
   const CHECK_TYPES = [
@@ -45,6 +57,16 @@
     "sunLonger",
     "calendar",
     "bridgeInEveryRealm",
+    "located",
+    "relative",
+    "above",
+    "inlandSea",
+    "orbitalSky",
+    "apart",
+    "joined",
+    "detached",
+    "settlementOn",
+    "settlementRelative",
   ];
   const EVENT_CONDITIONS = ["allMoonsIn", "noMoonsIn", "pairTogether", "phasing", "manual"];
   const SUN_CHARACTERS = ["summer", "winter"];
@@ -56,6 +78,7 @@
     MAX_SURFACE_REALMS,
     TONES,
     ROLES,
+    SETTLEMENT_KINDS,
     BEHAVIOURS,
     LAYOUTS,
     CHECK_TYPES,
@@ -119,6 +142,16 @@
       if (landmass && landmass.behaviour !== undefined) {
         expect(BEHAVIOURS.includes(landmass.behaviour), name + ": unknown behaviour " + landmass.behaviour);
       }
+      (landmass && landmass.settlements ? landmass.settlements : []).forEach((settlement) => {
+        expect(
+          settlement && SETTLEMENT_KINDS.includes(settlement.kind),
+          name + ": settlement " + (settlement && settlement.id) + " needs a kind of " + SETTLEMENT_KINDS.join(", "),
+        );
+        expect(
+          settlement && (Array.isArray(settlement.at) || (isObject(settlement.at) && (settlement.at.group || settlement.at.aerial))),
+          name + ": settlement " + (settlement && settlement.id) + " needs `at` as [x, y], {group} or {aerial}",
+        );
+      });
       (landmass && landmass.members ? landmass.members : []).forEach((member) => {
         expect(
           member && member.layout && LAYOUTS.includes(member.layout.type),
@@ -127,6 +160,19 @@
         if (member && member.behaviour !== undefined) {
           expect(BEHAVIOURS.includes(member.behaviour), name + ": unknown behaviour " + member.behaviour);
         }
+      });
+    });
+    (anchors.entrances || []).forEach((entrance) => {
+      const name = "entrance " + (entrance && entrance.id);
+      expect(
+        entrance && Array.isArray(entrance.ends) && entrance.ends.length >= 2,
+        name + ": needs `ends`, at least two sites in different realms",
+      );
+      ((entrance && entrance.ends) || []).forEach((end) => {
+        expect(
+          isObject(end) && (end.settlement || landmassIds.includes(end.landmass)),
+          name + ": every end needs a `settlement` or a `landmass` with `at`",
+        );
       });
     });
     (rules.canonChecks || []).forEach((check) => {
@@ -144,6 +190,25 @@
     ((definition.calendar && definition.calendar.suns) || []).forEach((sun) => {
       expect(SUN_CHARACTERS.includes(sun.character), "sun " + sun.id + ": character must be summer or winter");
     });
+    if (definition.sky !== undefined) {
+      const sky = definition.sky;
+      expect(
+        isObject(sky) &&
+          Array.isArray(sky.months) &&
+          sky.months.every((month) => isObject(month) && typeof month.name === "string" && month.days > 0),
+        "world.sky.months must list {name, days} for each month",
+      );
+      expect(
+        isObject(sky) &&
+          Array.isArray(sky.moons) &&
+          sky.moons.every((moon) => isObject(moon) && typeof moon.id === "string" && moon.periodDays > 0),
+        "world.sky.moons must list {id, label, periodDays} for each moon",
+      );
+      expect(
+        !definition.calendar,
+        "world.sky (orbital moons) and world.calendar (moons that phase between realms) cannot both be set",
+      );
+    }
     return problems;
   };
 

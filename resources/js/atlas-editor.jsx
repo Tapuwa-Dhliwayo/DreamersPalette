@@ -74,6 +74,8 @@ function mountEditor() {
     state: restoreObjectShapes(boot.state),
     revision: boot.revision,
     backUrl: boot.backUrl,
+    links: boot.links,
+    focusEntryId: Number(new URLSearchParams(window.location.search).get("entry")),
     needsFirstSave: boot.needsFirstSave,
     save,
   });
