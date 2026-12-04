@@ -371,7 +371,12 @@
         const sea = seas[k];
         const roughness = 1 + sea.shore * noise.fbm(x / 70 + k * 7, y / 70, 2);
         const e = Math.hypot((x - sea.at[0]) / sea.rx, (y - sea.at[1]) / sea.ry) * roughness;
-        const water = (e - 1) * Math.min(sea.rx, sea.ry);
+        const size = Math.min(sea.rx, sea.ry);
+        const water = (e - 1) * size;
+        // An inland sea needs an unbroken shore even when the procedural coastline recedes.
+        if (sea.enclosed && e < 1.24) {
+          f = Math.max(f, (1.24 - e) * size);
+        }
         if (water < f) {
           f = water;
         }

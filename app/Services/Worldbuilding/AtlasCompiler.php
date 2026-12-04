@@ -360,7 +360,8 @@ class AtlasCompiler
         foreach ($tops as $id) {
             $this->at[$id] = ['x' => round($placed[$id][0], 1), 'y' => round($placed[$id][1], 1), 'r' => round($radius[$id], 1), 'stated' => $stated[$id]];
         }
-        $this->bridges = collect($links)->flatten(1)->where('kind', 'land_bridge')->all();
+        $this->bridges = collect($links)->flatten(1)->where('kind', 'land_bridge')
+            ->unique(fn (array $bridge): string => $bridge['self'].'-'.$bridge['other'])->all();
     }
 
     private function radiusOf(int $id): float
@@ -700,7 +701,11 @@ class AtlasCompiler
             $x = collect($parts)->avg(fn (int $part) => $this->at[$part]['x']);
             $y = collect($parts)->min(fn (int $part) => $this->at[$part]['y'] - $this->at[$part]['r'] * 0.95);
             $this->at[$id] = ['x' => round($x, 1), 'y' => round(max(30, $y), 1), 'r' => collect($parts)->sum(fn (int $part) => $this->at[$part]['r']), 'stated' => true];
-            $this->landmasses[$this->slug($parts[0])]['labels'][] = $this->label($id, $this->at[$id]['x'], $this->at[$id]['y'], 'continent', 13, 99);
+            $labelY = collect($parts)->avg(fn (int $part) => $this->at[$part]['y'])
+                - collect($parts)->min(fn (int $part) => $this->at[$part]['r']) * 0.45;
+            $label = $this->label($id, $x, max(40, $labelY), 'continent', 13, 99);
+            $label['offsets'] = [[0, 0], [0, -18], [0, 18], [0, -36], [0, 36]];
+            $this->landmasses[$this->slug($parts[0])]['labels'][] = $label;
             $this->entity($id, 'surface');
         }
     }
@@ -815,7 +820,7 @@ class AtlasCompiler
         match (true) {
             $kind === 'settlement' => $this->addSettlement($id, $hostDef, $x, $y),
             $kind === 'landmark' && $this->places[$parent]['kind'] === 'settlement' => $this->addLandmarkOf($id, $parent, $hostDef),
-            in_array($kind, ['lake', 'sea'], true) && $hostDef['role'] === 'continent' => $hostDef['inlandSeas'][] = ['id' => $slug, 'at' => [$x, $y], 'rx' => round($r * 1.1, 1), 'ry' => round($r * 0.9, 1)],
+            in_array($kind, ['lake', 'sea'], true) && $hostDef['role'] === 'continent' => $hostDef['inlandSeas'][] = ['id' => $slug, 'at' => [$x, $y], 'rx' => round($r * 1.1, 1), 'ry' => round($r * 0.9, 1), 'enclosed' => true],
             default => null,
         };
         if (in_array($kind, ['lake', 'sea'], true) && $hostDef['role'] === 'continent') {
@@ -950,15 +955,35 @@ class AtlasCompiler
             if (! in_array($this->places[$id]['kind'], self::WATER, true) || isset($this->at[$id]) || $this->layerOf($id) !== 'surface') {
                 continue;
             }
-            [$x, $y, $stated] = $this->waterPoint($id);
+            $affiliation = collect($this->factsOf('coastal_water'))->first(fn (array $fact): bool => $fact['subject'] === $id && isset($this->landmasses[$this->slug($fact['object'])])
+            );
+            $coast = $affiliation['object'] ?? null;
+            $direction = $this->worldDirection($id) ?? ($coast !== null ? $this->worldDirection($coast) : null);
+            [$x, $y, $stated] = $this->waterPoint($id, $coast);
+            [$dx, $dy] = self::DIRECTIONS[$direction ?? 'centre'];
             $this->at[$id] = ['x' => $x, 'y' => $y, 'r' => 0, 'stated' => $stated];
             $host = $this->nearestLandmass($x, $y);
-            $this->landmasses[$host]['labels'][] = $this->label($id, $x, $y, 'region sea', 13, 70);
+            $label = $this->label($id, $x, $y, 'region sea', 13, 70);
+            $label['at'] = [
+                ...$label['at'], 'type' => 'open-water',
+                'longitude' => $dx === 0 ? [0, 1] : $this->coordinateWindow($dx),
+                'latitude' => $dy === 0 ? [0, 1] : $this->coordinateWindow($dy),
+                'near' => $coast === null ? null : $this->slug($coast),
+            ];
+            $this->landmasses[$host]['labels'][] = $label;
             $this->entity($id, 'surface');
+            if ($direction !== null || $coast !== null) {
+                $name = $this->places[$id]['name'];
+                $this->checks[] = [
+                    'id' => 'water-'.$this->slug($id), 'type' => 'waterLabel',
+                    'label' => $coast !== null ? $name.' is off '.$this->nameOf($coast) : $name.' lies in the '.$direction.' of the world',
+                    'rule' => $this->ruleOf([$id]), 'labelId' => $label['id'], 'landmass' => $host,
+                ];
+            }
         }
     }
 
-    private function waterPoint(int $id): array
+    private function waterPoint(int $id, ?int $coast): array
     {
         foreach ($this->facts as $fact) {
             if ($fact['subject'] !== $id) {
@@ -987,6 +1012,13 @@ class AtlasCompiler
             }
         }
         $direction = $this->worldDirection($id);
+        if ($coast !== null) {
+            $nearby = $this->at[$coast];
+            $away = $direction ?? $this->worldDirection($coast) ?? 'east';
+            [$dx, $dy] = self::DIRECTIONS[$away];
+
+            return $this->inFrame($nearby['x'] + $dx * ($nearby['r'] * 1.25 + 65), $nearby['y'] + $dy * ($nearby['r'] * 1.0 + 65), true);
+        }
         if ($direction !== null) {
             [$dx, $dy] = self::DIRECTIONS[$direction];
 
@@ -1061,9 +1093,9 @@ class AtlasCompiler
         $distance = max(1, hypot($pb['x'] - $pa['x'], $pb['y'] - $pa['y']));
         [$ux, $uy] = [($pb['x'] - $pa['x']) / $distance, ($pb['y'] - $pa['y']) / $distance];
         $this->landmasses[$sa]['bridges'][] = [
-            'from' => [round($pa['x'] + $ux * $pa['r'] * 0.7, 1), round($pa['y'] + $uy * $pa['r'] * 0.6, 1)],
-            // ends at the far landmass's coast rather than inside it, so the two meet in one place
-            'to' => [round($pb['x'] - $ux * $pb['r'] * 1.0, 1), round($pb['y'] - $uy * $pb['r'] * 0.8, 1)],
+            // The facing shores can recede when rerolled. End each side in the landmass's core.
+            'from' => [round($pa['x'] + $ux * $pa['r'] * 0.35, 1), round($pa['y'] + $uy * $pa['r'] * 0.3, 1)],
+            'to' => [round($pb['x'] - $ux * $pb['r'] * 0.4, 1), round($pb['y'] - $uy * $pb['r'] * 0.35, 1)],
             'width' => 34,
         ];
         $this->checks[] = ['id' => "joined-{$sa}-{$sb}", 'type' => 'joined', 'label' => $this->places[$a]['name'].' and '.$this->places[$b]['name'].' are joined by a land bridge', 'rule' => $this->ruleOf([$a, $b]), 'a' => $sa, 'b' => $sb, 'maxWidth' => 90];

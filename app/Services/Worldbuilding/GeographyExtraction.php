@@ -37,7 +37,7 @@ class GeographyExtraction
 
     private const LONG_REPLY_TOKENS = 48000;
 
-    private const MAP_SOURCE_FORMAT = 2;
+    private const MAP_SOURCE_FORMAT = 3;
 
     public function isConfigured(): bool
     {
@@ -92,12 +92,49 @@ class GeographyExtraction
     /** The accepted readings of records that still exist; an archived entry's reading no longer counts. */
     public function currentReadings(World $world): Collection
     {
+        $names = $world->entries()->reorder()->pluck('name', 'id');
         $keys = [
-            ...$world->entries()->reorder()->pluck('id')->map(fn (int $id): string => "entry:{$id}"),
+            ...$names->keys()->map(fn (int $id): string => "entry:{$id}"),
             ...$world->relationships()->reorder()->pluck('id')->map(fn (int $id): string => "relationship:{$id}"),
         ];
 
-        return $world->geographyRecords()->whereNotNull('extraction')->whereIn('record_key', $keys)->orderBy('record_key')->get();
+        $readings = $world->geographyRecords()->whereNotNull('extraction')->whereIn('record_key', $keys)->orderBy('record_key')->get();
+        $water = $readings->filter(fn (WorldGeographyRecord $reading): bool => in_array($reading->extraction['places'][0]['kind'] ?? null, ['ocean', 'sea'], true)
+        );
+        $notes = $world->entries()->whereIn('id', $water->map(fn ($reading) => $reading->extraction['places'][0]['entry']))
+            ->pluck('notes_md', 'id');
+        $entryIds = $names->groupBy(fn (string $name): string => mb_strtolower($name), preserveKeys: true)
+            ->filter(fn ($matches): bool => $matches->count() === 1)
+            ->map(fn ($matches): int => $matches->keys()->first())->all();
+        foreach ($water as $reading) {
+            $id = $reading->extraction['places'][0]['entry'];
+            $fact = $this->explicitWaterLocation($id, $names[$id], $world->name, ltrim($notes[$id] ?? ''), $entryIds);
+            if ($fact !== null) {
+                $reading->extraction = [...$reading->extraction, 'facts' => [...$reading->extraction['facts'], $fact]];
+            }
+        }
+
+        return $readings;
+    }
+
+    /** Use a direct statement or a named coastline in the author's current water entry. */
+    private function explicitWaterLocation(int $id, string $name, string $world, string $notes, array $entryIds): ?array
+    {
+        $direction = '(north(?:east|west)?|south(?:east|west)?|east|west)';
+        $subject = '(?:the\s+)?'.preg_quote($name, '/');
+        $setting = preg_quote($world, '/');
+        $fact = ['subject' => $id, 'object' => null, 'second_object' => null, 'value' => null, 'number' => null];
+        if (preg_match('/^'.$subject.'\s+(?:lies|is)\s+'.$direction.'\s+of\s+'.$setting.'[’\']s\s+(?:principal\s+)?continents\b/iu', $notes, $match)) {
+            return [...$fact, 'type' => 'direction_in', 'value' => strtolower($match[1]), 'quote' => $match[0]];
+        }
+        if (preg_match('/^([^\r\n]+?)[’\']s\s+(?:[\p{L}-]+\s+){0,3}(?:environment|coast|shore|waters)\b/iu', $notes, $match)) {
+            $host = $entryIds[mb_strtolower($match[1])] ?? null;
+            if ($host !== null && $host !== $id) {
+                return [...$fact, 'type' => 'coastal_water', 'object' => $host, 'quote' => $match[0]];
+            }
+        }
+
+        return null;
     }
 
     /** Hash the accepted readings, including their output, so a re-read can invalidate a map. */

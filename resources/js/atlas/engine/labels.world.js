@@ -60,6 +60,8 @@
         return { x: ctx.anchor.x + dx, y: at.y };
       case "point":
         return { x: at.x, y: at.y };
+      case "open-water":
+        return A9.gen.openWaterLabel(world[realm], at);
       case "zone": {
         const zone = world.zones && world.zones[def.id];
         if (!zone) {

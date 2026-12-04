@@ -170,6 +170,33 @@
     return false;
   }
 
+  function waterReachesEdge(grid, x, y, wrapY) {
+    const { w, h, F, px, x0, y0 } = grid;
+    const col = Math.floor((x - x0) / px);
+    const row = Math.floor((y - y0) / px);
+    const start = row * w + col;
+    const seen = new Uint8Array(F.length);
+    const stack = [start];
+    seen[start] = 1;
+    while (stack.length) {
+      const cell = stack.pop();
+      const i = cell % w;
+      const j = Math.floor(cell / w);
+      if (i === 0 || i === w - 1 || (!wrapY && (j === 0 || j === h - 1))) {
+        return true;
+      }
+      const above = ((j + h - 1) % h) * w + i;
+      const below = ((j + 1) % h) * w + i;
+      for (const next of [cell - 1, cell + 1, above, below]) {
+        if (!seen[next] && F[next] <= 0) {
+          seen[next] = 1;
+          stack.push(next);
+        }
+      }
+    }
+    return false;
+  }
+
   // Each check type reads the world and returns {ok, detail}.
   const CHECKS = {
     oceanDominates(check, world) {
@@ -535,17 +562,22 @@
       }
       const grid = world[def.realm].grid;
       const centre = A9.gen.sampleGrid(grid, sea.at[0], sea.at[1]);
-      let shoreLand = 0;
-      for (let k = 0; k < 8; k++) {
-        const angle = (k / 8) * Math.PI * 2;
-        const shore = A9.gen.sampleGrid(grid, sea.at[0] + Math.cos(angle) * sea.rx * 1.5, sea.at[1] + Math.sin(angle) * sea.ry * 1.5);
-        if (shore && shore.F > 0 && world[def.realm].landmasses[shore.id].id === check.landmass) {
-          shoreLand++;
-        }
+      if (!centre || centre.F >= 0) {
+        return { ok: false, detail: "There is no water at the inland sea’s centre." };
       }
+      const open = waterReachesEdge(grid, sea.at[0], sea.at[1], A9.realms.isWrapped(def.realm));
       return {
-        ok: !!centre && centre.F < 0 && shoreLand >= 7,
-        detail: "water at the centre, " + shoreLand + " of 8 compass shores are " + check.landmass + " land",
+        ok: !open,
+        detail: open ? "The sea reaches open ocean." : "The sea is enclosed by land.",
+      };
+    },
+    waterLabel(check, world) {
+      const host = A9.anchors.landmass(check.landmass);
+      const label = host?.labels?.find((candidate) => candidate.id === check.labelId);
+      const point = label?.at?.type === "open-water" && A9.gen.openWaterLabel(world[host.realm], label.at);
+      return {
+        ok: !!point,
+        detail: point ? "The label is over water in the stated region." : "No open water was found in the stated region for this label.",
       };
     },
     settlementOn(check, world) {

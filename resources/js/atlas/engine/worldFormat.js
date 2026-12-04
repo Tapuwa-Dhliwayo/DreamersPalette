@@ -61,6 +61,7 @@
     "relative",
     "above",
     "inlandSea",
+    "waterLabel",
     "orbitalSky",
     "apart",
     "joined",

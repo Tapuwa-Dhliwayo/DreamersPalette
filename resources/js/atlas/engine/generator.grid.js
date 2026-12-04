@@ -1167,6 +1167,33 @@
     return { F: grid.F[k], H: grid.H[k], id: grid.id[k], bio: grid.bio[k] };
   };
 
+  // Look for open water around a proposed label, inside any bearing stated by the records.
+  generator.openWaterLabel = function (realm, at) {
+    const { grid, landmasses } = realm;
+    const coast = at.near ? landmasses.find((land) => land.id === at.near)?.anchor : null;
+    if (at.near && !coast) {
+      return null;
+    }
+    const [west, east] = at.longitude;
+    const [north, south] = at.latitude;
+    const left = Math.max(100, west * A9.W), right = Math.min(A9.W - 100, east * A9.W);
+    const top = Math.max(100, north * A9.H), bottom = Math.min(A9.H - 100, south * A9.H);
+    const maxDistance = coast ? Math.max(coast.rx, coast.ry) + 160 : Infinity;
+    const clearance = [[0, 0], [32, 0], [-32, 0], [0, 18], [0, -18]];
+    for (let step = 0; step < 256; step++) {
+      const angle = step * 2.399963, distance = 24 * Math.sqrt(step);
+      const x = A9.clamp(at.x + Math.cos(angle) * distance, left, right);
+      const y = A9.clamp(at.y + Math.sin(angle) * distance, top, bottom);
+      if (coast && Math.hypot(x - coast.x, y - coast.y) > maxDistance) {
+        continue;
+      }
+      if (clearance.every(([dx, dy]) => (generator.sampleGrid(grid, x + dx, y + dy)?.F ?? 1) <= 0)) {
+        return { x, y };
+      }
+    }
+    return null;
+  };
+
   // nearest coastal land point to (x, y) belonging to landmass idx
   generator.nearestCoast = function (grid, x, y, idx, maxR) {
     const px = grid.px;
