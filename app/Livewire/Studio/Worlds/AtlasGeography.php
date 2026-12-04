@@ -78,7 +78,7 @@ class AtlasGeography extends Component
         $this->notice = 'Reading paused. Records already read are kept.';
     }
 
-    public function generate(AtlasCompiler $compiler, GeographyExtraction $extraction)
+    public function generate(AtlasCompiler $compiler)
     {
         Gate::authorize('update', $this->world);
         $seed = Str::slug($this->world->name).'-'.random_int(1000, 9999);
@@ -88,16 +88,16 @@ class AtlasGeography extends Component
 
             return null;
         }
-        $map = DB::transaction(function () use ($compiled, $extraction): WorldMap {
+        $map = DB::transaction(function () use ($compiled): WorldMap {
             World::whereKey($this->world->id)->lockForUpdate()->firstOrFail();
 
-            return WorldMap::buildFromWorld($this->world, $this->world->name.' atlas', $compiled['definition'], $extraction->sourceFingerprint($this->world), auth()->id());
+            return WorldMap::buildFromWorld($this->world, $this->world->name.' atlas', $compiled['definition'], $compiled['source'], auth()->id());
         });
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
-    public function rebuild(AtlasCompiler $compiler, GeographyExtraction $extraction, int $revision)
+    public function rebuild(AtlasCompiler $compiler, int $revision)
     {
         Gate::authorize('update', $this->world);
         $map = $this->world->atlasMaps()->findOrFail($this->mapId);
@@ -107,7 +107,7 @@ class AtlasGeography extends Component
 
             return null;
         }
-        $map->rebuildFromWorld($compiled['definition'], $extraction->sourceFingerprint($this->world), $revision, auth()->id());
+        $map->rebuildFromWorld($compiled['definition'], $compiled['source'], $revision, auth()->id());
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
@@ -122,11 +122,12 @@ class AtlasGeography extends Component
     public function render(GeographyExtraction $extraction, AtlasCompiler $compiler)
     {
         $progress = $extraction->progress($this->world);
-        $source = $extraction->sourceFingerprint($this->world);
+        $readings = $extraction->currentReadings($this->world);
+        $source = $extraction->sourceFingerprint($readings);
         $map = $this->mapId ? $this->world->atlasMaps()->find($this->mapId) : null;
         // The report only changes when a reading does, so it is compiled once per geography.
-        $report = $progress['read'] > 0
-            ? Cache::remember("atlas-report:{$this->world->id}:{$source}", now()->addDay(), fn (): array => $compiler->compile($this->world, 'report')['report'])
+        $report = $readings->isNotEmpty()
+            ? Cache::remember("atlas-report:{$this->world->id}:{$source}", now()->addDay(), fn (): array => $compiler->compile($this->world, 'report', $readings)['report'])
             : null;
 
         return view('livewire.studio.worlds.atlas-geography', [

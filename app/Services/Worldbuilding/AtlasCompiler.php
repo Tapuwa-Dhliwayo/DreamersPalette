@@ -5,6 +5,7 @@ namespace App\Services\Worldbuilding;
 use App\Models\World;
 use App\Models\WorldCalendar;
 use App\Models\WorldGeographyRecord;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -68,16 +69,19 @@ class AtlasCompiler
     /** stated land bridges between top-level landmasses */
     private array $bridges = [];
 
-    public function compile(World $world, string $seed): array
+    public function compile(World $world, string $seed, ?Collection $readings = null): array
     {
+        $extraction = app(GeographyExtraction::class);
+        $readings ??= $extraction->currentReadings($world);
+        $source = $extraction->sourceFingerprint($readings);
         $this->reset();
-        $this->load($world);
+        $this->load($world, $readings);
         $this->removeContradictions();
         $this->findContainers();
 
         $tops = $this->topLandmasses();
         if ($tops === []) {
-            return ['definition' => null, 'report' => $this->finishedReport()];
+            return ['definition' => null, 'report' => $this->finishedReport(), 'source' => $source];
         }
         $this->layOutTopLevel($tops);
         foreach ($tops as $id) {
@@ -93,7 +97,7 @@ class AtlasCompiler
         $this->addTopLevelChecks($tops);
         $this->reportUndrawn();
 
-        return ['definition' => $this->definition($world, $seed), 'report' => $this->finishedReport()];
+        return ['definition' => $this->definition($world, $seed), 'report' => $this->finishedReport(), 'source' => $source];
     }
 
     private function reset(): void
@@ -106,11 +110,10 @@ class AtlasCompiler
 
     // ---------------------------------------------------------------- reading the stored geography
 
-    private function load(World $world): void
+    private function load(World $world, Collection $readings): void
     {
         $names = $world->entries()->pluck('name', 'id');
         $this->entryNames = $names->all();
-        $readings = app(GeographyExtraction::class)->currentReadings($world);
         foreach ($readings as $reading) {
             /** @var WorldGeographyRecord $reading */
             foreach ($reading->extraction['places'] ?? [] as $place) {
@@ -119,14 +122,43 @@ class AtlasCompiler
                 }
             }
             foreach ($reading->extraction['facts'] ?? [] as $fact) {
-                $this->facts[] = [...$fact, 'record' => $reading->record_key];
+                if ($names->has($fact['subject'])
+                    && ($fact['object'] === null || $names->has($fact['object']))
+                    && ($fact['second_object'] === null || $names->has($fact['second_object']))) {
+                    $this->facts[] = [...$fact, 'record' => $reading->record_key];
+                }
             }
             foreach ($reading->extraction['issues'] ?? [] as $issue) {
                 $this->report['issues'][] = [...$issue, 'record' => $reading->record_key, 'names' => collect($issue['entries'])->map(fn ($id) => $names[$id] ?? null)->filter()->values()->all()];
             }
         }
         ksort($this->places);
+        $this->readLandDirectionsFromQuotes();
         $this->facts = collect($this->facts)->sortBy(fn (array $fact): string => implode('|', [$fact['type'], $fact['subject'], $fact['object'], $fact['second_object'], $fact['value'], $fact['number'], $fact['record']]))->values()->all();
+    }
+
+    /** A place description can itself explicitly name a direction that the reading omitted as a separate fact. */
+    private function readLandDirectionsFromQuotes(): void
+    {
+        foreach ($this->places as $id => $place) {
+            if (! in_array($place['kind'], ['continent', 'island', 'archipelago'], true)) {
+                continue;
+            }
+            $name = preg_quote($place['name'], '/');
+            $kind = $place['kind'];
+            // A directional adjective in a place's own declaration is evidence. A direction in a later
+            // phrase (such as a coast inside the place) or relative to a named parent is not.
+            $pattern = '/^'.$name.'\s+is\s+(?:a|an|the)\s+(?:(?:tiny|small|medium|large|vast|detached|isolated|remote)[,\s]+)*'
+                .'((?:north|south)(?:east|west)?|east|west)ern\s+(?:frontier\s+)?'.$kind.'(?=$|[.!?]|\s+(?:beyond|across)\b)/iu';
+            if (! preg_match($pattern, $place['quote'], $match)) {
+                continue;
+            }
+            $this->facts[] = [
+                'type' => 'direction_in', 'subject' => $id, 'object' => null, 'second_object' => null,
+                'value' => strtolower($match[1]), 'number' => null, 'quote' => $match[0], 'record' => $place['record'],
+                'from_place_quote' => true,
+            ];
+        }
     }
 
     /**
@@ -315,6 +347,17 @@ class AtlasCompiler
         $placed = $this->separate($placed, $radius, $links, $absolute);
         [$placed, $radius] = $this->fitToFrame($placed, $radius);
         foreach ($tops as $id) {
+            $direction = $this->worldDirection($id);
+            if ($stated[$id] || $direction === null) {
+                continue;
+            }
+            $spot = $this->openSpotInDirection($id, $direction, $placed, $radius);
+            if ($spot !== null) {
+                $placed[$id] = $spot;
+                $stated[$id] = true;
+            }
+        }
+        foreach ($tops as $id) {
             $this->at[$id] = ['x' => round($placed[$id][0], 1), 'y' => round($placed[$id][1], 1), 'r' => round($radius[$id], 1), 'stated' => $stated[$id]];
         }
         $this->bridges = collect($links)->flatten(1)->where('kind', 'land_bridge')->all();
@@ -427,7 +470,7 @@ class AtlasCompiler
     {
         $spots = [];
         foreach ($ids as $id) {
-            $direction = $this->worldDirection($id);
+            $direction = $this->worldDirection($id, includePlaceQuotes: false);
             if ($direction !== null) {
                 [$dx, $dy] = self::DIRECTIONS[$direction];
                 $spots[$id] = [self::W / 2 + $dx * self::W * 0.34, self::H / 2 + $dy * self::H * 0.33];
@@ -438,11 +481,46 @@ class AtlasCompiler
         return $spots;
     }
 
-    private function worldDirection(int $id): ?string
+    private function worldDirection(int $id, bool $includePlaceQuotes = true): ?string
     {
         foreach ($this->factsOf('direction_in') as $fact) {
-            if ($fact['subject'] === $id && ($fact['object'] === null || in_array($this->places[$fact['object']]['kind'] ?? null, ['world', 'plane'], true))) {
+            if ($fact['subject'] === $id
+                && ($includePlaceQuotes || ! ($fact['from_place_quote'] ?? false))
+                && ($fact['object'] === null || in_array($this->places[$fact['object']]['kind'] ?? null, ['world', 'plane'], true))) {
                 return $fact['value'];
+            }
+        }
+
+        return null;
+    }
+
+    private function coordinateWindow(float $direction): array
+    {
+        return match (true) {
+            $direction < 0 => [0, 0.48], $direction > 0 => [0.52, 1], default => [0.25, 0.75],
+        };
+    }
+
+    /** Fit an unplaced landmass near its stated bearing without moving the established layout. */
+    private function openSpotInDirection(int $id, string $direction, array $placed, array $radius): ?array
+    {
+        [$dx, $dy] = self::DIRECTIONS[$direction];
+        $target = [self::W * (0.5 + $dx * 0.34), self::H * (0.5 + $dy * 0.33)];
+        [$left, $right] = $this->coordinateWindow($dx);
+        [$top, $bottom] = $this->coordinateWindow($dy);
+        [$xMargin, $yMargin] = [self::MARGIN + $radius[$id] * 1.15, self::MARGIN + $radius[$id] * 0.9];
+        unset($placed[$id]);
+        for ($step = 0; $step < 400; $step++) {
+            $angle = $step * 2.399963;
+            $distance = 30 * sqrt($step);
+            $x = max($xMargin, min(self::W - $xMargin, $target[0] + cos($angle) * $distance * 1.15));
+            $y = max($yMargin, min(self::H - $yMargin, $target[1] + sin($angle) * $distance * 0.9));
+            if ($x < $left * self::W || $x > $right * self::W || $y < $top * self::H || $y > $bottom * self::H) {
+                continue;
+            }
+            $clear = collect($placed)->every(fn (array $point, int $other): bool => hypot(($point[0] - $x) / 1.15, ($point[1] - $y) / 0.9) >= $radius[$id] + $radius[$other] + 60);
+            if ($clear) {
+                return [$x, $y];
             }
         }
 
@@ -947,10 +1025,14 @@ class AtlasCompiler
             $direction = $this->worldDirection($id);
             if ($direction !== null) {
                 [$dx, $dy] = self::DIRECTIONS[$direction];
-                $window = fn (float $d): array => match (true) {
-                    $d < 0 => [0, 0.48], $d > 0 => [0.52, 1], default => [0.25, 0.75]
-                };
-                $this->checks[] = ['id' => 'located-'.$this->slug($id), 'type' => 'located', 'label' => $this->places[$id]['name'].' lies in the '.$direction.' of the world', 'rule' => $this->ruleOf([$id]), 'subject' => $this->slug($id), 'x' => $window($dx), 'y' => $window($dy)];
+                $fromPlaceQuote = $this->worldDirection($id, includePlaceQuotes: false) === null;
+                $this->checks[] = [
+                    'id' => 'located-'.$this->slug($id), 'type' => 'located',
+                    'label' => $this->places[$id]['name'].' lies in the '.$direction.' of the world', 'rule' => $this->ruleOf([$id]),
+                    'subject' => $this->slug($id),
+                    'x' => $fromPlaceQuote && $dx === 0 ? [0, 1] : $this->coordinateWindow($dx),
+                    'y' => $fromPlaceQuote && $dy === 0 ? [0, 1] : $this->coordinateWindow($dy),
+                ];
             }
         }
         foreach ($this->factsOf('larger_than') as $fact) {
@@ -1013,7 +1095,7 @@ class AtlasCompiler
             'seedWords' => ['coast', 'ridge', 'reach', 'vale', 'shoal', 'moor', 'fell', 'strand'],
             'layersOff' => [],
             'rules' => [
-                'SOURCE' => 'Compiled from the world\'s records on '.now()->format('Y/m/d').'; positions the records do not state are proposed',
+                'SOURCE' => 'Compiled from the world\'s records. Positions without a stated direction are proposed.',
                 'CANONICAL_SEED' => $seed,
                 'realms' => collect($realmList)->mapWithKeys(fn (array $realm): array => [$realm['id'] => ['name' => $realm['name'], 'rules' => []]])->all(),
                 'entities' => $this->entities,

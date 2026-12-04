@@ -9,9 +9,9 @@
             <flux:button size="sm" icon="book-open" wire:click="startReading" :disabled="! $configured || $progress['pending'] === 0">{{ match (true) { $progress['read'] === 0 => 'Read world records', $progress['pending'] > 0 => 'Read '.$progress['pending'].' changed records', default => 'Records up to date' } }}</flux:button>
             @endif
             @if($map?->isBuiltFromWorld())
-            <flux:button size="sm" icon="arrow-path" variant="{{ $mapIsStale ? 'primary' : 'filled' }}" wire:click="rebuild({{ $map->revision }})" wire:confirm="Rebuild this map from the world's current geography? Places keep their ids, so your moved places, locks and paint still apply." :disabled="$reading || $progress['read'] === 0">Rebuild from the world</flux:button>
+            <flux:button size="sm" icon="arrow-path" variant="{{ $mapIsStale ? 'primary' : 'filled' }}" wire:click="rebuild({{ $map->revision }})" wire:confirm="Rebuild this map from the world's current geography? Places keep their ids, so your moved places, locks and paint still apply." :disabled="$reading || $report === null">Rebuild from the world</flux:button>
             @else
-            <flux:button size="sm" icon="globe-alt" variant="primary" wire:click="generate" :disabled="$reading || $progress['read'] === 0">Generate map from this world</flux:button>
+            <flux:button size="sm" icon="globe-alt" variant="primary" wire:click="generate" :disabled="$reading || $report === null">Generate map from this world</flux:button>
             @endif
         </div>
         @endcan

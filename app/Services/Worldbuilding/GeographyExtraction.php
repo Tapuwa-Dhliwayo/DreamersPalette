@@ -37,6 +37,8 @@ class GeographyExtraction
 
     private const LONG_REPLY_TOKENS = 48000;
 
+    private const MAP_SOURCE_FORMAT = 2;
+
     public function isConfigured(): bool
     {
         return filled(config('atlas.openrouter_key'));
@@ -98,12 +100,12 @@ class GeographyExtraction
         return $world->geographyRecords()->whereNotNull('extraction')->whereIn('record_key', $keys)->orderBy('record_key')->get();
     }
 
-    /** The geography a map is compiled from, as one fingerprint: it moves only when a counted reading does. */
-    public function sourceFingerprint(World $world): string
+    /** Hash the accepted readings, including their output, so a re-read can invalidate a map. */
+    public function sourceFingerprint(Collection $readings): string
     {
-        $readings = $this->currentReadings($world);
+        $sources = $readings->map(fn (WorldGeographyRecord $record): array => [$record->record_key, $record->fingerprint, $record->extraction]);
 
-        return hash('sha256', $readings->map(fn (WorldGeographyRecord $record): string => $record->record_key.'='.$record->fingerprint)->implode("\n"));
+        return hash('sha256', self::MAP_SOURCE_FORMAT."\n".$sources->toJson(JSON_THROW_ON_ERROR));
     }
 
     /**
