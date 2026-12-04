@@ -8,7 +8,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Read one item by id exactly as the author wrote it: world:1, world:1/person:3, manuscript:1, chapter:5, exercise:2, exercise:2/messages, collection:3, poem:9 or analysis:4. Long text is paged; keep calling with next_offset until it is null.')]
+#[Description('Read one item by id exactly as the author wrote it: world:1, world:1/person:3, world:1/activity, manuscript:1, chapter:5, exercise:2, exercise:2/messages, collection:3, poem:9 or analysis:4. Long text is paged; keep calling with next_offset until it is null.')]
 #[IsReadOnly]
 class Fetch extends AccountTool
 {

@@ -111,9 +111,10 @@ class ProposalTypes
         return array_values(array_filter(array_keys(self::definition($kind)['rules']), fn ($field) => ! str_contains($field, '.')));
     }
 
-    public static function validateFields(string $kind, array $fields): array
+    public static function validateFields(string $kind, array $fields, array $overrides = []): array
     {
-        $rules = self::definition($kind)['rules'];
+        $fieldRules = array_replace(self::definition($kind)['rules'], $overrides);
+        $rules = $fieldRules;
         foreach (Arr::dot($fields) as $path => $content) {
             $rulePath = preg_replace('/\.\d+(?=\.|$)/', '.*', $path);
             $rule = $rules[$rulePath] ?? '';
@@ -123,7 +124,7 @@ class ProposalTypes
         }
         $rules = array_map(fn ($rule) => 'sometimes|'.$rule, $rules);
         // Nested required rules apply whenever their parent collection is supplied.
-        foreach (self::definition($kind)['rules'] as $key => $rule) {
+        foreach ($fieldRules as $key => $rule) {
             if (str_contains($key, '.') && str_contains($rule, 'required')) {
                 $rules[$key] = str_replace('required_with:', 'required_with:fields.', $rule);
             }
@@ -132,7 +133,7 @@ class ProposalTypes
         $validated = Validator::make(['fields' => $fields], ['fields' => 'array:'.implode(',', self::fieldNames($kind)), ...collect($rules)->mapWithKeys(fn ($rule, $field) => ['fields.'.$field => $rule])->all()])->validate()['fields'];
         foreach (Arr::dot($validated) as $path => $content) {
             $rulePath = preg_replace('/\.\d+(?=\.|$)/', '.*', $path);
-            $rule = self::definition($kind)['rules'][$rulePath] ?? '';
+            $rule = $fieldRules[$rulePath] ?? '';
             if ($content !== null && str_contains($rule, 'integer')) {
                 data_set($validated, $path, (int) $content);
             } elseif ($content !== null && str_contains($rule, 'boolean')) {

@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class Canonisation
 {
-    public function __construct(private WorldContext $context, private ProposalChildren $children) {}
+    public function __construct(private WorldContext $context, private ProposalChildren $children, private WorldRecords $records) {}
 
     public function review(WorldExercise $exercise, array $ids): array
     {
@@ -159,22 +159,15 @@ class Canonisation
                 $idea = $exercise->ideas()->findOrFail($change['idea_id']);
                 $target = $change['target_key'] ? $this->context->target($world, $change['target_key']) : null;
                 $before = $target ? $this->context->snapshot($target, true) : null;
-                $attributes = collect($change['after'])->except(array_merge(array_keys(ProposalTypes::definition($idea->kind)['children'] ?? []), ['children_mode', 'person_ids']))->all();
-                if (! $target) {
-                    $target = $idea->kind === 'system' ? MagicSystem::start($world, $attributes, $author) : $world->{ProposalTypes::definition($idea->kind)['relation']}()->create($attributes)->refresh();
-                }
-                $this->children->apply($idea->kind, $target, $change['after'], $exercise, $resolved);
-                if ($target instanceof MagicSystem) {
-                    $target->saveNotes($before ? $attributes : [], $target->revision, $author);
-                } elseif ($before) {
-                    $target->revise($attributes, $target->revision);
-                } elseif (! empty(ProposalTypes::definition($idea->kind)['children']) || isset($change['after']['person_ids'])) {
-                    $target->increment('revision');
-                }
-                $target->refresh();
-                if ($target instanceof WorldMap) {
-                    $target->captureVersion($author->id);
-                }
+                $target = $this->records->save($world, $author, $idea->kind, $change['after'], $target, function (int $id) use ($world, $exercise, $resolved): int {
+                    $idea = $exercise->ideas()->findOrFail($id);
+                    $key = $resolved[$id] ?? $idea->target_key;
+                    if (! $key || ! str_starts_with($key, 'event:')) {
+                        $this->conflict('Include the beat’s event proposal in this acceptance.');
+                    }
+
+                    return $world->events()->withTrashed()->findOrFail((int) substr($key, 6))->id;
+                });
                 $key = $idea->kind.':'.$target->id;
                 $resolved[$idea->id] = $key;
                 $changes[] = ['key' => $key, 'idea_id' => $idea->id, 'provenance' => $idea->provenanceForReview(), 'before' => $before, 'after' => $this->context->snapshot($target, true)];
@@ -259,7 +252,11 @@ class Canonisation
                     $this->conflict('A record has changed since this acceptance. Its newer writing cannot be overwritten by Undo.');
                 }
                 if (($entry['before'] ?? null) === null && isset($entry['key'])) {
-                    $this->requireNoNewLinks($world, $entry['key'], $change->changes);
+                    try {
+                        $this->records->requireNoNewLinks($world, $entry['key'], $change->changes);
+                    } catch (ValidationException $failure) {
+                        $this->conflict($failure->getMessage());
+                    }
                 }
             }
             foreach (array_reverse($change->changes) as $entry) {
@@ -410,81 +407,6 @@ class Canonisation
         $target = $this->context->target($world, $key, true);
 
         return $target->name ?? $target->title ?? $target->label;
-    }
-
-    private function requireNoNewLinks(World $world, string $key, array $changes): void
-    {
-        $createdKeys = array_column(array_filter($changes, fn ($entry) => isset($entry['key']) && $entry['before'] === null), 'key');
-        $relationships = $world->relationships()->where(fn ($query) => $query->where('source_key', $key)->orWhere('target_key', $key))->get();
-        foreach ($relationships as $relationship) {
-            if (! in_array('relationship:'.$relationship->id, $createdKeys, true)) {
-                $this->conflict('New relationships depend on this record. Review them before undoing its creation.');
-            }
-        }
-        $changedKeys = array_column($changes, 'key');
-        [$kind,$id] = explode(':', $key);
-        $id = (int) $id;
-        if ($kind === 'event') {
-            foreach ($world->arcs()->whereHas('beats', fn ($query) => $query->where('event_id', $id))->get() as $arc) {
-                if (! in_array('arc:'.$arc->id, $changedKeys, true)) {
-                    $this->conflict('New arc beats depend on this event. Review them before Undo.');
-                }
-            }
-            foreach ($world->knowledge()->get() as $knowledge) {
-                if (collect($knowledge->knowers ?? [])->contains('event_id', $id) && ! in_array('knowledge:'.$knowledge->id, $changedKeys, true)) {
-                    $this->conflict('New knowledge depends on this event.');
-                }
-            }
-        }
-        if ($kind === 'calendar' && $world->events()->where('calendar_id', $id)->whereNotIn('id', array_map(fn ($entry) => (int) substr($entry, 6), array_filter($changedKeys, fn ($entry) => str_starts_with($entry, 'event:'))))->exists()) {
-            $this->conflict('New events depend on this calendar.');
-        }
-        if (in_array($kind, ['person', 'entry', 'system'], true)) {
-            foreach (['comparisons' => 'subjects', 'investigations' => 'subjects', 'knowledge' => 'knowers'] as $relation => $field) {
-                $recordKind = match ($relation) {
-                    'comparisons' => 'comparison','investigations' => 'investigation','knowledge' => 'knowledge'
-                };
-                foreach ($world->{$relation}()->get() as $record) {
-                    if (collect($record->{$field} ?? [])->contains('key', $key) && ! in_array($recordKind.':'.$record->id, $changedKeys, true)) {
-                        $this->conflict('New structured records depend on this subject.');
-                    }
-                }
-            }
-        }
-        if (in_array($kind, ['person', 'system'], true)) {
-            $column = $kind === 'person' ? 'person_id' : 'system_id';
-            foreach ($world->alignmentCharts()->whereHas('placements', fn ($query) => $query->where($column, $id))->get() as $chart) {
-                if (! in_array('alignment:'.$chart->id, $changedKeys, true)) {
-                    $this->conflict('New placements depend on this subject.');
-                }
-            }
-        }
-        if ($kind === 'person') {
-            foreach ($world->arcs()->where('person_id', $id)->get() as $arc) {
-                if (! in_array('arc:'.$arc->id, $changedKeys, true)) {
-                    $this->conflict('New arcs belong to this character.');
-                }
-            }
-        }
-        if ($kind === 'entry') {
-            foreach ($world->maps()->get() as $map) {
-                if (collect($map->pins ?? [])->contains('entry_id', $id) && ! in_array('map:'.$map->id, $changedKeys, true)) {
-                    $this->conflict('New map pins depend on this entry.');
-                }
-            }
-        }
-        if ($kind === 'system' && $this->context->target($world, $key)->variations()->exists()) {
-            $this->conflict('New manuscript variations depend on this system.');
-        }
-        if (str_starts_with($key, 'person:')) {
-            $person = $this->context->target($world, $key);
-            foreach ($person->events as $event) {
-                $captured = collect($changes)->contains(fn ($entry) => ($entry['participant']['event'] ?? null) === 'event:'.$event->id && ($entry['participant']['person'] ?? null) === $key);
-                if (! $captured && ! in_array('event:'.$event->id, $changedKeys, true)) {
-                    $this->conflict('New event appearances depend on this character. Review them before undoing its creation.');
-                }
-            }
-        }
     }
 
     private function conflict(string $message): never

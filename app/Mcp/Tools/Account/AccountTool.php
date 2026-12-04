@@ -5,6 +5,8 @@ namespace App\Mcp\Tools\Account;
 use App\Models\User;
 use App\Services\Exchange\ExternalMaterialUnavailable;
 use Closure;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -34,6 +36,10 @@ abstract class AccountTool extends Tool
             return Response::structured($read());
         } catch (ExternalMaterialUnavailable|InvalidArgumentException $refusal) {
             return Response::error($refusal->getMessage());
+        } catch (ValidationException $invalid) {
+            return Response::error(json_encode($invalid->errors(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        } catch (ModelNotFoundException) {
+            return Response::error('A referenced record is unavailable in this world.');
         }
     }
 }

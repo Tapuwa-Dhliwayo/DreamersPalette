@@ -66,15 +66,17 @@ export default function ConfirmDialog({
                 role="alertdialog"
                 aria-modal="true"
                 aria-labelledby="confirm-dialog-title"
-                aria-describedby="confirm-dialog-description"
+                aria-describedby={description ? "confirm-dialog-description" : undefined}
                 className="relative w-full max-w-md rounded-2xl bg-white p-6 text-neutral-900 shadow-xl"
             >
                 <h2 id="confirm-dialog-title" className="text-xl font-semibold">
                     {title}
                 </h2>
-                <p id="confirm-dialog-description" className="mt-2 text-sm leading-relaxed text-neutral-600">
-                    {description}
-                </p>
+                {description && (
+                    <div id="confirm-dialog-description" className="mt-2 text-sm leading-relaxed text-neutral-600">
+                        {description}
+                    </div>
+                )}
                 <div className="mt-6 flex flex-wrap justify-end gap-3">
                     <Button
                         ref={cancelRef}

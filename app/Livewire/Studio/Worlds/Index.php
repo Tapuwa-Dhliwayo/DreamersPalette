@@ -39,9 +39,7 @@ class Index extends Component
     {
         $this->authorize('create', World::class);
         $this->form->name = trim($this->form->name);
-        $world = new World($this->form->validate());
-        $world->author_id = Auth::id();
-        $world->save();
+        $world = World::createFor(Auth::user(), $this->form->validate());
         $this->redirectRoute('studio.world', $world);
     }
 

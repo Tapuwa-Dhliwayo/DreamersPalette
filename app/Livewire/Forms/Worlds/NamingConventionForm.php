@@ -22,6 +22,11 @@ class NamingConventionForm extends Form
 
     public function fields(): array
     {
-        return $this->validate(['name' => 'required|string|max:255', 'guidance' => 'required|string|max:20000', 'examples' => 'nullable|string|max:10000', 'source' => 'nullable|string|max:2000', 'reviewed' => 'boolean']);
+        return $this->validate(self::writingRules());
+    }
+
+    public static function writingRules(): array
+    {
+        return ['name' => 'required|string|max:255', 'guidance' => 'required|string|max:20000', 'examples' => 'nullable|string|max:10000', 'source' => 'nullable|string|max:2000', 'reviewed' => 'boolean'];
     }
 }

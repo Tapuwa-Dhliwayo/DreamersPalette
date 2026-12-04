@@ -129,6 +129,9 @@ class Sandbox extends Component
     {
         $this->authorize('update', $world);
         $this->world = $world;
+        if (request()->query('panel') === 'naming') {
+            $this->panel = 'naming';
+        }
         auth()->user()->profile?->rememberOpened(['world_id' => $world->id, 'world_section' => 'sandbox']);
         $this->sendRequest = (string) Str::uuid();
         $this->startForm->connection_id = AssistantConnection::where('user_id', auth()->id())->where('enabled', true)->value('id');

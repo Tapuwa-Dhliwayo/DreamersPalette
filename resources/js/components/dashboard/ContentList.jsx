@@ -110,8 +110,10 @@ export function ContentListRow({
     const canArchive = Boolean(item.capabilities?.archive && onArchive)
     const canAnalyse = Boolean(item.capabilities?.update && onAnalyse)
     const statusLabel = item.is_published ? "Published" : "Draft"
-    const rowMenu = (canAnalyse || canArchive) && (
+    const publishLabel = item.is_published ? "Unpublish" : "Publish"
+    const rowMenu = (canPublish || canAnalyse || canArchive) && (
         <RowMenu label={`Actions for ${title}`}>
+            {canPublish && <RowMenuItem disabled={pending} onClick={() => onPublish(item)}>{publishLabel}</RowMenuItem>}
             {canAnalyse && <RowMenuItem onClick={() => onAnalyse(item)}>Analyse</RowMenuItem>}
             {canArchive && <RowMenuItem danger disabled={pending} onClick={() => onArchive(item)}>{archiveLabel}</RowMenuItem>}
         </RowMenu>
@@ -139,8 +141,8 @@ export function ContentListRow({
                                 type="button"
                                 className={`content-row-status relative z-10 ${item.is_published ? "is-published" : ""}`}
                                 disabled={pending}
-                                title={item.is_published ? "Unpublish" : "Publish"}
-                                aria-label={`${statusLabel}. ${item.is_published ? "Unpublish" : "Publish"} ${title}`}
+                                title={publishLabel}
+                                aria-label={`${statusLabel}. ${publishLabel} ${title}`}
                                 onClick={() => onPublish(item)}
                             >{statusLabel}</button>
                             : <Badge variant={item.is_published ? "success" : "default"}>{statusLabel}</Badge>}

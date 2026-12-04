@@ -11,7 +11,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('exchange_spec')]
-#[Description('Get the DreamersPalette exchange Markdown format for handing work back. Write the file as specified and give it to the author to upload; nothing is written through this connection.')]
+#[Description('Get the DreamersPalette exchange Markdown format for handing work back. Write the file as specified and give it to the author to upload; this tool only describes the file format.')]
 #[IsReadOnly]
 class ExchangeSpec extends AccountTool
 {
