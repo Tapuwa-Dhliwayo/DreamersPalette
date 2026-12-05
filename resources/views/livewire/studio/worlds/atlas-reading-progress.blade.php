@@ -9,6 +9,7 @@
             @if($active)
                 <p class="compile-source-note" role="status">{{ match($reading->status) {
                     'queued' => 'Waiting to start. You can leave this page.',
+                    'waiting' => 'The reading service is busy. Atlas will retry '.($reading->retry_at?->isFuture() ? $reading->retry_at->diffForHumans() : 'shortly').'. You can leave this page.',
                     'pausing' => 'Pausing after the current batch finishes.',
                     default => 'Reading in the background. You can leave this page.',
                 } }}</p>

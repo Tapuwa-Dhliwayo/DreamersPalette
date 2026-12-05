@@ -6,9 +6,11 @@ use App\Models\World;
 use App\Models\WorldEntry;
 use App\Models\WorldGeographyRecord;
 use App\Models\WorldRelationship;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -152,14 +154,13 @@ class GeographyExtraction
     }
 
     /**
-     * Reads up to $limit pending records, skipping the keys given. Returns the keys it attempted and
-     * which of them failed. Two tabs never read the same world at once.
+     * Reads pending records, skipping the keys given. Rate-limited records stay pending.
      */
     public function readNext(World $world, int $limit, array $skip = []): array
     {
         $lock = Cache::lock("atlas-geography-read:{$world->id}", $this->batchLeaseSeconds());
         if (! $lock->get()) {
-            return ['attempted' => [], 'failed' => [], 'busy' => true];
+            return ['attempted' => [], 'failed' => [], 'busy' => true, 'retry_at' => null];
         }
 
         try {
@@ -168,14 +169,15 @@ class GeographyExtraction
             $this->forgetRemoved($world, $canon, $stored);
             $keys = array_slice(array_values(array_diff($this->pendingKeys($canon, $stored), $skip)), 0, $limit);
             $failed = [];
-            foreach ($this->readRecords($canon, $keys) as $key => $outcome) {
+            ['outcomes' => $outcomes, 'retry_at' => $retryAt] = $this->readRecords($canon, $keys);
+            foreach ($outcomes as $key => $outcome) {
                 $this->store($world, $stored->get($key), $key, $this->fingerprint($canon['records'][$key]), $outcome);
                 if ($outcome['error'] !== null) {
                     $failed[] = $key;
                 }
             }
 
-            return ['attempted' => $keys, 'failed' => $failed, 'busy' => false];
+            return ['attempted' => array_keys($outcomes), 'failed' => $failed, 'busy' => false, 'retry_at' => $retryAt];
         } finally {
             $lock->release();
         }
@@ -212,11 +214,11 @@ class GeographyExtraction
         return hash('sha256', implode('|', [config('atlas.contract'), config('atlas.model'), config('atlas.provider'), json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]));
     }
 
-    /** Sends every pass of every record at once and returns, per record, the agreed extraction or an error. */
+    /** Returns any completed record outcomes and the time a rate-limited batch can resume. */
     private function readRecords(array $canon, array $keys): array
     {
         if ($keys === []) {
-            return [];
+            return ['outcomes' => [], 'retry_at' => null];
         }
         $passes = (int) config('atlas.passes');
         $system = $this->prompt()."\n\nINDEX (every entry in this world)\n".json_encode(['world' => $canon['world'], 'index' => $canon['index']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -227,14 +229,19 @@ class GeographyExtraction
             }
         }
         $responses = $this->send($names, $canon, $system);
-        // One more try, never more: for passes the service turned away (rate limits, outages), and with
-        // a larger allowance for passes cut off because a record names so many places that the
-        // model's reasoning ran past the usual limit.
-        $refused = array_filter($names, fn (string $key, string $name): bool => $this->isRetryable($responses[$name] ?? null), ARRAY_FILTER_USE_BOTH);
-        $cutOff = array_filter($names, fn (string $key, string $name): bool => $this->isCutOff($responses[$name] ?? null), ARRAY_FILTER_USE_BOTH);
-        if ($refused !== [] || $cutOff !== []) {
-            sleep($refused !== [] ? 3 : 0);
-            $responses = [...$responses, ...$this->send($refused, $canon, $system), ...$this->send($cutOff, $canon, $system, self::LONG_REPLY_TOKENS)];
+        $retryAt = $this->rateLimitRetryAt($responses);
+        if ($retryAt === null) {
+            $refused = array_filter($names, fn (string $key, string $name): bool => $this->isRetryable($responses[$name] ?? null), ARRAY_FILTER_USE_BOTH);
+            $cutOff = array_filter($names, fn (string $key, string $name): bool => $this->isCutOff($responses[$name] ?? null), ARRAY_FILTER_USE_BOTH);
+            if ($refused !== []) {
+                sleep(3);
+                $responses = [...$responses, ...$this->send($refused, $canon, $system)];
+                $retryAt = $this->rateLimitRetryAt($responses);
+            }
+            if ($cutOff !== [] && $retryAt === null) {
+                $responses = [...$responses, ...$this->send($cutOff, $canon, $system, self::LONG_REPLY_TOKENS)];
+                $retryAt = $this->rateLimitRetryAt($responses);
+            }
         }
 
         $outcomes = [];
@@ -248,12 +255,14 @@ class GeographyExtraction
                 $cost += $passCost;
                 $extraction !== null ? $valid[] = $extraction : $errors[] = $error;
             }
-            $outcomes[$key] = count($valid) >= (int) config('atlas.agreement')
-                ? ['extraction' => $this->agreed($valid), 'error' => null, 'cost' => $cost]
-                : ['extraction' => null, 'error' => implode('; ', array_unique($errors)) ?: 'Too few readings agreed.', 'cost' => $cost];
+            if (count($valid) >= (int) config('atlas.agreement')) {
+                $outcomes[$key] = ['extraction' => $this->agreed($valid), 'error' => null, 'cost' => $cost];
+            } elseif ($retryAt === null) {
+                $outcomes[$key] = ['extraction' => null, 'error' => implode('; ', array_unique($errors)) ?: 'Too few readings agreed.', 'cost' => $cost];
+            }
         }
 
-        return $outcomes;
+        return ['outcomes' => $outcomes, 'retry_at' => $retryAt];
     }
 
     /** @param  array<string, string>  $names  pass name => record key */
@@ -266,12 +275,34 @@ class GeographyExtraction
         return Http::pool(fn (Pool $pool): array => collect($names)->map(
             fn (string $key, string $name) => $pool->as($name)->withToken(config('atlas.openrouter_key'))->connectTimeout(10)->timeout(config('atlas.timeout'))
                 ->post(self::ENDPOINT, $this->body($system, $canon['records'][$key], $maxTokens))
-        )->values()->all());
+        )->values()->all(), concurrency: 3);
+    }
+
+    private function rateLimitRetryAt(array $responses): ?Carbon
+    {
+        $delay = 0;
+        $now = now();
+        foreach ($responses as $response) {
+            if (! $response instanceof Response || $response->status() !== 429) {
+                continue;
+            }
+
+            $header = trim((string) $response->header('Retry-After'));
+            $date = DateTimeImmutable::createFromFormat(DATE_RFC7231, $header, new \DateTimeZone('GMT'));
+            $seconds = match (true) {
+                ctype_digit($header) => (int) $header,
+                $date !== false => $date->getTimestamp() - $now->getTimestamp(),
+                default => (int) config('atlas.rate_limit_wait'),
+            };
+            $delay = max($delay, $seconds, 1);
+        }
+
+        return $delay > 0 ? $now->addSeconds($delay) : null;
     }
 
     private function isRetryable(mixed $response): bool
     {
-        return ! $response instanceof Response || $response->status() === 429 || $response->serverError();
+        return ! $response instanceof Response || $response->serverError();
     }
 
     private function isCutOff(mixed $response): bool

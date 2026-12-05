@@ -11,7 +11,8 @@ return [
     // Each record is read this many times; a fact is kept only when `agreement` passes state it.
     'passes' => 3,
     'agreement' => 2,
-    // Records read per step of the Atlas page's progress loop.
-    'batch' => 6,
+    // Read one record's three passes at a time.
+    'batch' => 1,
+    'rate_limit_wait' => 180,
     'timeout' => 240,
 ];

@@ -92,9 +92,11 @@ stages, each with one owner:
 The Atlas page shows reading progress and the geography report, and builds or rebuilds maps.
 **Read world records** starts a background process. The page refreshes only its progress section
 while the worker reads. Leaving the page does not affect the worker. Pausing lets the current
-batch finish, and resuming reads the remaining records. The Laravel scheduler retries queued or
-interrupted readings through `studio:atlas-read --recover`. The deployment needs the new
-`studio_world_atlas_readings` migration and the existing CLI PHP, `setsid`, and Laravel scheduler.
+record finish, and resuming reads the remaining records. The worker sends the three passes for one
+record at a time. If the provider rate-limits a pass, any record without enough agreed readings
+stays pending. The next attempt waits for the provider's `Retry-After` time, or three minutes if
+no valid time is given. Pausing and resuming preserves that wait. The Laravel scheduler restarts
+queued, interrupted, or due readings through `studio:atlas-read --recover`.
 Rebuilding keeps the saved state, so moved places, locks and paint still
 apply to places whose entries remain. A map built from the world stores the geography fingerprint
 it was compiled from in `studio_world_maps.atlas_source`. The fingerprint covers the accepted

@@ -32,12 +32,14 @@ class AtlasReading
                 return null;
             }
             $reading ??= new WorldAtlasReading(['world_id' => $world->id]);
+            $waiting = $reading->retry_at?->isFuture() ?? false;
             $reading->fill([
-                'status' => 'queued', 'worker_token' => null, 'attempted_keys' => [], 'failed_keys' => [],
+                'status' => $waiting ? 'waiting' : 'queued', 'worker_token' => null,
+                'retry_at' => $waiting ? $reading->retry_at : null, 'attempted_keys' => [], 'failed_keys' => [],
                 'total' => $progress['total'], 'read' => $progress['read'],
             ])->save();
 
-            return $reading->id;
+            return $waiting ? null : $reading->id;
         });
         if ($id !== null) {
             $this->launch($id);
@@ -49,7 +51,7 @@ class AtlasReading
         DB::transaction(function () use ($world): void {
             $reading = WorldAtlasReading::where('world_id', $world->id)->lockForUpdate()->first();
             match ($reading?->status) {
-                'queued' => $reading->update(['status' => 'paused']),
+                'queued', 'waiting' => $reading->update(['status' => 'paused']),
                 'reading' => $reading->update(['status' => 'pausing']),
                 default => null,
             };
@@ -74,12 +76,14 @@ class AtlasReading
 
     public function recover(): void
     {
-        $expired = now()->subSeconds($this->extraction->batchLeaseSeconds());
+        $now = now();
+        $expired = $now->copy()->subSeconds($this->extraction->batchLeaseSeconds());
         WorldAtlasReading::where('status', 'pausing')->where('updated_at', '<=', $expired)
             ->update(['status' => 'paused', 'worker_token' => null]);
-        WorldAtlasReading::whereIn('status', ['queued', 'reading'])
-            ->where('updated_at', '<=', now()->subMinute())
-            ->where(fn ($query) => $query->where('status', 'queued')->orWhere('updated_at', '<=', $expired))
+        WorldAtlasReading::where(fn ($query) => $query
+            ->where(fn ($queued) => $queued->where('status', 'queued')->where('updated_at', '<=', $now->copy()->subMinute()))
+            ->orWhere(fn ($waiting) => $waiting->where('status', 'waiting')->where('retry_at', '<=', $now))
+            ->orWhere(fn ($running) => $running->where('status', 'reading')->where('updated_at', '<=', $expired)))
             ->eachById(fn (WorldAtlasReading $reading) => $this->launch($reading->id));
     }
 
@@ -87,9 +91,11 @@ class AtlasReading
     {
         $token = (string) Str::uuid();
         $claimed = WorldAtlasReading::whereKey($id)->where(function ($query): void {
-            $query->where('status', 'queued')->orWhere(fn ($running) => $running->where('status', 'reading')
-                ->where('updated_at', '<=', now()->subSeconds($this->extraction->batchLeaseSeconds())));
-        })->update(['status' => 'reading', 'worker_token' => $token]);
+            $query->where('status', 'queued')
+                ->orWhere(fn ($waiting) => $waiting->where('status', 'waiting')->where('retry_at', '<=', now()))
+                ->orWhere(fn ($running) => $running->where('status', 'reading')
+                    ->where('updated_at', '<=', now()->subSeconds($this->extraction->batchLeaseSeconds())));
+        })->update(['status' => 'reading', 'worker_token' => $token, 'retry_at' => null]);
         if (! $claimed) {
             return;
         }
@@ -120,9 +126,10 @@ class AtlasReading
                 }
                 $attempted = array_values(array_unique([...$attempted, ...$result['attempted']]));
                 $failed = array_values(array_unique([...$failed, ...$result['failed']]));
+                $retryAt = $result['retry_at'];
                 $progress = $this->extraction->progress($world);
                 $finished = array_diff($progress['pending_keys'], $attempted) === [];
-                DB::transaction(function () use ($owned, $attempted, $failed, $progress, $finished): void {
+                DB::transaction(function () use ($owned, $attempted, $failed, $progress, $finished, $retryAt): void {
                     $reading = (clone $owned)->lockForUpdate()->first();
                     if (! $reading) {
                         return;
@@ -130,12 +137,13 @@ class AtlasReading
                     $status = match (true) {
                         $finished => 'complete',
                         $reading->status === 'pausing' => 'paused',
+                        $retryAt !== null => 'waiting',
                         default => 'reading',
                     };
                     $reading->fill([
                         'status' => $status, 'worker_token' => $status === 'reading' ? $reading->worker_token : null,
                         'attempted_keys' => $attempted, 'failed_keys' => $failed,
-                        'read' => $progress['read'], 'total' => $progress['total'],
+                        'read' => $progress['read'], 'total' => $progress['total'], 'retry_at' => $retryAt,
                     ]);
                     $reading->updated_at = now();
                     $reading->save();
