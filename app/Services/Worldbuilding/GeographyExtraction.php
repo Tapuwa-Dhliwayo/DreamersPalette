@@ -44,6 +44,12 @@ class GeographyExtraction
         return filled(config('atlas.openrouter_key'));
     }
 
+    public function batchLeaseSeconds(): int
+    {
+        // The first request and both retry pools can each consume the full timeout.
+        return (int) config('atlas.timeout') * 3 + 60;
+    }
+
     /** The world as the extraction sees it: the name index and every record, keyed entry:<id> or relationship:<id>. */
     public function records(World $world): array
     {
@@ -151,7 +157,7 @@ class GeographyExtraction
      */
     public function readNext(World $world, int $limit, array $skip = []): array
     {
-        $lock = Cache::lock("atlas-geography-read:{$world->id}", 300);
+        $lock = Cache::lock("atlas-geography-read:{$world->id}", $this->batchLeaseSeconds());
         if (! $lock->get()) {
             return ['attempted' => [], 'failed' => [], 'busy' => true];
         }

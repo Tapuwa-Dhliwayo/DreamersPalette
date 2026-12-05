@@ -1,13 +1,8 @@
-<section class="atlas-geography" x-data x-on:atlas-read-step.window="$wire.step()">
+<section class="atlas-geography">
     <div class="compile-section-heading">
         <h2>World geography</h2>
         @can('update', $world)
         <div class="studio-heading-actions">
-            @if($reading)
-            <flux:button size="sm" icon="pause" wire:click="stopReading">Pause reading</flux:button>
-            @else
-            <flux:button size="sm" icon="book-open" wire:click="startReading" :disabled="! $configured || $progress['pending'] === 0">{{ match (true) { $progress['read'] === 0 => 'Read world records', $progress['pending'] > 0 => 'Read '.$progress['pending'].' changed records', default => 'Records up to date' } }}</flux:button>
-            @endif
             @if($map?->isBuiltFromWorld())
             <flux:button size="sm" icon="arrow-path" variant="{{ $mapIsStale ? 'primary' : 'filled' }}" wire:click="rebuild({{ $map->revision }})" wire:confirm="Rebuild this map from the world's current geography? Places keep their ids, so your moved places, locks and paint still apply." :disabled="$reading || $report === null">Rebuild from the world</flux:button>
             @else
@@ -17,19 +12,10 @@
         @endcan
     </div>
 
-    <p class="compile-source-note">
-        {{ $progress['read'] }} of {{ $progress['total'] }} records read
-        @if($progress['last_read_at']) · last read {{ $progress['last_read_at']->asDateTime() }}@endif
-        @if($progress['pending'] > 0 && ! $reading) · {{ $progress['pending'] }} new or changed since @endif
-    </p>
-    @if($reading || $progress['pending'] > 0)
-    <div class="atlas-progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ $progress['total'] }}" aria-valuenow="{{ $progress['read'] }}" aria-label="Records read"><span style="width: {{ $progress['total'] ? round($progress['read'] / $progress['total'] * 100, 1) : 0 }}%"></span></div>
-    @endif
-    @if($reading)<p class="compile-source-note" role="status" wire:loading wire:target="step,startReading">Reading the next records…</p>@endif
+    <livewire:studio.worlds.atlas-reading-progress :world="$world" :key="'atlas-reading-'.$world->id" />
     @if($notice)<p class="studio-alert" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
     @if($mapIsStale)<p class="studio-alert" role="status">The world's geography has changed since this map was built.</p>@endif
-    @unless($configured)<p class="studio-alert">The extraction service key is not set on this server, so records cannot be read.</p>@endunless
 
     @if($report)
     <dl class="atlas-report-summary">

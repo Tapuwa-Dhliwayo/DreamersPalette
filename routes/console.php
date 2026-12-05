@@ -69,3 +69,5 @@ Artisan::command('dreamers:incidents {operation=list : list, notify, resolve, or
 })->purpose('Inspect incidents, deliver pending alerts, or resume a feature after its fix');
 
 Schedule::command('dreamers:incidents notify')->everyMinute()->withoutOverlapping();
+
+Schedule::command('studio:atlas-read --recover')->everyMinute()->withoutOverlapping();

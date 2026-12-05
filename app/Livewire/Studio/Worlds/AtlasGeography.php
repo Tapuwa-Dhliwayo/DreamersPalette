@@ -5,28 +5,23 @@ namespace App\Livewire\Studio\Worlds;
 use App\Models\World;
 use App\Models\WorldMap;
 use App\Services\Worldbuilding\AtlasCompiler;
+use App\Services\Worldbuilding\AtlasReading;
 use App\Services\Worldbuilding\GeographyExtraction;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * The Atlas page's view of the world's geography: reading the records, what the reading found,
- * and building or rebuilding a map from it. Reading runs in steps the page chains one after
- * another, so progress is real and leaving the page simply pauses it.
+ * Shows the accepted geography and builds maps from it. Reading is handled separately.
  */
 class AtlasGeography extends Component
 {
     public World $world;
 
     public ?int $mapId = null;
-
-    public bool $reading = false;
-
-    /** Records that failed during this reading; they are not retried until the next one. */
-    public array $failedKeys = [];
 
     public string $notice = '';
 
@@ -37,50 +32,14 @@ class AtlasGeography extends Component
         $this->mapId = $mapId;
     }
 
-    public function startReading(GeographyExtraction $extraction): void
+    public function generate(AtlasCompiler $compiler, AtlasReading $reader)
     {
         Gate::authorize('update', $this->world);
-        if (! $extraction->isConfigured()) {
-            $this->notice = 'Reading needs the extraction service key, which is not set on this server.';
+        if ($reader->current($this->world)?->isActive()) {
+            $this->notice = 'Wait for the current reading to finish or pause it before building a map.';
 
-            return;
+            return null;
         }
-        $this->reading = true;
-        $this->failedKeys = [];
-        $this->notice = '';
-        $this->step($extraction);
-    }
-
-    public function step(GeographyExtraction $extraction): void
-    {
-        Gate::authorize('update', $this->world);
-        if (! $this->reading) {
-            return;
-        }
-        $result = $extraction->readNext($this->world, (int) config('atlas.batch'), $this->failedKeys);
-        $this->failedKeys = array_values(array_unique([...$this->failedKeys, ...$result['failed']]));
-        $remaining = count(array_diff($this->pendingKeys($extraction), $this->failedKeys));
-        if ($remaining === 0 && ! $result['busy']) {
-            $this->reading = false;
-            $this->notice = $this->failedKeys === []
-                ? 'Every record is read.'
-                : count($this->failedKeys).' records could not be read this time; their last reading, if any, is kept. Read again later to retry them.';
-
-            return;
-        }
-        // The page asks for the next step once this one has answered.
-        $this->dispatch('atlas-read-step');
-    }
-
-    public function stopReading(): void
-    {
-        $this->reading = false;
-        $this->notice = 'Reading paused. Records already read are kept.';
-    }
-
-    public function generate(AtlasCompiler $compiler)
-    {
-        Gate::authorize('update', $this->world);
         $seed = Str::slug($this->world->name).'-'.random_int(1000, 9999);
         $compiled = $compiler->compile($this->world, $seed);
         if ($compiled['definition'] === null) {
@@ -97,9 +56,14 @@ class AtlasGeography extends Component
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
-    public function rebuild(AtlasCompiler $compiler, int $revision)
+    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, int $revision)
     {
         Gate::authorize('update', $this->world);
+        if ($reader->current($this->world)?->isActive()) {
+            $this->notice = 'Wait for the current reading to finish or pause it before building a map.';
+
+            return null;
+        }
         $map = $this->world->atlasMaps()->findOrFail($this->mapId);
         $compiled = $compiler->compile($this->world, $map->atlas_definition['seed'] ?? Str::slug($this->world->name));
         if ($compiled['definition'] === null) {
@@ -112,16 +76,11 @@ class AtlasGeography extends Component
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
-    private function pendingKeys(GeographyExtraction $extraction): array
-    {
-        $progress = $extraction->progress($this->world);
+    #[On('atlas-reading-updated')]
+    public function refreshGeography(): void {}
 
-        return $progress['pending_keys'];
-    }
-
-    public function render(GeographyExtraction $extraction, AtlasCompiler $compiler)
+    public function render(GeographyExtraction $extraction, AtlasCompiler $compiler, AtlasReading $reader)
     {
-        $progress = $extraction->progress($this->world);
         $readings = $extraction->currentReadings($this->world);
         $source = $extraction->sourceFingerprint($readings);
         $map = $this->mapId ? $this->world->atlasMaps()->find($this->mapId) : null;
@@ -131,11 +90,10 @@ class AtlasGeography extends Component
             : null;
 
         return view('livewire.studio.worlds.atlas-geography', [
-            'progress' => $progress,
+            'reading' => $reader->current($this->world)?->isActive() ?? false,
             'report' => $report,
             'map' => $map,
             'mapIsStale' => $map?->isBuiltFromWorld() && $map->atlas_source !== $source,
-            'configured' => $extraction->isConfigured(),
         ]);
     }
 }

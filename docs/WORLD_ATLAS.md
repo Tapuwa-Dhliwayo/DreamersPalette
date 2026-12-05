@@ -80,18 +80,26 @@ stages, each with one owner:
    biome areas, settlements, labels and canon checks. Where the records say nothing about a
    position, the compiler picks a stable spot from the place's own id and marks the place
    proposed. A landmass's own accepted quote can state its direction directly, even when the
-   reading omitted a separate direction fact. Places the compiler cannot represent are listed
-   with a reason.
+   reading omitted a separate direction fact. Explicit ocean positions or a named coastal region
+   in the author’s text give open-water labels a search region. Places the compiler cannot
+   represent are listed with a reason.
 3. **Generating** (the engine). Terrain, coasts and climate are procedural; the canon checks run
-   on the generated geometry, not on the definition's own numbers.
+   on the generated geometry. Bridge endpoints extend into both landmasses so they can survive
+   coastline changes. Inland seas have a continuous shore, and their check follows the actual
+   water connection to the map edge. Ocean labels look for clear water within their stated
+   region on each generated map.
 
-The Atlas page (`AtlasGeography` Livewire component) shows reading progress, the report (drawn,
-proposed, not drawn, issues), generates a map from the world and rebuilds one when the world's
-geography has changed. Rebuilding keeps the saved state, so moved places, locks and paint still
+The Atlas page shows reading progress and the geography report, and builds or rebuilds maps.
+**Read world records** starts a background process. The page refreshes only its progress section
+while the worker reads. Leaving the page does not affect the worker. Pausing lets the current
+batch finish, and resuming reads the remaining records. The Laravel scheduler retries queued or
+interrupted readings through `studio:atlas-read --recover`. The deployment needs the new
+`studio_world_atlas_readings` migration and the existing CLI PHP, `setsid`, and Laravel scheduler.
+Rebuilding keeps the saved state, so moved places, locks and paint still
 apply to places whose entries remain. A map built from the world stores the geography fingerprint
 it was compiled from in `studio_world_maps.atlas_source`. The fingerprint covers the accepted
-reading output, so a re-read with different facts makes the map stale even when the input is
-unchanged. The separate `2026_12_05_000002_add_atlas_source_to_world_maps` migration adds the
+reading output and direct ocean-location evidence, so either can make a map stale. The separate
+`2026_12_05_000002_add_atlas_source_to_world_maps` migration adds the
 column to installations that already ran the original Atlas migration.
 
 Model choice: the 2026/12/04 benchmark (`storage/app/private/atlas-benchmark-20261204/`, not in
