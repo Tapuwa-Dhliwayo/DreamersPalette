@@ -68,6 +68,7 @@
     "detached",
     "settlementOn",
     "settlementRelative",
+    "undrawn",
   ];
   const EVENT_CONDITIONS = ["allMoonsIn", "noMoonsIn", "pairTogether", "phasing", "manual"];
   const SUN_CHARACTERS = ["summer", "winter"];

@@ -70,6 +70,21 @@
     return world[def.realm].stats.byId[id];
   };
 
+  // Where a settlement stands, or a labelled place is named, on the map: its resolved position, else its label point.
+  const placePoint = (world, id) => {
+    const settlement = world.features.settlements.find((entry) => entry.id === id);
+    if (settlement) {
+      return { x: settlement.x, y: settlement.y };
+    }
+    for (const def of A9.anchors.landmasses) {
+      const label = (def.labels || []).find((entry) => entry.entity === id && entry.at && typeof entry.at.x === "number");
+      if (label) {
+        return { x: label.at.x, y: label.at.y };
+      }
+    }
+    return null;
+  };
+
   // The grid index of a landmass and the grid of its realm.
   const gridOf = (world, id) => {
     const def = A9.anchors.landmass(id);
@@ -486,13 +501,27 @@
       const group = world.islands.filter((o) => o.group === check.subject);
       const own = A9.anchors.landmass(check.subject);
       const surface = own && A9.gen.SURFACE_ROLES.includes(own.role) ? statsOf(world, check.subject) : null;
+      const placed = aerial || surface || group.length ? null : placePoint(world, check.subject);
       const points = aerial
         ? aerial.route.map((p) => ({ x: p[0], y: p[1] }))
         : surface
           ? [{ x: surface.cx, y: surface.cy }]
-          : group.map((o) => o.home);
-      const stat = statsOf(world, check.landmass);
+          : placed
+            ? [placed]
+            : group.map((o) => o.home);
       const centre = points.reduce((sum, p) => ({ x: sum.x + p.x / points.length, y: sum.y + p.y / points.length }), { x: 0, y: 0 });
+      if (check.within !== undefined) {
+        // the target is a settlement or a labelled place: within reach of its point, not within a footprint
+        const target = placePoint(world, check.landmass);
+        const distance = target && points.length ? Math.hypot(centre.x - target.x, centre.y - target.y) : Infinity;
+        return {
+          ok: distance <= check.within,
+          detail: distance === Infinity
+            ? check.subject + " or " + check.landmass + " has no position on the map"
+            : check.subject + " is " + Math.round(distance) + " map units from " + check.landmass + " (within " + check.within + " is required; a position on the map, not a height or depth)",
+        };
+      }
+      const stat = statsOf(world, check.landmass);
       return {
         ok:
           points.length > 0 &&
@@ -637,6 +666,10 @@
         ok: offset > margin,
         detail: check.subject + " lies " + check.direction + " of " + check.of + " by " + Math.round(offset) + " map units",
       };
+    },
+    undrawn(check) {
+      // A relation the records state that the compiler could not draw: always a failure, with the reason.
+      return { ok: false, detail: check.detail };
     },
     orbitalSky(check) {
       const sky = A9.world.sky;

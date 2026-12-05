@@ -4,6 +4,7 @@
 
 | Document | Purpose |
 |----------|---------|
+| [ATLAS_COMPILER_REVIEW_BRIEF.md](ATLAS_COMPILER_REVIEW_BRIEF.md) | Atlas compiler fixes (composites, sizing, placement, checks from facts): review focus and next phases |
 | [EDITORIAL_ASSISTANT_IMPLEMENTATION_BRIEF.md](EDITORIAL_ASSISTANT_IMPLEMENTATION_BRIEF.md) | Proposed author-controlled mechanical corrections, technical review, literary critique and safe revision history |
 | [ENCYCLOPEDIA_REFERENCES_AND_ARCHIVING.md](ENCYCLOPEDIA_REFERENCES_AND_ARCHIVING.md) | Encyclopedia, manuscript links and recoverable studio archives |
 | [WORLD_DEVELOPMENT_TOOLS.md](WORLD_DEVELOPMENT_TOOLS.md) | Characters, gods, timeline, arcs and reusable alignment tools |
