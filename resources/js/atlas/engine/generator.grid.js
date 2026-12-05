@@ -1195,7 +1195,7 @@
   };
 
   // nearest coastal land point to (x, y) belonging to landmass idx
-  generator.nearestCoast = function (grid, x, y, idx, maxR) {
+  generator.nearestCoast = function (grid, x, y, idx, maxR, accepts) {
     const px = grid.px;
     const ci = Math.floor((x - grid.x0) / px),
       cj = Math.floor((y - grid.y0) / px);
@@ -1228,9 +1228,12 @@
           }
           const d = a * a + b * b;
           if (d < best) {
+            const candidateX = grid.x0 + (i + 0.5) * px;
+            const candidateY = grid.y0 + (j + 0.5) * px;
+            if (accepts && !accepts(candidateX, candidateY)) continue;
             best = d;
-            bx = grid.x0 + (i + 0.5) * px;
-            by = grid.y0 + (j + 0.5) * px;
+            bx = candidateX;
+            by = candidateY;
           }
         }
       }

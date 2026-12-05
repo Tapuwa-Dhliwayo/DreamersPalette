@@ -15,7 +15,7 @@
     <livewire:studio.worlds.atlas-reading-progress :world="$world" :key="'atlas-reading-'.$world->id" />
     @if($notice)<p class="studio-alert" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
-    @if($mapIsStale)<p class="studio-alert" role="status">The world's geography has changed since this map was built.</p>@endif
+    @if($mapIsStale)<p class="studio-alert" role="status">Rebuild this map to use the current geography and layout rules.</p>@endif
 
     @if($report)
     <dl class="atlas-report-summary">

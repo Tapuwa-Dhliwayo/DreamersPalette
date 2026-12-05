@@ -39,7 +39,7 @@ class GeographyExtraction
 
     private const LONG_REPLY_TOKENS = 48000;
 
-    private const MAP_SOURCE_FORMAT = 3;
+    private const MAP_SOURCE_FORMAT = 4;
 
     public function isConfigured(): bool
     {
@@ -145,7 +145,7 @@ class GeographyExtraction
         return null;
     }
 
-    /** Hash the accepted readings, including their output, so a re-read can invalidate a map. */
+    /** Version generated maps independently of the extraction contract and include the accepted readings. */
     public function sourceFingerprint(Collection $readings): string
     {
         $sources = $readings->map(fn (WorldGeographyRecord $record): array => [$record->record_key, $record->fingerprint, $record->extraction]);

@@ -372,7 +372,13 @@
       const isle = aerial && aerial.isles[at.isle || 0];
       return isle && { aerial, isle, ...A9.sim.aerialPos(aerial, isle) };
     }
-    const island = world.islands.filter((o) => o.group === at.group)[at.index || 0];
+    const islands = world.islands.filter((o) => o.group === at.group);
+    if (at.bearing) {
+      const [dx, dy] = at.bearing;
+      const projection = (island) => island.home.x * dx + island.home.y * dy;
+      islands.sort((a, b) => projection(b) - projection(a));
+    }
+    const island = islands[at.index || 0];
     return island && settlementSnap(world, def, spec, { x: island.home.x + (at.dx || 0), y: island.home.y + (at.dy || 0) });
   }
   function settlementSnap(world, def, spec, site) {
@@ -407,6 +413,24 @@
         return site && { ...spec, entity: spec.entity || spec.id, realm: def.realm, landmass: def.id, ...site };
       })
       .filter(Boolean);
+  }
+
+  function respectSettlementBearings(world, settlements) {
+    const byId = new Map(settlements.map((site) => [site.id, site]));
+    for (const site of settlements) {
+      if (!site.snapBearing) continue;
+      const reference = byId.get(site.snapBearing.reference);
+      if (!reference) continue;
+      const [dx, dy] = site.snapBearing.direction;
+      const inDirection = (x, y) =>
+        (dx === 0 || (x - reference.x) * dx > 0) && (dy === 0 || (y - reference.y) * dy > 0);
+      if (inDirection(site.x, site.y)) continue;
+      const realm = world[site.realm];
+      const index = landmassIndex(realm, site.landmass);
+      if (index < 0) continue;
+      const coast = generator.nearestCoast(realm.grid, site.at[0], site.at[1], index, 320, inDirection);
+      if (coast) Object.assign(site, coast);
+    }
   }
 
   // An entrance joins sites in different realms; each end is drawn in its own realm. An end is
@@ -471,6 +495,7 @@
     });
 
     A9.anchors.landmasses.forEach((def) => f.settlements.push(...settlementsOf(world, def)));
+    respectSettlementBearings(world, f.settlements);
 
     f.entrances = (A9.anchors.entrances || []).map((spec) => ({
       id: spec.id,

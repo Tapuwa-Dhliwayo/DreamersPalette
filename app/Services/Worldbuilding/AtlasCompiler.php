@@ -1107,19 +1107,33 @@ class AtlasCompiler
      */
     private function addLevelChecks(): void
     {
+        $targets = [];
+        foreach ([...$this->factsOf('above'), ...$this->factsOf('below')] as $fact) {
+            if (isset($this->at[$fact['object']])) {
+                $targets[$fact['subject']][$fact['object']] = true;
+            }
+        }
         foreach (array_keys($this->places) as $id) {
-            $over = $this->levelOver[$id] ?? $this->levelTarget($id);
-            if ($over === null || ! isset($this->at[$id])) {
+            if (! isset($this->at[$id]) || ! in_array($this->layerOf($id), ['sky', 'underground'], true)) {
                 continue;
             }
-            $target = $this->isLandmass($over) ? ['landmass' => $this->slug($over)] : ['landmass' => $this->slug($over), 'within' => $this->levelReach($id, $over)];
-            $this->checks[] = [...$this->levelIdentity($id, $over), 'type' => 'above', 'subject' => $this->slug($id), ...$target];
+            $over = $this->levelOver[$id] ?? $this->levelTarget($id);
+            if ($over !== null) {
+                $targets[$id][$over] = true;
+            }
+            foreach (array_keys($targets[$id] ?? []) as $target) {
+                $check = [...$this->levelIdentity($id, $target), 'type' => 'above', 'subject' => $this->slug($id), 'landmass' => $this->slug($target)];
+                if (! $this->isLandmass($target)) {
+                    $check['within'] = $this->levelReach($id, $target);
+                }
+                $this->checks[] = $check;
+            }
         }
     }
 
     private function levelIdentity(int $id, int $over): array
     {
-        return ['id' => 'level-'.$this->slug($id), 'label' => $this->places[$id]['name'].' lies '.($this->layerOf($id) === 'sky' ? 'above ' : 'beneath ').$this->places[$over]['name'], 'rule' => $this->ruleOf([$id])];
+        return ['id' => 'level-'.$this->slug($id).'-'.$this->slug($over), 'label' => $this->places[$id]['name'].' lies '.($this->layerOf($id) === 'sky' ? 'above ' : 'beneath ').$this->places[$over]['name'], 'rule' => $this->ruleOf([$id])];
     }
 
     /** How many places on one level lie over the same surface place, so they can be spread across it. */
@@ -1542,14 +1556,45 @@ class AtlasCompiler
         };
         $settlement = ['id' => $this->slug($id), 'kind' => $kind];
         $settlement += match ($hostDef['role']) {
-            'archipelago-nation' => ['at' => ['group' => $hostDef['id'], 'index' => crc32('isle-'.$id) % 5]],
+            'archipelago-nation' => ['at' => $this->islandSettlementSite($id, $hostDef['id'])],
             default => ['at' => [$x, $y], 'snap' => match (true) {
                 $keepPoint => 'none',
                 ($this->isCoastal($id) || $kind === 'port') && $this->relativeSide($id) === null => 'coast',
                 default => 'land',
             }],
         };
+        if (($settlement['snap'] ?? null) === 'land') {
+            $constraint = $this->crossLevelSettlementBearing($id);
+            if ($constraint !== null) {
+                $settlement['snapBearing'] = $constraint;
+            }
+        }
         $hostDef['settlements'][] = $settlement;
+    }
+
+    private function islandSettlementSite(int $id, string $group): array
+    {
+        $side = $this->statedSide($id, (int) substr($group, 1)) ?? $this->relativeSide($id);
+
+        return match ($side) {
+            null, 'centre' => ['group' => $group, 'index' => crc32('isle-'.$id) % 5],
+            default => ['group' => $group, 'bearing' => self::DIRECTIONS[$side]],
+        };
+    }
+
+    private function crossLevelSettlementBearing(int $id): ?array
+    {
+        foreach ($this->factsOf('direction_from') as $fact) {
+            $other = $fact['object'];
+            if ($fact['subject'] !== $id || $fact['value'] === 'centre' || ! isset($this->at[$other])
+                || ($this->places[$other]['kind'] ?? null) !== 'settlement' || $this->layerOf($id) === $this->layerOf($other)) {
+                continue;
+            }
+
+            return ['reference' => $this->slug($other), 'direction' => self::DIRECTIONS[$fact['value']]];
+        }
+
+        return null;
     }
 
     private function addLandmarkOf(int $id, int $settlement, array &$hostDef): void
@@ -1592,7 +1637,7 @@ class AtlasCompiler
                 $this->checks[] = ['id' => 'settlements-'.$slug, 'type' => 'settlementOn', 'label' => 'Settlements of '.$this->landmassName($slug).' stand on it', 'rule' => 'Containment stated in the records', 'landmass' => $slug, 'settlements' => $ids];
             }
         }
-        $settled = collect($this->landmasses)->flatMap(fn (array $def) => collect($def['settlements'] ?? [])->filter(fn (array $s): bool => array_is_list($s['at']))->pluck('id'))->flip();
+        $settled = collect($this->landmasses)->flatMap(fn (array $def) => collect($def['settlements'] ?? [])->pluck('id'))->flip();
         foreach ($this->factsOf('direction_from') as $fact) {
             $a = $this->slug($fact['subject']);
             $b = isset($this->places[$fact['object']]) ? $this->slug($fact['object']) : null;
@@ -1875,7 +1920,7 @@ class AtlasCompiler
                 'inside' => $object !== null && $isPlace($subject, ['sea', 'lake']) && $isPlace($object, $landish)
                     ? [[$this->inlandSeaIdentity($subject, $this->containerOf($subject) ?? $object), [$subject]]] : [],
                 'above', 'below' => $object !== null && isset($this->places[$object]) && in_array($this->layerOf($subject), ['sky', 'underground'], true)
-                    ? [[$this->levelIdentity($subject, $object), [$subject]]] : [],
+                    ? [[$this->levelIdentity($subject, $object), [$subject, $object]]] : [],
                 'direction_from' => $object !== null && $isPlace($subject, ['settlement']) && $isPlace($object, ['settlement'])
                     ? collect($this->cardinals($fact['value']))->map(fn (string $direction): array => [$this->settlementRelativeIdentity($fact, $direction), [$subject, $object]])->all() : [],
                 default => [],

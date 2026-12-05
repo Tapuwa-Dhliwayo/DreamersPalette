@@ -84,7 +84,7 @@ class AtlasGeography extends Component
         $readings = $extraction->currentReadings($this->world);
         $source = $extraction->sourceFingerprint($readings);
         $map = $this->mapId ? $this->world->atlasMaps()->find($this->mapId) : null;
-        // The report only changes when a reading does, so it is compiled once per geography.
+        // The source includes the map format and accepted readings.
         $report = $readings->isNotEmpty()
             ? Cache::remember("atlas-report:{$this->world->id}:{$source}", now()->addDay(), fn (): array => $compiler->compile($this->world, 'report', $readings)['report'])
             : null;
