@@ -5,7 +5,7 @@
 return [
     'openrouter_key' => env('OPENROUTER_API_KEY'),
     'model' => env('ATLAS_EXTRACTION_MODEL', 'deepseek/deepseek-v4.1-flash-1017'),
-    'provider' => env('ATLAS_EXTRACTION_PROVIDER', 'sail-research'),
+    'provider' => env('ATLAS_EXTRACTION_PROVIDER', 'deepinfra/fp8'),
     'seed' => 20261204,
     'contract' => 'v5',
     // Each record is read this many times; a fact is kept only when `agreement` passes state it.

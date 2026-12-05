@@ -112,6 +112,13 @@ most consistent eligible model: about 18 of 21 records identical across ten vote
 storage is what makes the map repeatable; the model's variation only matters when a record is
 re-read after it changes.
 
+The default provider is DeepInfra's FP8 endpoint for the same DeepSeek model. Sail Research's
+shared capacity repeatedly rate-limited the live read. DeepInfra completed all 24 requests for
+eight synthetic records at the Atlas worker's normal concurrency, and all eight passed their
+canon checks. The endpoint is on OpenRouter's zero-retention list and routing stays pinned.
+The new provider changes the reading fingerprint, so the worker re-reads records while the
+previous accepted results remain available to the map.
+
 Not drawn yet: named rivers, roads and sea routes, other planes, city maps from records, and
 planetary systems from records.
 
