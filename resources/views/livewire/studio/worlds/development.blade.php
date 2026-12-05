@@ -14,8 +14,23 @@
             'arcs' => 'Arcs track how a character or theme changes beat by beat on a measure you choose.',
             'alignments' => 'Alignment charts place characters and concepts on two axes to show where each stands.',
         ];
+        $chronologyBands = [];
+        if ($section === 'timeline' && $timelineView === 'sequence') {
+            foreach ($entries as $event) {
+                $caption = $event->calendar?->name;
+                if (!$caption && str_contains($event->date_label ?? '', ' — ')) {
+                    $caption = Str::before($event->date_label, ' — ');
+                }
+                $last = array_key_last($chronologyBands);
+                if ($last === null || $chronologyBands[$last]['caption'] !== $caption) {
+                    $chronologyBands[] = ['caption' => $caption, 'events' => []];
+                    $last = array_key_last($chronologyBands);
+                }
+                $chronologyBands[$last]['events'][] = $event;
+            }
+        }
     @endphp
-    <div class="world-development tool-{{ $section }} {{ $section === 'timeline' && $timelineView === 'lanes' ? 'timeline-lanes-open' : '' }}" :class="{ 'browse-open': browse }">
+    <div @class(['world-development', 'tool-'.$section, 'timeline-lanes-open' => $section === 'timeline' && $timelineView === 'lanes', 'timeline-overview-open' => $section === 'timeline' && $timelineView === 'sequence']) :class="{ 'browse-open': browse }">
         <aside class="world-browser" aria-label="{{ $titles[$section] }}">
             <div class="world-section-heading"><h2>{{ $titles[$section] }}</h2><button class="development-browse-toggle" x-ref="closeBrowse" @click="browse = false; $nextTick(() => $refs.openBrowse.focus())" aria-label="Close browse"><flux:icon.x-mark /></button></div>
             <flux:input wire:model.live.debounce.250ms="search" label="Search" icon="magnifying-glass" />
@@ -29,13 +44,6 @@
                 </div>
                 @if($timelineView === 'lanes')
                     @include('livewire.studio.worlds.timeline-lanes')
-                @else
-                <p class="chronology-scale">Earlier <span aria-hidden="true">↓</span> Later · ordered sequence, not elapsed time</p>
-                <ol class="world-event-rail" aria-label="World chronology">
-                    @forelse($entries as $event)
-                        <li wire:key="chronology-{{ $event->id }}" @class(['active' => $selected === $event->id])><button x-on:click="browse = false; $wire.select({{ $event->id }}).then(() => { if (window.matchMedia('(max-width: 760px)').matches) document.getElementById('studio-main').scrollIntoView({ behavior: 'smooth', block: 'start' }); })" aria-pressed="{{ $selected === $event->id ? 'true' : 'false' }}"><span class="chronology-date">{{ $event->calendarLabel() ?: ($event->date_label ?: 'Undated') }}</span><span class="chronology-marker" aria-hidden="true"></span><span class="chronology-event"><strong>{{ $event->title }}</strong>@if(filled($event->notes_md))<small>{{ Str::limit(strip_tags($event->notes_md), 160) }}</small>@endif<span class="chronology-order">Sequence {{ $event->position + 0 }}</span></span></button></li>
-                    @empty<li class="world-empty">{{ $search ? 'No matching events' : 'No events yet' }}</li>@endforelse
-                </ol>
                 @endif
             @else
             <div class="development-entries">
@@ -53,16 +61,77 @@
         <main id="studio-main" class="world-document development-document" :inert="browse">
             <button class="development-browse-toggle" x-ref="openBrowse" @click="browse = true; $nextTick(() => $refs.closeBrowse.focus())"><flux:icon.bars-3 variant="micro" />Browse {{ strtolower($titles[$section]) }}</button>
             <p class="development-notice" role="status">{{ $notice }}</p>
+            @if($section === 'timeline' && $timelineView === 'sequence')
+                <section class="chronology-overview" aria-label="World chronology">
+                    <div class="world-visual-heading"><span>{{ $entries->count() }} {{ Str::plural('event', $entries->count()) }}</span><small>Earlier to later · sequence, not elapsed time</small></div>
+                    <div class="chronology-overview-bands">
+                        @forelse($chronologyBands as $band)
+                            <section class="chronology-band" style="--band-events: {{ min(8, count($band['events'])) }}" wire:key="chronology-band-{{ $band['events'][0]->id }}">
+                                @if($band['caption'] && (count($band['events']) > 1 || Str::endsWith(Str::lower($band['caption']), ' epoch')))
+                                    <h2>{{ $band['caption'] }}</h2>
+                                @endif
+                                <ol class="chronology-overview-events">
+                                    @foreach($band['events'] as $event)
+                                        <li wire:key="chronology-{{ $event->id }}">
+                                            <button type="button" wire:click="select({{ $event->id }})" aria-pressed="{{ $selected === $event->id ? 'true' : 'false' }}">
+                                                <span class="chronology-overview-mark" aria-hidden="true"></span>
+                                                <strong>{{ $event->title }}</strong>
+                                                <span>{{ $event->calendarLabel() ?: ($event->date_label ?: 'Undated') }}</span>
+                                            </button>
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </section>
+                        @empty
+                            <p class="world-empty">{{ $search || $character ? 'No matching events' : 'No events yet' }}</p>
+                        @endforelse
+                    </div>
+                </section>
+            @endif
             @if($entry)
                 <div class="world-entry-heading"><div><h1>{{ in_array($section, ['people','entries']) ? $entry->name : $entry->title }}</h1>@if($section === 'people')<div class="world-aliases">@foreach($entry->roles as $personRole)<span>{{ $personRole }}</span>@endforeach</div>@endif</div>@can('update', $world)<div class="studio-heading-actions">@if($section === 'people' && !$entry->trashed())<flux:button size="sm" icon="language" :href="route('studio.world.sandbox', ['world' => $world, 'nameFor' => $entry->id])">Explore names</flux:button>@endif @if(!$entry->trashed())<flux:button icon="pencil-square" size="sm" wire:click="edit('{{ $kinds[$section] }}', {{ $entry->id }})">Edit</flux:button>@endif<flux:button size="sm" :icon="$entry->trashed() ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveRecord({{ $entry->id }}, {{ $entry->revision }}, {{ $entry->trashed() ? 'false' : 'true' }})">{{ $entry->trashed() ? 'Restore' : 'Archive' }}</flux:button></div>@endcan</div>
                 @if($entry->trashed())<p class="studio-alert">Archived. Existing links and saved book versions are kept.</p>@endif
                 @if($section === 'entries')
                     <p class="world-state">{{ $entry->type->name }}</p>
                     @if(count($entry->aliases))<div class="development-fact"><h2>Also known as</h2><p>{{ implode(' · ', $entry->aliases) }}</p></div>@endif
-                <x-studio.markdown :text="$entry->notes_md ?? ''" />
+                    <div class="world-record-spread">
+                        <article class="world-record-prose"><x-studio.markdown :text="$entry->notes_md ?? ''" /></article>
+                        @if($atlas || $subjectConnections->isNotEmpty())
+                            <aside class="world-record-context" aria-label="Record context">
+                                @if($atlas)
+                                    <section class="world-context-location">
+                                        @if($atlas->image_path)<img src="{{ route('studio.world.map.image', ['world' => $world, 'map' => $atlas->id]) }}" alt="{{ $atlas->title }} map overview" loading="lazy">@endif
+                                        @can('update', $world)
+                                            <a href="{{ route('studio.world.map.atlas', ['world' => $world, 'map' => $atlas->id, 'entry' => $entry->id]) }}"><flux:icon.globe-alt variant="micro" /> Open in Atlas</a>
+                                        @else
+                                            <a href="{{ route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]) }}" wire:navigate><flux:icon.globe-alt variant="micro" /> View map</a>
+                                        @endcan
+                                    </section>
+                                @endif
+                                @if($subjectConnections->isNotEmpty())
+                                    <section class="world-context-links">
+                                        <h2>Connections <span>{{ $subjectConnections->count() }}</span></h2>
+                                        @foreach($subjectConnections->take(5) as $connection)
+                                            @php
+                                                $linked = $connection->source_key === 'entry:'.$entry->id
+                                                    ? [$connection->target_key, $connection->target_name]
+                                                    : [$connection->source_key, $connection->source_name];
+                                            @endphp
+                                            <a href="{{ $worldContext->url($world, $linked[0]) }}" wire:navigate><strong>{{ $linked[1] }}</strong><small>{{ $connection->displayLabel() }}</small></a>
+                                        @endforeach
+                                        <a href="{{ route('studio.world.thinking', ['world' => $world, 'section' => 'relationships', 'subjectFilter' => 'entry:'.$entry->id]) }}" wire:navigate><flux:icon.share variant="micro" /> Open connection map</a>
+                                    </section>
+                                @endif
+                            </aside>
+                        @endif
+                    </div>
                 @elseif($section === 'people')
                     @if(count($entry->aliases))<div class="development-fact"><h2>Also known as</h2><p>{{ implode(' · ', $entry->aliases) }}</p></div>@endif
-                    @if($entry->domain)<div class="development-fact"><h2>Domains & allegiances</h2><p>{{ $entry->domain }}</p></div>@endif
+                    <div class="world-character-overview">
+                        @if($entry->domain)<div><flux:icon.map-pin variant="micro" /><span>Domains & allegiances</span><strong>{{ $entry->domain }}</strong></div>@endif
+                        <a href="{{ route('studio.world.thinking', ['world' => $world, 'section' => 'relationships', 'subjectFilter' => 'person:'.$entry->id]) }}" wire:navigate><flux:icon.share variant="micro" /><span>Connections</span><strong>{{ $subjectConnections->count() }}</strong></a>
+                        <a href="{{ route('studio.world.develop', ['world' => $world, 'section' => 'timeline', 'character' => $entry->id]) }}" wire:navigate><flux:icon.clock variant="micro" /><span>Timeline appearances</span><strong>{{ $entry->events->count() }}</strong></a>
+                    </div>
                     @if($entry instanceof \App\Models\WorldPerson)
                     @foreach($entry->profile ?? [] as $profileSection => $content)@if(filled($content))<section><h3>{{ ucfirst($profileSection) }}</h3><x-studio.markdown :text="$content" /></section>@endif @endforeach
                 @endif
@@ -92,14 +161,17 @@
                     <p x-cloak x-show="moveError" x-text="moveError" role="alert" class="studio-alert"></p>
                     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
                     <x-studio.alignment-board :chart="$entry" :placements="$placements" :editable="!$archivedChildren && !$entry->trashed() && auth()->user()->can('update', $world)" />
+                    <details class="alignment-index" @if($placements->isEmpty()) open @endif>
+                    <summary>Placements · {{ $placements->count() }}</summary>
                     <ol class="development-placements">@forelse($placements as $placement)<li wire:key="placement-{{ $placement->id }}"><div class="world-rule-heading"><h3>{{ $loop->iteration }}. {{ $placement->name }}</h3>@can('update', $world)@if(!$entry->trashed())<flux:button size="sm" :icon="$placement->trashed() ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveChild('placement', {{ $placement->id }}, {{ $placement->revision }}, {{ $placement->trashed() ? 'false' : 'true' }})">{{ $placement->trashed() ? 'Restore' : 'Archive' }}</flux:button>@endif@endcan<span>({{ $placement->x }}, {{ $placement->y }})</span>@can('update', $world)@if(!$archivedChildren && !$entry->trashed())<flux:button icon="pencil-square" size="sm" wire:click="edit('placement', {{ $placement->id }})">Edit placement</flux:button>@endif@endcan</div>@if($placement->person)<a href="{{ route('studio.world.develop', ['world' => $world, 'section' => 'people', 'selected' => $placement->person_id]) }}">{{ $placement->person->name }}</a>@endif @if($placement->system)<a @if(!$placement->system->trashed()) href="{{ route('studio.world.magic', ['world' => $world, 'system' => $placement->system_id]) }}" @endif>{{ $placement->system->name }}{{ $placement->system->trashed() ? ' · Archived' : '' }}</a>@endif<x-studio.markdown :text="$placement->reason_md ?? ''" /></li>@empty<p>No subjects placed</p>@endforelse</ol>
+                    </details>
                 @endif
             @else
                 <x-studio.empty-state :icon="$emptyIcons[$section]" :title="$titles[$section]" as="h1">{{ $emptyText[$section] }}<x-slot:action>@can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit('{{ $kinds[$section] }}')">{{ $addLabels[$section] }}</flux:button>@endcan</x-slot:action></x-studio.empty-state>
             @endif
         </main>
     </div>
-    <flux:modal wire:model="editing" class="world-form-modal" :dismissible="false" :closable="false">
+    <flux:modal wire:model.live="editing" class="world-form-modal" x-on:close="dirty = false" :closable="false">
         <form wire:submit="save" class="studio-form" wire:key="world-form-{{ $editingKind }}-{{ $editingId ?? 'new' }}">
             <flux:heading size="lg">{{ $editingId ? 'Edit' : 'New' }} {{ ['entry' => 'encyclopedia entry', 'person' => 'character', 'event' => 'event', 'arc' => 'arc', 'beat' => 'arc beat', 'alignment' => 'alignment chart', 'placement' => 'placement'][$editingKind] }}</flux:heading>
             @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
@@ -121,7 +193,7 @@
 <p>Calendar date: {{ $editingCalendarEvent->calendarLabel() }}. <a href="{{ route('studio.world.calendars', ['world' => $world, 'selected' => $editingCalendarEvent->calendar_id]) }}">Change or remove it in Calendars</a>.</p>
 <flux:error name="eventForm.date_label" />
 @else
-<flux:input label="World date or era" wire:model="eventForm.date_label" />
+<flux:input label="World date or era" description="To group an event under an epoch, start with the epoch name, as in Third Epoch — 1500 AC." wire:model="eventForm.date_label" />
 @endif
                 <flux:input label="Chronological order" description="Lower numbers appear earlier. Decimals let you insert events between others." type="number" step="0.001" wire:model="eventForm.position" />
                 <flux:textarea label="What happened · Markdown" wire:model="eventForm.notes_md" rows="8" />
@@ -154,7 +226,7 @@
                 </details>
                 <flux:textarea label="Reasoning · Markdown" wire:model="placementForm.reason_md" rows="3" />
             @endif
-            <div class="studio-form-actions"><flux:button @click="dirty = false" wire:click="$set('editing', false)">Cancel</flux:button><flux:button type="submit" variant="primary" icon="check">Save</flux:button></div>
+            <div class="studio-form-actions"><flux:modal.close><flux:button type="button">Cancel</flux:button></flux:modal.close><flux:button type="submit" variant="primary" icon="check">Save</flux:button></div>
         </form>
     </flux:modal>
 </div>

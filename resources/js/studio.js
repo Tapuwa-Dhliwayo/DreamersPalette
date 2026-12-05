@@ -2,6 +2,9 @@ import './sandbox';
 import { showIncident } from './services/incidentNotice';
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import { getGrammarSuggestions, getThesaurusSuggestions, getDefinitions, getSpellingSuggestions } from './services/writingAssistantService';
+import relationshipNetwork from './relationshipNetwork';
+
+Alpine.data('relationshipNetwork', relationshipNetwork);
 
 const MANUSCRIPT_AUTOSAVE_INTERVAL = 5 * 60 * 1000;
 

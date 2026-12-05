@@ -49,6 +49,7 @@
 
             </div>
             @endif
+            @if(!$viewMap->isAtlas() || $viewMap->journey || $viewMap->pins)
             <section class="geography-journey"><h2>Journey</h2><p>{{ $viewMap->width_units ? 'Map width: '.number_format($viewMap->width_units, 2).' '.$viewMap->unit : 'No scale set. Distances are not estimated.' }}</p>
             @foreach($viewMap->journeyLegs() as $leg)<div><span>{{ $leg['from'] }} → {{ $leg['to'] }}</span><strong>{{ $leg['distance'] !== null ? number_format($leg['distance'], 2).' '.$viewMap->unit : 'Unknown' }}</strong></div>
             
@@ -67,6 +68,7 @@
             
 @endforeach
 </section>
+            @endif
             <x-studio.markdown :text="$viewMap->notes_md ?? ''" />
             
 @else
@@ -76,7 +78,7 @@
 
         </main>
     </div>
-    <flux:modal wire:model="editing" class="thinking-modal" :dismissible="false" :closable="false">
+    <flux:modal wire:model.live="editing" class="thinking-modal" :closable="false">
         <form wire:submit="save" class="thinking-form"><h2>{{ $editingId ? 'Edit map' : 'New map' }}</h2>
             @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>
             @enderror
@@ -114,15 +116,15 @@
 @endforeach
 <flux:button size="sm" icon="plus" wire:click="addStop">Add stop</flux:button><flux:error name="form.journey" /><flux:error name="form.journey.*" /></section>
             <flux:textarea label="Geography & journey notes" wire:model="form.notes_md" rows="4" />
-            <div class="thinking-actions"><flux:button wire:click="$set('editing', false)">Cancel</flux:button><flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save,form.image">Save map</flux:button></div>
+            <div class="thinking-actions"><flux:modal.close><flux:button type="button">Cancel</flux:button></flux:modal.close><flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save,form.image">Save map</flux:button></div>
         </form>
     </flux:modal>
-    <flux:modal wire:model="creatingAtlas" class="thinking-modal" :dismissible="false" :closable="false">
+    <flux:modal wire:model.live="creatingAtlas" class="thinking-modal" :closable="false">
         <form wire:submit="createAtlas" class="thinking-form"><h2>New generated map</h2>
             <flux:input label="Title" wire:model="atlasForm.title" />
             <flux:select label="Template" wire:model="atlasForm.template">@foreach($atlasTemplates as $template)<option value="{{ $template->value }}">{{ $template->label() }}</option>@endforeach</flux:select>
             <flux:input label="Seed (optional)" wire:model="atlasForm.seed" spellcheck="false" autocomplete="off" />
-            <div class="thinking-actions"><flux:button wire:click="$set('creatingAtlas', false)">Cancel</flux:button><flux:button type="submit" variant="primary" icon="map" wire:loading.attr="disabled" wire:target="createAtlas">Create and open</flux:button></div>
+            <div class="thinking-actions"><flux:modal.close><flux:button type="button">Cancel</flux:button></flux:modal.close><flux:button type="submit" variant="primary" icon="map" wire:loading.attr="disabled" wire:target="createAtlas">Create and open</flux:button></div>
         </form>
     </flux:modal>
 </div>

@@ -87,6 +87,16 @@ class World extends Model
         return $this->hasMany(WorldMap::class)->orderBy('title');
     }
 
+    public function atlasMaps(): HasMany
+    {
+        return $this->maps()->where('kind', MapKind::Atlas);
+    }
+
+    public function geographyRecords(): HasMany
+    {
+        return $this->hasMany(WorldGeographyRecord::class);
+    }
+
     public function investigations(): HasMany
     {
         return $this->hasMany(WorldInvestigation::class)->orderBy('title');
@@ -105,16 +115,6 @@ class World extends Model
     public function comparisons(): HasMany
     {
         return $this->hasMany(WorldComparison::class)->orderBy('title');
-    }
-
-    public function atlasMaps(): HasMany
-    {
-        return $this->maps()->where('kind', MapKind::Atlas);
-    }
-
-    public function geographyRecords(): HasMany
-    {
-        return $this->hasMany(WorldGeographyRecord::class);
     }
 
     public function entries(): HasMany

@@ -42,3 +42,10 @@
         </flux:dropdown>
     </div>
 </nav>
+@if($activeGroup)
+    <nav class="world-tool-strip" aria-label="{{ $groups[$activeGroup]['label'] }} tools">
+        @foreach($groups[$activeGroup]['tools'] as $toolKey => $tool)
+            <a href="{{ \App\Support\WorldTools::url($world, $toolKey) }}" wire:navigate @if($toolKey === $active) aria-current="page" @endif>{{ $tool['label'] }}</a>
+        @endforeach
+    </nav>
+@endif

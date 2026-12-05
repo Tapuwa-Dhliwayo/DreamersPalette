@@ -24,7 +24,7 @@ class WorldTools
                 'knowledge' => ['label' => 'Who knows what', 'icon' => 'eye', 'relation' => 'knowledge'],
             ]],
             'rules-setting' => ['label' => 'Rules & setting', 'icon' => 'sparkles', 'tools' => [
-                'magic' => ['label' => 'Magic', 'icon' => 'sparkles', 'relation' => 'systems'],
+                'magic' => ['label' => 'Rules & systems', 'icon' => 'sparkles', 'relation' => 'systems'],
                 'maps' => ['label' => 'Maps', 'icon' => 'map', 'relation' => 'maps'],
                 'atlas' => ['label' => 'Atlas', 'icon' => 'globe-alt', 'relation' => 'atlasMaps'],
                 'calendars' => ['label' => 'Calendars', 'icon' => 'calendar-days', 'relation' => 'calendars'],

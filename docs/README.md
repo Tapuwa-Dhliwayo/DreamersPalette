@@ -4,6 +4,7 @@
 
 | Document | Purpose |
 |----------|---------|
+| [EDITORIAL_ASSISTANT_IMPLEMENTATION_BRIEF.md](EDITORIAL_ASSISTANT_IMPLEMENTATION_BRIEF.md) | Proposed author-controlled mechanical corrections, technical review, literary critique and safe revision history |
 | [ENCYCLOPEDIA_REFERENCES_AND_ARCHIVING.md](ENCYCLOPEDIA_REFERENCES_AND_ARCHIVING.md) | Encyclopedia, manuscript links and recoverable studio archives |
 | [WORLD_DEVELOPMENT_TOOLS.md](WORLD_DEVELOPMENT_TOOLS.md) | Characters, gods, timeline, arcs and reusable alignment tools |
 | [WORLD_MAGIC_WORKSPACE.md](WORLD_MAGIC_WORKSPACE.md) | Local world/magic workspace, scope, usage and verification |

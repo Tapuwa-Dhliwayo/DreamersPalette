@@ -2,7 +2,7 @@
     <x-studio.header active="worlds" :world="$world" />
     <x-studio.world-tools :world="$world" active="home" />
     <main id="studio-main" class="world-home">
-        <div class="world-home-heading">
+        <div class="world-home-heading @if($atlas) world-home-hero @endif">
             <div>
                 <div class="flex flex-wrap items-center gap-3">
                     <h1>{{ $world->name }}</h1>
@@ -20,10 +20,22 @@
                     </div>
                 @endif
             </div>
+            @if($atlas)
+                <a class="world-atlas-preview" href="{{ route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]) }}" wire:navigate>
+                    <img src="{{ route('studio.world.map.image', ['world' => $world, 'map' => $atlas->id]) }}" alt="{{ $atlas->title }} map">
+                    <span><flux:icon.globe-alt variant="micro" /> Explore the Atlas <flux:icon.arrow-up-right variant="micro" /></span>
+                </a>
+            @endif
             <div class="world-home-search">
                 <livewire:studio.world-search :world="$world" :shortcut="false" />
             </div>
         </div>
+
+        <nav class="world-overview-links world-home-overview" aria-label="Explore this world">
+            @foreach(['Encyclopedia' => ['entries', $counts->entries_count], 'Relationships' => ['relationships', $counts->relationships_count], 'Timeline' => ['timeline', $counts->events_count]] as $label => [$tool, $total])
+                <a wire:navigate href="{{ \App\Support\WorldTools::url($world, $tool) }}"><span>{{ $label }}</span><strong>{{ number_format($total) }}</strong></a>
+            @endforeach
+        </nav>
 
         <div class="world-home-columns">
             <section class="world-home-section" aria-labelledby="world-home-recent">
@@ -58,7 +70,7 @@
                     <div class="world-home-group">
                         <h3><flux:icon :name="$group['icon']" variant="micro" />{{ $group['label'] }}</h3>
                         @foreach($group['tools'] as $toolKey => $tool)
-                            @php($count = $counts->{$tool['relation'].'_count'})
+                            @php($count = $counts->{Str::snake($tool['relation']).'_count'})
                             <a class="world-home-tool" wire:navigate href="{{ \App\Support\WorldTools::url($world, $toolKey) }}"><span>{{ $tool['label'] }}</span>@if($count)<span class="count">{{ $count }}</span>@else<span class="count is-empty">Start</span>@endif</a>
                         @endforeach
                     </div>

@@ -231,7 +231,12 @@ class Thinking extends Component
             $records->where(fn ($query) => $query->where('source_key', $this->subjectFilter)->orWhere('target_key', $this->subjectFilter));
         }
         $records = $records->get();
-        $record = $records->firstWhere('id', $this->selected) ?? $records->first();
+        $record = $records->firstWhere('id', $this->selected);
+        if (! $record && $this->section === 'relationships' && $this->subjectFilter === '' && $records->isNotEmpty()) {
+            $focus = $records->flatMap(fn ($link) => [$link->source_key, $link->target_key])->countBy()->sortDesc()->keys()->first();
+            $record = $records->first(fn ($link) => $link->source_key === $focus || $link->target_key === $focus);
+        }
+        $record ??= $records->first();
         $this->selected = $record?->id;
         $catalogue = $this->world->referenceCatalogue()->keyBy('key');
         $choices = $catalogue->all();

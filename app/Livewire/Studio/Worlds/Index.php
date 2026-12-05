@@ -35,6 +35,14 @@ class Index extends Component
         }
     }
 
+    public function beginCreate(): void
+    {
+        $this->authorize('create', World::class);
+        $this->form->reset();
+        $this->resetValidation();
+        $this->creating = true;
+    }
+
     public function createWorld(): void
     {
         $this->authorize('create', World::class);

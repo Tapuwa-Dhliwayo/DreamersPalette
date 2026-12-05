@@ -18,9 +18,9 @@
         $segment[] = $point['x'].','.$point['y'];
     }
     if ($segment) $segments[] = $segment;
-    $accent = ['#9b651c', '#27766f', '#805375'][($arc->person_id ?? $arc->id) % 3];
 @endphp
-<section class="arc-explorer" style="--arc-ink: {{ $accent }}" x-data="{ beat: {{ $first?->id ?? 'null' }} }" wire:key="arc-explorer-{{ $arc->id }}-{{ $archived ? 'archived' : 'active' }}-{{ $beats->sum('revision') }}">
+<section class="arc-explorer arc-visual-workspace" x-data="{ beat: {{ $first?->id ?? 'null' }} }" wire:key="arc-explorer-{{ $arc->id }}-{{ $archived ? 'archived' : 'active' }}-{{ $beats->sum('revision') }}">
+    <div class="arc-visual-graph">
     <div class="arc-scoreboard">
         <div><span class="arc-eyebrow">Latest rated beat</span><p class="arc-score">{{ $rated->last()?->intensity ?? '—' }}<small>/ 100</small></p></div>
         <div class="arc-score-context"><span>{{ $count }} {{ Str::plural('beat', $count) }} · {{ $rated->count() }} rated</span>@if($rated->isNotEmpty())<span>Opening {{ $rated->first()->intensity }} <span aria-hidden="true">→</span> Latest {{ $rated->last()->intensity }} · Range {{ $rated->min('intensity') }}–{{ $rated->max('intensity') }}</span>@endif</div>
@@ -54,6 +54,7 @@
             <flux:button variant="ghost" class="arc-beat-choice" x-bind:class="{ 'is-selected': beat === {{ $point['beat']->id }} }" x-bind:aria-pressed="beat === {{ $point['beat']->id }}" x-on:click="beat = {{ $point['beat']->id }}"><span class="arc-beat-number">{{ $point['step'] }}</span>{{ $point['beat']->title }}</flux:button>
         @endforeach
     </nav>
+    </div>
     @foreach($points as $point)
         @php($beat = $point['beat'])
         <article class="arc-beat-detail" x-show="beat === {{ $beat->id }}" @if(!$loop->first) x-cloak @endif aria-label="Beat details" wire:key="arc-detail-{{ $beat->id }}">

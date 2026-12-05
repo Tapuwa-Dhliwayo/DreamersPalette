@@ -379,6 +379,38 @@ Before implementing a materially unsafe design:
 
 Small local quality issues do not require permission. Fix them.
 
+### When the current structure cannot do the task, stop and say so
+
+Before building, check that the data and code the task depends on can actually
+produce the result. If they cannot — the information is not stored, a feature
+would need input that does not exist, an engine expects data nothing provides —
+stop and tell Tapuwa:
+
+1. what the task needs that the current structure does not have;
+2. why it cannot be resolved inside the current structure;
+3. what would have to change, and the smallest version of that change;
+4. wait for Tapuwa's decision.
+
+Never fill the gap by hand and present the result as the system working. Do not
+hand-author per-record data, hard-code values for one example, write throwaway
+scripts that do the system's job, or substitute an easier problem for the one
+asked. A demo built that way hides the real gap and costs far more time than the
+honest answer.
+
+Checks you wrote against data you chose prove nothing; do not report them as
+evidence that the feature works.
+
+The same applies to delegated work: give subagents this rule, review what they
+produced against the real requirement, and report plainly when part of a result
+was made by hand rather than by the system.
+
+Example (2026/12/04): the world atlas was meant to generate a map from a world's
+location entries. Entries held only prose, so the engine had nothing structured
+to build from. The right answer in the first half hour was "locations need
+geography fields; here is the design". Instead the agent hand-wrote one world's
+map definition and reported it as generated, and about six hours went into a
+system that could not work for any other world.
+
 ## UI must look designed for the application
 
 Use balanced density:

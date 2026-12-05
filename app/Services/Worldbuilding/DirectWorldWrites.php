@@ -334,7 +334,13 @@ class DirectWorldWrites
         }
         $fields = $this->fields->prepare($world, $kind, $operation['fields'], $existing, $resolved);
         if ($kind === 'map' && ! empty($operation['clear_image'])) {
+            if ($existing?->isAtlas()) {
+                ProposalTypes::invalid('A generated map is drawn by the atlas editor, so its image cannot be cleared here.');
+            }
             $fields['image_path'] = null;
+        }
+        if ($kind === 'map' && $existing?->isAtlas() && (isset($operation['image_base64']) || array_intersect_key($fields, ['width_px' => 1, 'height_px' => 1]))) {
+            ProposalTypes::invalid('A generated map is drawn by the atlas editor, so its image and pixel size cannot be changed here.');
         }
         if (isset($operation['image_base64'])) {
             $fields = array_replace($fields, $this->storeMapImage($operation['image_base64'], $imagePaths));

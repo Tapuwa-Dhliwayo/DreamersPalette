@@ -86,6 +86,7 @@ class Home extends Component
             'counts' => $counts,
             'books' => $this->world->manuscripts()->get()->filter(fn ($book) => auth()->user()->can('view', $book)),
             'recent' => $this->recentlyChanged(),
+            'atlas' => $this->world->atlasMaps()->whereNotNull('image_path')->first(['id', 'title']),
         ]);
     }
 }

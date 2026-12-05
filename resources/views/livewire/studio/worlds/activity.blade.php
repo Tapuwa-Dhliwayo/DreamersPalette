@@ -14,7 +14,7 @@
         @enderror
         <div class="divide-y divide-current/10">
             @forelse($batches as $batch)
-                <section class="space-y-2 py-4" wire:key="world-batch-{{ $batch->id }}">
+                <section class="world-activity-batch" wire:key="world-batch-{{ $batch->id }}">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <flux:heading>{{ $batch->title }}</flux:heading>
@@ -28,7 +28,9 @@
                             @endcan
                         @endif
                     </div>
-                    <ul class="grid gap-1 pl-0 text-sm sm:grid-cols-2">
+                    <details wire:ignore.self @if($loop->first) open @endif>
+                        <summary>Records changed</summary>
+                        <ul class="grid gap-1 pl-0 text-sm sm:grid-cols-2">
                         @foreach($batch->summary as $change)
                             @php($action = match ($change['action']) { 'create' => 'Created', 'update' => 'Updated', 'archive' => 'Archived', 'restore' => 'Restored' })
                             <li class="flex items-baseline gap-2">
@@ -40,7 +42,8 @@
                                 @endif
                             </li>
                         @endforeach
-                    </ul>
+                        </ul>
+                    </details>
                 </section>
             @empty
                 <flux:text>Connected apps haven’t changed this world yet.</flux:text>

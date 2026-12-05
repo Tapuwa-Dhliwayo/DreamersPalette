@@ -199,10 +199,39 @@ class Calendars extends Component
         $this->notice = $archive ? 'Archived' : 'Restored';
     }
 
+    private function moonsFor(WorldCalendar $calendar): array
+    {
+        if ($calendar->leap_every) {
+            return [];
+        }
+
+        $months = collect($calendar->months)->map(fn (array $month): array => [$month['name'], (int) $month['days']])->all();
+        foreach ($this->world->atlasMaps()->pluck('atlas_definition') as $definition) {
+            $sky = $definition['sky'] ?? [];
+            $skyMonths = collect($sky['months'] ?? [])->map(fn (array $month): array => [$month['name'], (int) $month['days']])->all();
+            if ($skyMonths === $months && (int) ($sky['yearDays'] ?? 0) === array_sum(array_column($months, 1))) {
+                return collect($sky['moons'] ?? [])
+                    ->filter(fn (array $moon): bool => filled($moon['label'] ?? null) && ($moon['periodDays'] ?? 0) > 0)
+                    ->map(fn (array $moon): array => ['name' => $moon['label'], 'period' => (float) $moon['periodDays']])
+                    ->values()->all();
+            }
+        }
+
+        return [];
+    }
+
     public function render()
     {
         $this->authorize('view', $this->world);
+        $calendar = $this->selected ? $this->world->calendars()->withTrashed()->findOrFail($this->selected) : null;
 
-        return view('livewire.studio.worlds.calendars', ['archivedCount' => $this->world->calendars()->onlyTrashed()->count(), 'calendars' => $this->world->calendars()->when($this->archived, fn ($query) => $query->onlyTrashed())->get(), 'calendar' => $this->selected ? $this->world->calendars()->withTrashed()->findOrFail($this->selected) : null, 'events' => $this->world->events()->get(), 'datedEvents' => $this->selected ? $this->world->events()->where('calendar_id', $this->selected)->reorder('calendar_day')->get() : collect()]);
+        return view('livewire.studio.worlds.calendars', [
+            'archivedCount' => $this->world->calendars()->onlyTrashed()->count(),
+            'calendars' => $this->world->calendars()->when($this->archived, fn ($query) => $query->onlyTrashed())->get(),
+            'calendar' => $calendar,
+            'events' => $this->world->events()->get(),
+            'datedEvents' => $calendar ? $this->world->events()->where('calendar_id', $calendar->id)->reorder('calendar_day')->get() : collect(),
+            'moons' => $calendar ? $this->moonsFor($calendar) : [],
+        ]);
     }
 }

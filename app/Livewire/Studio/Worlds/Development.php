@@ -14,7 +14,10 @@ use App\Livewire\Forms\Worlds\PositionForm;
 use App\Models\AlignmentChart;
 use App\Models\StoryArc;
 use App\Models\World;
+use App\Models\WorldEntry;
 use App\Models\WorldEntryType;
+use App\Models\WorldMap;
+use App\Services\Worldbuilding\WorldContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -308,6 +311,13 @@ class Development extends Component
         return array_values(array_unique(array_filter(array_map('trim', preg_split($separator, $text)))));
     }
 
+    private function atlasFor(WorldEntry $entry): ?WorldMap
+    {
+        return $this->world->atlasMaps()->get(['id', 'title', 'image_path', 'atlas_definition'])
+            ->first(fn (WorldMap $map): bool => collect(data_get($map->atlas_definition, 'rules.entities', []))
+                ->contains(fn (array $entity): bool => (int) ($entity['entryId'] ?? 0) === $entry->id));
+    }
+
     public function render()
     {
         $this->authorize('view', $this->world);
@@ -345,16 +355,24 @@ class Development extends Component
         }
         $beats = $entry instanceof StoryArc ? $entry->beats()->when($this->archivedChildren, fn ($query) => $query->onlyTrashed())->with('event')->get() : collect();
 
+        $subject = match ($this->section) {
+            'people' => $entry ? 'person:'.$entry->id : null,
+            'entries' => $entry ? 'entry:'.$entry->id : null,
+            default => null,
+        };
+
         return view('livewire.studio.worlds.development', [
+            'atlas' => $entry instanceof WorldEntry && $entry->type->key === 'location' ? $this->atlasFor($entry) : null,
+            'worldContext' => app(WorldContext::class),
             'archivedCount' => $this->records()->onlyTrashed()->count(),
             'editingCalendarEvent' => $this->editingKind === 'event' && $this->editingId ? $this->world->events()->find($this->editingId) : null,
             'types' => WorldEntryType::orderBy('name')->get(),
             'entries' => $entries, 'entry' => $entry,
             'timelineCharacters' => $this->section === 'timeline' ? $this->world->people()->withTrashed()->orderBy('name')->get() : collect(),
             'timelineLanes' => $this->section === 'timeline' ? $entries->flatMap->people->unique('id')->sortBy('name')->values() : collect(),
-            'subjectConnections' => $this->section === 'people' && $entry
+            'subjectConnections' => $subject
                 ? $this->world->relationships()
-                    ->where(fn ($query) => $query->where('source_key', 'person:'.$entry->id)->orWhere('target_key', 'person:'.$entry->id))
+                    ->where(fn ($query) => $query->where('source_key', $subject)->orWhere('target_key', $subject))
                     ->get()
                 : collect(),
             'people' => $this->world->people()->withTrashed()->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', match ($this->editingKind) {

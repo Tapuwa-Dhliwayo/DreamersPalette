@@ -3,8 +3,12 @@
         @can('update', $world)<flux:button variant="primary" icon="plus" wire:click="edit" :disabled="$editing">Add relationship</flux:button>@endcan
     </div>
     <div class="relationships-filters">
+        <flux:select label="Connected to" variant="listbox" searchable wire:model.live="subjectFilter" :disabled="$editing">
+            <x-slot name="search"><flux:select.search placeholder="Find a subject" aria-label="Find a subject" /></x-slot>
+            <flux:select.option value="">All subjects</flux:select.option>
+            @foreach($catalogue as $subject)<flux:select.option :value="$subject['key']">{{ $subject['name'] }} · {{ $subject['type'] }}</flux:select.option>@endforeach
+        </flux:select>
         <flux:input label="Search connections" icon="magnifying-glass" wire:model.live.debounce.250ms="search" :disabled="$editing" />
-        <flux:select label="Connected to" wire:model.live="subjectFilter" :disabled="$editing"><option value="">All subjects</option>@foreach($catalogue as $subject)<option value="{{ $subject['key'] }}">{{ $subject['name'] }} · {{ $subject['type'] }}</option>@endforeach</flux:select>
     </div>
     @if($notice)<p class="development-notice" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror

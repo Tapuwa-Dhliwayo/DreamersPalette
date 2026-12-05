@@ -33,7 +33,7 @@
     @if($notice)<p class="sandbox-notice" role="status">{{ $notice }}</p>@endif
     @if($errors->any())<div role="alert" class="sandbox-errors">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     @if(!$exercise)
-        <div class="sandbox-begin">
+        <div class="sandbox-begin sandbox-visual-start">
             <form wire:submit="startSession" class="sandbox-begin-form">
                 <h2>What do you want to explore in {{ $world->name }}?</h2>
                 <flux:textarea wire:model.live.debounce.400ms="startForm.question" rows="4" aria-label="What do you want to explore in {{ $world->name }}?" placeholder="A situation, a scene or a question" x-on:keydown.ctrl.enter.prevent="$wire.startSession()" x-on:keydown.meta.enter.prevent="$wire.startSession()" />
@@ -65,6 +65,11 @@
                     </div>
                 </details>
                 <div class="sandbox-begin-actions"><flux:button type="submit" variant="primary" icon="arrow-right" wire:loading.attr="disabled" wire:target="startSession">Start</flux:button><flux:modal.trigger name="import-work"><button type="button" class="sandbox-text-action"><flux:icon.arrow-up-tray variant="micro" /> Import work</button></flux:modal.trigger></div>
+                <ul class="sandbox-workflow" aria-label="Sandbox workflow">
+                    <li><flux:icon.chat-bubble-left-right variant="mini" /><span>Explore a question</span></li>
+                    <li><flux:icon.document-text variant="mini" /><span>Consult world records</span></li>
+                    <li><flux:icon.squares-2x2 variant="mini" /><span>Arrange and review ideas</span></li>
+                </ul>
             </form>
             @if($exercises->isNotEmpty())
                 <section class="sandbox-sessions" aria-labelledby="sandbox-sessions-heading">
@@ -170,7 +175,7 @@
                         <label class="sandbox-inline-check"><input type="checkbox" x-model="allLinks"> All connections</label>
                     @endif
                 </div>
-                <div class="sandbox-filters"><label>Scenario <select wire:model.live="alternativeFilter"><option value="">All possibilities</option>@foreach($ideas->pluck('alternative')->filter()->unique() as $alternative)<option>{{ $alternative }}</option>@endforeach</select></label><label><input type="checkbox" wire:model.live="showArchived"> Archived ideas</label></div>
+                <div class="sandbox-filters"><span class="world-state">{{ $visibleIdeas->count() }} {{ Str::plural('idea', $visibleIdeas->count()) }}</span><label>Scenario <select wire:model.live="alternativeFilter"><option value="">All possibilities</option>@foreach($ideas->pluck('alternative')->filter()->unique() as $alternative)<option>{{ $alternative }}</option>@endforeach</select></label><label><input type="checkbox" wire:model.live="showArchived"> Archived ideas</label></div>
                 @if($visibleIdeas->isEmpty())<div class="sandbox-board-empty"><h2>{{ $showArchived ? 'No archived ideas in this '.$view : ['board'=>'Begin with one possibility','timeline'=>'Your timeline has no events yet','list'=>'Your idea list is empty'][$view] }}</h2><p>{{ $view === 'timeline' ? 'Add an event idea or collect proposed events from the conversation to arrange their sequence here.' : ($view === 'list' ? 'Ideas, questions and proposals you collect will appear here as a list.' : 'Add an idea, reference an established record, or collect proposals from your conversation.') }}</p><flux:button icon="plus" wire:click="editIdea">Add an idea</flux:button></div>
                 @elseif($view==='board')
                     @php($nodes=$visibleIdeas->map(fn($idea)=>['id'=>$idea->id,'revision'=>$idea->revision,'x'=>$idea->x,'y'=>$idea->y])->values())

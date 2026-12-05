@@ -1,5 +1,5 @@
 <main id="studio-main" class="comparison-workspace">
-    <div class="relationships-heading"><h1 class="studio-page-title">Comparisons</h1>@can('update', $world)<flux:button icon="plus" variant="primary" wire:click="edit" :disabled="$editing">New comparison</flux:button>@endcan</div>
+    <div class="relationships-heading"><h1 class="studio-page-title">Comparisons</h1>@if($record || $editing)@can('update', $world)<flux:button icon="plus" variant="primary" wire:click="edit" :disabled="$editing">New comparison</flux:button>@endcan @endif</div>
     @if($notice)<p class="development-notice" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
     @if($editing)
@@ -23,19 +23,30 @@
             <div class="thinking-actions"><flux:button wire:click="cancelEdit" @click="dirty = false">Cancel</flux:button><flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save">Save comparison</flux:button></div>
         </form>
     @else
+        @if($records->isNotEmpty() || $search || $archived || $archivedCount)
         <div class="comparison-controls">
             <flux:input label="Find comparison" icon="magnifying-glass" wire:model.live.debounce.250ms="search" />
             <flux:select label="Comparison" wire:model.live.number="selected" :disabled="$records->isEmpty()">@if($records->isEmpty())<option value="">No comparisons</option>@endif@foreach($records as $listed)<option value="{{ $listed->id }}">{{ $listed->title }}</option>@endforeach</flux:select>
             <x-studio.archived-link :count="$archivedCount" :archived="$archived" />
         </div>
+        @endif
         @if($record)
             <div class="world-entry-heading"><h2>{{ $record->title }}</h2>@can('update', $world)<div class="studio-heading-actions">@if(!$record->trashed())<flux:button size="sm" icon="pencil-square" wire:click="edit({{ $record->id }})">Edit comparison</flux:button>@endif<flux:button size="sm" :icon="$record->trashed() ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveRecord({{ $record->id }}, {{ $record->revision }}, {{ $record->trashed() ? 'false' : 'true' }})">{{ $record->trashed() ? 'Restore' : 'Archive' }}</flux:button></div>@endcan</div>
             @if($record->trashed())<p class="studio-alert">Archived. Saved book versions keep their own copy.</p>@endif
             <p class="comparison-summary">{{ count($record->subjects) }} subjects · {{ count($record->criteria) }} criteria</p>
             <div class="comparison-desktop comparison-scroll" role="region" aria-label="{{ $record->title }} comparison" tabindex="0">
-                <table class="world-comparison"><thead><tr><th scope="col">Subject</th>@foreach($record->criteria as $criterion)<th scope="col">{{ $criterion }}</th>@endforeach</tr></thead><tbody>
-                    @foreach($record->subjects as $subject)<tr><th scope="row"><x-studio.world-subject :world="$world" :catalogue="$catalogue" :subject-key="$subject['key']" :name="$subject['name']" /></th>@foreach($record->criteria as $column => $criterion)<td>@if(filled($subject['cells'][$column] ?? ''))<x-studio.markdown :text="$subject['cells'][$column]" />@else<span class="comparison-unknown">Not established</span>@endif</td>@endforeach</tr>@endforeach
-                </tbody></table>
+                <table class="world-comparison comparison-matrix">
+                    <thead><tr><th scope="col">Criterion</th>@foreach($record->subjects as $subject)<th scope="col"><x-studio.world-subject :world="$world" :catalogue="$catalogue" :subject-key="$subject['key']" :name="$subject['name']" /></th>@endforeach</tr></thead>
+                    <tbody>
+                        @foreach($record->criteria as $column => $criterion)
+                            <tr><th scope="row">{{ $criterion }}</th>
+                                @foreach($record->subjects as $subject)
+                                    <td>@if(filled($subject['cells'][$column] ?? ''))<x-studio.markdown :text="$subject['cells'][$column]" />@else<span class="comparison-unknown">Not established</span>@endif</td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
             <div class="comparison-mobile">@foreach($record->subjects as $subject)<section><h3><x-studio.world-subject :world="$world" :catalogue="$catalogue" :subject-key="$subject['key']" :name="$subject['name']" /></h3><dl>@foreach($record->criteria as $column => $criterion)<div><dt>{{ $criterion }}</dt><dd>@if(filled($subject['cells'][$column] ?? ''))<x-studio.markdown :text="$subject['cells'][$column]" />@else<span class="comparison-unknown">Not established</span>@endif</dd></div>@endforeach</dl></section>@endforeach</div>
             @if(filled($record->notes_md))<section class="comparison-conclusions"><h3>Conclusions & open questions</h3><x-studio.markdown :text="$record->notes_md" /></section>@endif

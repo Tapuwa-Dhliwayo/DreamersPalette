@@ -37,7 +37,7 @@
             @if($record->trashed())<p class="studio-alert">Archived. Saved book versions keep their own copy.</p>
             @endif
             @if($section === 'investigations')
-                <section><h2>Question</h2><x-studio.markdown :text="$record->question_md" />
+                <section class="reasoning-question"><div class="world-visual-heading"><h2>Question</h2><span class="world-state">{{ $record->is_resolved ? 'Resolved' : 'Open' }}</span></div><x-studio.markdown :text="$record->question_md" />
                     <div class="thinking-actions">
                     @foreach($record->subjects as $subject)<span>{{ $subject['name'] }}</span>
                     @endforeach
@@ -54,22 +54,42 @@
                     </section>
                 @endforeach
                 </div>
-                <section><h2>Open questions</h2><x-studio.markdown :text="$record->open_questions_md ?: '_None recorded._'" /></section>
-                <section><h2>{{ $record->is_resolved ? 'Decision' : 'Working conclusion' }}</h2><x-studio.markdown :text="$record->conclusion_md ?: '_Not decided._'" /></section>
+                <div class="reasoning-outcomes">
+                    <section><h2>Open questions</h2><x-studio.markdown :text="$record->open_questions_md ?: '_None recorded._'" /></section>
+                    <section><h2>{{ $record->is_resolved ? 'Decision' : 'Working conclusion' }}</h2><x-studio.markdown :text="$record->conclusion_md ?: '_Not decided._'" /></section>
+                </div>
             @else
-                <section><h2>Author’s truth</h2><x-studio.markdown :text="$record->truth_md ?: '_Not established._'" /></section>
-                <div class="comparison-scroll" role="region" aria-label="Who knows what" tabindex="0"><table class="world-comparison"><thead><tr><th scope="col">Who</th><th scope="col">What they believe</th><th scope="col">Learned at</th></tr></thead><tbody>
-                    @forelse($record->knowers as $knower)<tr><th scope="row">{{ $knower['name'] }}</th><td><x-studio.markdown :text="$knower['belief']" /></td><td>{{ $knower['event_title'] ?: 'Not dated' }}</td></tr>
-                    @empty
-                    <tr><td colspan="3">No perspectives recorded. Absence means unrecorded, not that a character knows nothing.</td></tr>
-                    @endforelse
-                </tbody></table></div>
-                <section><h2>When readers learn it</h2>
-                    @if($record->revealChapter)<p>{{ $record->manuscript?->title }} · {{ $record->revealChapter->title }}{{ $record->revealChapter->trashed() ? ' (archived chapter)' : '' }}</p>
-                    @else
-                    <p class="comparison-unknown">Not scheduled</p>
-                    @endif
-                </section>
+                <div class="world-knowledge-track" aria-label="Truth, perspectives and reader reveal">
+                    <section>
+                        <flux:icon.document-text />
+                        <h2>Author’s truth</h2>
+                        <x-studio.markdown :text="$record->truth_md ?: '_Not established._'" />
+                    </section>
+                    <section>
+                        <flux:icon.users />
+                        <h2>In-world perspectives</h2>
+                        <p class="world-state">{{ count($record->knowers) }} {{ Str::plural('perspective', count($record->knowers)) }}</p>
+                        <div class="world-perspectives">
+                            @forelse($record->knowers as $knower)
+                                <details>
+                                    <summary><strong>{{ $knower['name'] }}</strong><small>{{ $knower['event_title'] ?: 'Not dated' }}</small></summary>
+                                    <x-studio.markdown :text="$knower['belief']" />
+                                </details>
+                            @empty
+                                <p class="comparison-unknown">No beliefs are recorded for this fact.</p>
+                            @endforelse
+                        </div>
+                    </section>
+                    <section>
+                        <flux:icon.book-open />
+                        <h2>Reader reveal</h2>
+                        @if($record->revealChapter)
+                            <p>{{ $record->manuscript?->title }} · {{ $record->revealChapter->title }}{{ $record->revealChapter->trashed() ? ' (archived chapter)' : '' }}</p>
+                        @else
+                            <p class="world-state">Not scheduled</p>
+                        @endif
+                    </section>
+                </div>
                 <x-studio.markdown :text="$record->notes_md ?? ''" />
             @endif
             @else
@@ -83,7 +103,7 @@
             @endif
         </main>
     </div>
-    <flux:modal wire:model="editing" class="thinking-modal" :dismissible="false" :closable="false">
+    <flux:modal wire:model.live="editing" class="thinking-modal" x-on:close="dirty = false" :closable="false">
         <form wire:submit="save" class="thinking-form">
             <h2>{{ $editingId ? 'Edit' : 'New' }} {{ $editingSection === 'investigations' ? 'question' : 'who-knows-what record' }}</h2>
             <flux:error name="conflict" />
@@ -140,7 +160,7 @@
                 </flux:select></div>
                 <flux:textarea label="Continuity notes" wire:model="knowledgeForm.notes_md" rows="3" />
             @endif
-            <div class="thinking-actions"><flux:button wire:click="$set('editing', false)" @click="dirty = false">Cancel</flux:button><flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save">Save</flux:button></div>
+            <div class="thinking-actions"><flux:modal.close><flux:button type="button">Cancel</flux:button></flux:modal.close><flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save">Save</flux:button></div>
         </form>
     </flux:modal>
 </div>
