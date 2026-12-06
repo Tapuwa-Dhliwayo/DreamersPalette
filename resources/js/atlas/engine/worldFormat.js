@@ -62,6 +62,7 @@
     "above",
     "continentalRegion",
     "skySpacing",
+    "harbourChannel",
     "inlandSea",
     "waterLabel",
     "orbitalSky",

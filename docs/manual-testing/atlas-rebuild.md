@@ -10,8 +10,8 @@
 
 1. Open World → Maps → Atlas. On an older revision, confirm that a rebuild is offered for the current geography and layout rules. Note the map revision and seed.
 2. Rebuild from the world and open the editor at world zoom. Hide place labels temporarily. Confirm that Avaroth and Thessara form the dominant equatorial landmass with a visible narrow bridge, that its land extends north through Vordrath and south through Kharuun, and that Elyndor has an eastern coast. Check that the detached frontiers vary in latitude and silhouette and that their ocean gaps remain visible.
-3. Inspect the Free Ports of Marovar. Locate both ports and verify that Stormrest appears west of Freehaven. Reroll the coast and check the relation again.
-4. Switch to Sky at world zoom. Find the Shattered Crown's island cluster, the Endless Stair's line of stepping islands, and the Inverted Sea's lagoon. Check that you can distinguish the three formations without zooming in and that their labels remain easy to find after a coast reroll.
+3. Inspect the Free Ports of Marovar. Verify that each port has its own harbour island, that Stormrest is west of Freehaven, and that a visible channel separates their shores. Reroll the coast and repeat.
+4. Switch to Sky at world zoom. Find the Shattered Crown's main island and smaller satellites, the Endless Stair's separated stepping islands, and the Inverted Sea's irregular lagoon. After a coast reroll, check that the islands retain visible gaps and the formations remain easy to tell apart.
 5. Switch to Overlap and compare those sky formations to Elyndor. The Inverted Sea should sit above eastern Elyndor, the Endless Stair above western Elyndor, and the High Gardens above southern Elyndor. Open the canon panel and record any failed above checks.
 6. Switch to Underground and confirm that Last Writ appears beneath Sarneth. Check Old Lintel against Hearthvault after a reroll.
 7. Save a visible editor change, reload, and rebuild again. Confirm that the saved edit and the original seed carry forward.

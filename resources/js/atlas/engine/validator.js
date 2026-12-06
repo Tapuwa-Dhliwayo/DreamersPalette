@@ -114,6 +114,32 @@
     }
     return { bio, cells };
   }
+
+  function islandClearance() {
+    const samples = new Map();
+    const coast = (island) => {
+      if (samples.has(island)) return samples.get(island);
+      const [left, top, right, bottom] = island.L.bbox;
+      const points = [];
+      for (let y = top; y <= bottom; y += 2) {
+        for (let x = left; x <= right; x += 2) {
+          if (island.L.F(x, y, 5) > 0) points.push([x, y]);
+        }
+      }
+      samples.set(island, points);
+      return points;
+    };
+    // Project the sampled land onto the line between island centres to measure a clear channel.
+    return (a, b) => {
+      const dx = b.home.x - a.home.x;
+      const dy = b.home.y - a.home.y;
+      const distance = Math.hypot(dx, dy);
+      const first = coast(a), second = coast(b);
+      if (!distance || !first.length || !second.length) return 0;
+      const reach = (points, sign) => points.reduce((max, [x, y]) => Math.max(max, sign * (x * dx + y * dy) / distance), 0);
+      return distance - reach(first, 1) - reach(second, -1);
+    };
+  }
   // Where land of landmass `index` touches land of landmass `other`: clusters of touching
   // cells (8-connected), each with its longest extent in map units. A narrow bridge between
   // two regions is one short line of contact; a broad join is a long one.
@@ -578,18 +604,30 @@
     skySpacing(check, world) {
       const groups = check.formations.map((id) => [id, world.islands.filter((island) => island.group === id)]);
       const name = (id) => A9.rules.entities[id]?.name || id;
+      const clearance = islandClearance();
       const crowded = groups.filter(([, islands]) => !islands.length).map(([id]) => name(id) + " is missing");
       for (let a = 0; a < groups.length; a++) {
+        const [formation, islands] = groups[a];
+        if (islands.some((first, index) => islands.slice(index + 1).some((second) => clearance(first, second) < 3))) {
+          crowded.push(name(formation) + " has crowded islands");
+        }
         for (let b = a + 1; b < groups.length; b++) {
           const [first, firstIslands] = groups[a];
           const [second, secondIslands] = groups[b];
-          const touches = firstIslands.some((i) => secondIslands.some((j) =>
-            Math.hypot(i.home.x - j.home.x, i.home.y - j.home.y) < i.L.size + j.L.size + 8
-          ));
+          const touches = firstIslands.some((i) => secondIslands.some((j) => clearance(i, j) < 5));
           if (touches) crowded.push(name(first) + " / " + name(second));
         }
       }
       return { ok: crowded.length === 0, detail: crowded.length ? crowded.join(" · ") : "Generated islands have space between formations." };
+    },
+    harbourChannel(check, world) {
+      const islands = world.islands.filter((island) => island.group === check.group);
+      const harbours = islands.filter((island) => island.harbour);
+      if (harbours.length !== 2) return { ok: false, detail: "Both harbour islands are required." };
+      const clearance = islandClearance();
+      const gap = clearance(...harbours);
+      const crowded = islands.some((first, index) => islands.slice(index + 1).some((second) => clearance(first, second) < 5));
+      return { ok: gap >= 12 && !crowded, detail: Math.max(0, Math.round(gap)) + " map units between harbour shores." };
     },
     apart(check, world) {
       // the open water between two landmasses, measured between their bounding boxes

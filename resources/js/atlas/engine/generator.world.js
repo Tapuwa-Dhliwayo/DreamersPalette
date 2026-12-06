@@ -373,6 +373,11 @@
       return isle && { aerial, isle, ...A9.sim.aerialPos(aerial, isle) };
     }
     const islands = world.islands.filter((o) => o.group === at.group);
+    const harbour = islands.find((island) => island.harbour === spec.id);
+    if (harbour) {
+      const across = islands.find((island) => island !== harbour && island.harbour);
+      return harbourShore(harbour, across);
+    }
     if (at.bearing) {
       const [dx, dy] = at.bearing;
       const projection = (island) => island.home.x * dx + island.home.y * dy;
@@ -380,6 +385,21 @@
     }
     const island = islands[at.index || 0];
     return island && settlementSnap(world, def, spec, { x: island.home.x + (at.dx || 0), y: island.home.y + (at.dy || 0) });
+  }
+  function harbourShore(island, across) {
+    if (!across) return island.home;
+    const dx = across.home.x - island.home.x;
+    const dy = across.home.y - island.home.y;
+    const distance = Math.hypot(dx, dy);
+    if (!distance) return island.home;
+    let shore = island.home;
+    for (let reach = 1; reach < island.L.size * 2; reach++) {
+      const x = dx * reach / distance;
+      const y = dy * reach / distance;
+      if (island.L.F(x, y, 5) <= 0) break;
+      shore = { x: island.home.x + x, y: island.home.y + y };
+    }
+    return shore;
   }
   function settlementSnap(world, def, spec, site) {
     const surface = generator.SURFACE_ROLES.includes(def.role);

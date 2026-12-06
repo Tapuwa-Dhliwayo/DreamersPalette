@@ -1091,11 +1091,47 @@ class AtlasCompiler
     private function archipelagoDef(int $id, string $realm, array $label): array
     {
         $at = $this->at[$id];
+        $ports = $this->children($id, fn (int $child): bool => $this->places[$child]['settlement'] === 'port');
+        if ($realm === 'surface' && count($ports) === 2) {
+            return $this->harbourArchipelago($id, $ports, $label);
+        }
 
         return [
             'id' => $this->slug($id), 'realm' => $realm, 'role' => 'archipelago-nation', 'behaviour' => 'fixed',
             'members' => [['archetype' => 'high', 'count' => 7, 'size' => [round(max(8, $at['r'] * 0.12)), round(max(12, $at['r'] * 0.2))], 'layout' => ['type' => 'scatter', 'at' => [$at['x'], $at['y']], 'spread' => round($at['r'] * 0.8), 'minGap' => round(max(20, $at['r'] * 0.25))]]],
             'labels' => [$label],
+        ];
+    }
+
+    private function harbourArchipelago(int $id, array $ports, array $label): array
+    {
+        $at = $this->at[$id];
+        $radius = min(105.0, $at['r']);
+        $relation = collect($this->factsOf('direction_from'))->first(fn (array $fact): bool => in_array($fact['subject'], $ports, true)
+            && in_array($fact['object'], $ports, true) && $fact['subject'] !== $fact['object'] && $fact['value'] !== 'centre');
+        $direction = $relation['value'] ?? 'east';
+        [$firstPort, $secondPort] = $relation === null ? $ports : [$relation['object'], $relation['subject']];
+        [$dx, $dy] = self::DIRECTIONS[$direction];
+        $members = [];
+        foreach ([-1, 1] as $side) {
+            $members[] = [
+                'archetype' => 'ria', 'count' => 1, 'size' => round($radius * ($side < 0 ? 0.16 : 0.22), 1),
+                'tag' => 'harbour', 'harbour' => $this->slug($side < 0 ? $firstPort : $secondPort),
+                'layout' => ['type' => 'point', 'at' => [round($at['x'] + $side * $dx * 0.45 * $radius, 1), round($at['y'] + $side * $dy * 0.45 * $radius, 1)]],
+            ];
+            $members[] = [
+                'archetype' => 'chalk', 'count' => 1, 'size' => round($radius * 0.07, 1),
+                'layout' => ['type' => 'point', 'at' => [round($at['x'] - $side * $dy * 0.40 * $radius, 1), round($at['y'] + $side * $dx * 0.40 * $radius, 1)]],
+            ];
+        }
+        $this->checks[] = [
+            'id' => 'harbour-channel-'.$this->slug($id), 'type' => 'harbourChannel', 'group' => $this->slug($id),
+            'label' => $this->nameOf($id).' has two harbour islands with water between them', 'rule' => 'Generated harbour geometry',
+        ];
+
+        return [
+            'id' => $this->slug($id), 'realm' => 'surface', 'role' => 'archipelago-nation', 'behaviour' => 'fixed',
+            'members' => $members, 'labels' => [$label],
         ];
     }
 
@@ -1307,17 +1343,37 @@ class AtlasCompiler
         }
         ['x' => $x, 'y' => $y] = $this->at[$id];
         $members = match ($kind) {
-            'scatter' => ['archetype' => 'high', 'count' => $radius >= 80 ? 9 : 5, 'size' => [8, 16], 'layout' => ['type' => 'scatter', 'at' => [$x, $y], 'spread' => $radius - 16, 'minGap' => 20]],
-            'chain' => ['archetype' => 'spire', 'count' => 5, 'size' => [4, 8], 'layout' => ['type' => 'chain', 'points' => [[$x - 28, $y + 19], [$x, $y + 3], [$x + 28, $y - 19]]]],
-            // The engine's lagoon gives suspended water a visible water surface and a boundary.
-            'water' => ['archetype' => 'atoll', 'count' => 1, 'size' => 32, 'layout' => ['type' => 'point', 'at' => [$x, $y]]],
+            'scatter' => $this->skyIslandMembers($id, $x, $y, $radius),
+            'chain' => [['archetype' => 'spire', 'count' => 4, 'size' => [3, 5], 'layout' => ['type' => 'chain', 'points' => [[$x - 33, $y + 23], [$x - 4, $y + 7], [$x + 33, $y - 23]]]]],
+            'water' => [['archetype' => 'sky-lagoon', 'count' => 1, 'size' => 30, 'layout' => ['type' => 'point', 'at' => [$x, $y]]]],
         };
         $label = $this->label($id, $x, $y, $kind === 'water' ? 'region sea' : 'feature', 12, 85);
 
         return [
             'id' => $this->slug($id), 'realm' => 'sky', 'role' => 'archipelago-nation', 'behaviour' => 'fixed',
-            'anchor' => ['x' => $x, 'y' => $y, 'r' => $radius], 'members' => [$members], 'labels' => [$label],
+            'anchor' => ['x' => $x, 'y' => $y, 'r' => $radius], 'members' => $members, 'labels' => [$label],
         ];
+    }
+
+    private function skyIslandMembers(int $id, float $x, float $y, float $radius): array
+    {
+        $large = $radius >= 80;
+        $members = [[
+            'archetype' => $large ? 'high-main' : 'chalk', 'count' => 1, 'size' => $large ? 19 : 8,
+            'layout' => ['type' => 'point', 'at' => [$x, $y]],
+        ]];
+        $count = $large ? 6 : 3;
+        $angle = crc32('sky-profile-'.$id) % 360 * M_PI / 180;
+        for ($index = 0; $index < $count; $index++) {
+            $heading = $angle + $index * 2 * M_PI / $count;
+            $distance = $radius * ($large ? ($index % 2 === 0 ? 0.71 : 0.87) : 0.88);
+            $members[] = [
+                'archetype' => $large && $index % 2 === 0 ? 'chalk' : 'spire', 'count' => 1, 'size' => $large ? 9 + $index % 3 : 4 + $index % 2,
+                'layout' => ['type' => 'point', 'at' => [round($x + cos($heading) * $distance, 1), round($y + sin($heading) * $distance, 1)]],
+            ];
+        }
+
+        return $members;
     }
 
     private function addSkySpacingCheck(): void
@@ -1844,9 +1900,10 @@ class AtlasCompiler
     private function islandSettlementSite(int $id, string $group): array
     {
         $side = $this->statedSide($id, (int) substr($group, 1)) ?? $this->relativeSide($id);
+        $count = max(1, array_sum(array_column($this->landmasses[$group]['members'] ?? [], 'count')));
 
         return match ($side) {
-            null, 'centre' => ['group' => $group, 'index' => crc32('isle-'.$id) % 5],
+            null, 'centre' => ['group' => $group, 'index' => crc32('isle-'.$id) % $count],
             default => ['group' => $group, 'bearing' => self::DIRECTIONS[$side]],
         };
     }

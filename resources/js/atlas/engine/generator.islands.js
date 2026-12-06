@@ -94,6 +94,7 @@
     "cone",
     "ria",
     "atoll",
+    "sky-lagoon",
     "spire",
     "shoal",
     "chalk",
@@ -218,7 +219,9 @@
         });
         break;
       }
-      case "atoll": {
+      case "atoll":
+      case "sky-lagoon": {
+        const skyLagoon = kind === "sky-lagoon";
         const nC = new A9.Noise(A9.hashStr(nseed + "c"));
         const ring = size,
           width = Math.max(2.4, size * R.range(0.12, 0.2));
@@ -227,9 +230,18 @@
           coastAmp: 2,
           warpAmp: 2,
         });
-        const squash = R.range(0.75, 1.2);
+        const squash = skyLagoon ? R.range(1.18, 1.45) : R.range(0.75, 1.2);
+        const heading = skyLagoon ? R.range(0, Math.PI) : 0;
+        const cos = Math.cos(heading), sin = Math.sin(heading);
+        const radiusAt = (x, y) => {
+          if (!skyLagoon) return Math.hypot(x, y * squash);
+          const u = x * cos - y * sin;
+          const v = x * sin + y * cos;
+          const bend = size * 0.23 * Math.cos(u / size * 2);
+          return Math.hypot(u, (v + bend) * squash) + size * 0.26 * nC.n2(u / size * 1.8, v / size * 1.8);
+        };
         L.fieldFn = function (x, y, oct) {
-          const d = Math.hypot(x, y * squash);
+          const d = radiusAt(x, y);
           const wobble = size * 0.12 * nC.fbm(x / (size * 0.5), y / (size * 0.5), 3);
           const v = width - Math.abs(d + wobble - ring);
           return (
@@ -239,8 +251,8 @@
           );
         };
         L.elevFn = (x, y, F) => 0.04 * smooth(0, 1.5, F);
-        L.lagoonFn = (x, y) => Math.hypot(x, y * squash) < ring - width * 0.6;
-        L.reefFn = (x, y) => Math.abs(Math.hypot(x, y * squash) - ring) < width * 2.2;
+        L.lagoonFn = (x, y) => radiusAt(x, y) < ring - width * 0.6;
+        L.reefFn = (x, y) => Math.abs(radiusAt(x, y) - ring) < width * 2.2;
         L.bbox = [-size * 1.6 - 14, -size * 1.6 - 14, size * 1.6 + 14, size * 1.6 + 14];
         break;
       }
@@ -352,7 +364,7 @@
         throw new Error("Unknown island archetype: " + kind);
     }
     L.size = size;
-    const archetype = kind === "high-main" ? "high" : kind;
+    const archetype = { "high-main": "high", "sky-lagoon": "atoll" }[kind] || kind;
     generator.climate.compile(L, climate || archetypeClimate[archetype](size, L));
     return L;
   }
@@ -519,6 +531,7 @@
           kind: archetype,
           family: member.family || null,
           tag: member.tag || null,
+          harbour: member.harbour || null,
           behaviour: behaviour,
           realm: def.realm,
           home: { x: p[0], y: p[1] },
