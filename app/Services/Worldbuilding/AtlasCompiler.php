@@ -1079,7 +1079,7 @@ class AtlasCompiler
         $this->entity($id, 'surface');
         $this->checks[] = [
             'id' => 'region-'.$this->slug($id), 'type' => 'continentalRegion', 'subject' => $this->slug($id),
-            'landmass' => $hostSlug, 'side' => $side,
+            'landmass' => $hostSlug, 'side' => $side, 'radius' => [round($rx / 3, 1), round($ry / 3, 1)],
             'label' => $this->nameOf($id).' occupies the '.$side.' of '.$this->nameOf($host), 'rule' => $this->ruleOf([$id]),
         ];
         if ($farNorth) {
@@ -1892,10 +1892,11 @@ class AtlasCompiler
         $rules = &$hostDef['climate'];
         $list = isset($rules['rules']) ? $rules['rules'] : $rules;
         // after the peaks, mountains and beach, before the general mix
-        array_splice($list, 3, 0, [['biome' => $biome, 'when' => ['area' => ['at' => [$x, $y], 'rx' => round($r, 1), 'ry' => round($r * 0.8, 1)]]]]);
+        $area = ['at' => [$x, $y], 'rx' => round($r, 1), 'ry' => round($r * 0.8, 1)];
+        array_splice($list, 3, 0, [['biome' => $biome, 'when' => ['area' => $area]]]);
         isset($rules['rules']) ? $rules['rules'] = $list : $rules = $list;
         unset($rules);
-        $this->checks[] = ['id' => 'terrain-'.$this->slug($id), 'type' => 'hasBiomes', 'label' => $this->places[$id]['name'].' is '.$biome.' on '.$this->places[$this->parent[$id]]['name'], 'rule' => $this->ruleOf([$id]), 'landmass' => $hostDef['id'], 'groups' => [['biomes' => [$biome], 'minShare' => 0.002, 'label' => $biome]]];
+        $this->checks[] = ['id' => 'terrain-'.$this->slug($id), 'type' => 'hasBiomes', 'label' => $this->places[$id]['name'].' is '.$biome.' on '.$this->places[$this->parent[$id]]['name'], 'rule' => $this->ruleOf([$id]), 'landmass' => $hostDef['id'], 'area' => $area, 'groups' => [['biomes' => [$biome], 'minShare' => 0.05, 'label' => $biome]]];
     }
 
     private function addSettlementChecks(): void
@@ -2184,7 +2185,7 @@ class AtlasCompiler
                 'direction_in' => $isPlace($subject, self::LAND) && ($object === null || $isPlace($object, ['world', 'plane']))
                     ? collect($this->groupParts[$subject] ?? [$subject])->map(fn (int $drawn): array => [$this->locatedIdentity($drawn, $subject, $fact['value']), [$drawn]])->all() : [],
                 'on_equator' => collect($this->groupParts[$subject] ?? [$subject])->map(fn (int $drawn): array => [$this->equatorIdentity($drawn, $subject), [$drawn]])->all(),
-                'inside' => $object !== null && $isPlace($subject, ['sea', 'lake']) && $isPlace($object, $landish)
+                'inside' => $object !== null && $isPlace($subject, ['sea', 'lake']) && $isPlace($object, $landish) && $this->layerOf($subject) === $this->layerOf($object)
                     ? [[$this->inlandSeaIdentity($subject, $this->containerOf($subject) ?? $object), [$subject]]] : [],
                 'above', 'below' => $object !== null && isset($this->places[$object]) && in_array($this->layerOf($subject), ['sky', 'underground'], true)
                     ? [[$this->levelIdentity($subject, $object), [$subject, $object]]] : [],

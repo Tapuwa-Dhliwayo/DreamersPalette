@@ -91,6 +91,29 @@
     const R = world[def.realm];
     return { grid: R.grid, index: R.landmasses.findIndex((L) => L.id === id), landmasses: R.landmasses };
   };
+  function biomeArea(world, landmass, area) {
+    const { grid, index } = gridOf(world, landmass);
+    const { px, w, h, x0, y0 } = grid;
+    const [x, y] = area.at;
+    const bio = [];
+    let cells = 0;
+    const left = Math.max(0, Math.floor((x - area.rx - x0) / px));
+    const right = Math.min(w - 1, Math.floor((x + area.rx - x0) / px));
+    const top = Math.max(0, Math.floor((y - area.ry - y0) / px));
+    const bottom = Math.min(h - 1, Math.floor((y + area.ry - y0) / px));
+    for (let j = top; j <= bottom; j++) {
+      const dy = ((j + 0.5) * px + y0 - y) / area.ry;
+      for (let i = left; i <= right; i++) {
+        const dx = ((i + 0.5) * px + x0 - x) / area.rx;
+        const cell = j * w + i;
+        if (dx * dx + dy * dy > 1 || grid.F[cell] <= 0 || grid.id[cell] !== index) continue;
+        const biome = grid.bio[cell];
+        bio[biome] = (bio[biome] || 0) + 1;
+        cells++;
+      }
+    }
+    return { bio, cells };
+  }
   // Where land of landmass `index` touches land of landmass `other`: clusters of touching
   // cells (8-connected), each with its longest extent in map units. A narrow bridge between
   // two regions is one short line of contact; a broad join is a long one.
@@ -288,8 +311,8 @@
     },
     hasBiomes(check, world) {
       const def = A9.anchors.landmass(check.landmass);
-      const stat = statsOf(world, check.landmass);
-      const fractions = check.groups.map((group) => countOf(stat.bio, group.biomes) / stat.cells);
+      const stat = check.area ? biomeArea(world, check.landmass, check.area) : statsOf(world, check.landmass);
+      const fractions = check.groups.map((group) => countOf(stat.bio, group.biomes) / Math.max(1, stat.cells));
       const port = !check.needsPort || world.features.ports.some((p) => p.state === check.landmass);
       return {
         ok: port && check.groups.every((group, i) => fractions[i] > group.minShare),
@@ -539,14 +562,18 @@
       if (!point || !anchor) {
         return { ok: false, detail: "The region or its host continent is missing." };
       }
-      const sample = A9.gen.sampleGrid(grid, point.x, point.y);
+      const [rx, ry] = check.radius || [12, 12];
+      const onHost = [[0, 0], [rx, 0], [-rx, 0], [0, ry], [0, -ry]].filter(([dx, dy]) => {
+        const sample = A9.gen.sampleGrid(grid, point.x + dx, point.y + dy);
+        return sample?.F > 0 && sample.id === index;
+      }).length;
       const signedDistance = {
         north: anchor.y - point.y,
         south: point.y - anchor.y,
         east: point.x - anchor.x,
         west: anchor.x - point.x,
       }[check.side];
-      return { ok: sample?.F > 0 && sample.id === index && signedDistance > 0, detail: "Rendered land " + check.side + " of its host's anchor." };
+      return { ok: onHost >= 3 && signedDistance > 0, detail: onHost + " of 5 points on the host's land, " + check.side + " of its anchor." };
     },
     skySpacing(check, world) {
       const groups = check.formations.map((id) => [id, world.islands.filter((island) => island.group === id)]);
