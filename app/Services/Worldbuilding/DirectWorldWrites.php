@@ -50,6 +50,7 @@ class DirectWorldWrites
             ];
         }
         $world = $this->authorisedWorld($author, $worldId, includeArchived: true);
+        $entryTypes = WorldEntryType::orderBy('id')->get(['id', 'key', 'name']);
 
         return [
             'world' => ['id' => 'world:'.$world->id, 'target' => 'world:'.$world->id, 'name' => $world->name, 'description' => $world->description, 'revision' => $world->revision, 'archived' => $world->trashed(), 'url' => $this->worldUrl($world)],
@@ -68,7 +69,21 @@ class DirectWorldWrites
                     'example_fields' => ProposalTypes::examples()[$kind] ?? [],
                 ],
             ])->all(),
-            'entry_types' => WorldEntryType::orderBy('id')->get(['id', 'key', 'name'])->toArray(),
+            'entry_types' => $entryTypes->toArray(),
+            'atlas_authoring' => [
+                'applies_to' => ['kind' => 'entry', 'type_id' => $entryTypes->firstWhere('key', 'location')?->id],
+                'write_in' => 'Put confirmed geography in the location entry’s notes_md or a clearly worded relationship. On updates, preserve existing canon and use names from the world catalogue.',
+                'describe' => [
+                    'continent_or_region' => 'Name the world or parent land, a stated latitude or direction, and relative size where known. Name any land bridge, coastline or barrier that defines its shape.',
+                    'settlement' => 'Name the containing region or kingdom and a nearby named reference. Specify which side, shore or route the settlement is on if established.',
+                    'island_or_water' => 'Name the surrounding water or enclosing land, which shores it lies between or off, and whether islands are separate or connected.',
+                    'sky_or_underground' => 'Name the surface place it lies above or below. Distinguish the formation itself from an entrance or a route, and say whether it is a chain, cluster or body of water if established.',
+                ],
+                'example' => 'The Free Ports lie in Wanderer’s Deep between Varnesh and Thessara. Stormrest lies west of Freehaven. The ports stand on separate islands across a navigable channel.',
+                'open_details' => 'An omitted direction, size or shape can stay open. Ask one focused question if the choice matters to the author’s requested placement. Save a suggestion as canon only with the author’s approval.',
+                'after_saving' => 'Summarise the specific geography saved and any material placement detail the author left open. The Atlas reads the saved world records separately. Review its report before saying how the location was placed.',
+                'atlas_url' => $this->atlasUrl($world),
+            ],
             'magic_decisions' => MagicDecision::orderBy('id')->get(['id', 'key', 'name'])->toArray(),
             'child_states' => ['Use in a parent update for arcs, alignment charts and magic systems.', ['collection' => 'beats | placements | rules | cases', 'id' => 'child id', 'revision' => 'child revision', 'action' => 'archive | restore']],
             'calendar_date' => ['Use on an event with calendar_id. Send null to remove the date.', ['year' => 1, 'month' => 1, 'day' => 1]],
@@ -460,6 +475,8 @@ class DirectWorldWrites
 
     private function receipt(World $world, WorldWriteBatch $batch): array
     {
+        $atlas = $batch->reversed_at ? [] : $this->atlasReceipt($world, $batch->changes);
+
         return [
             'batch_id' => $batch->id,
             'title' => $batch->title,
@@ -474,6 +491,48 @@ class DirectWorldWrites
                 'action' => $change['action'],
                 'url' => $world->trashed() ? $this->worldUrl($world) : $this->context->url($world, $change['key']),
             ], $batch->summary),
-        ];
+        ] + $atlas;
+    }
+
+    private function atlasReceipt(World $world, array $changes): array
+    {
+        $entries = collect($changes)->where('kind', 'entry')->whereIn('action', ['create', 'update']);
+        if ($entries->isEmpty()) {
+            return [];
+        }
+        $locationType = WorldEntryType::where('key', 'location')->value('id');
+        if ($locationType === null) {
+            return [];
+        }
+        $locations = $entries->filter(fn (array $change): bool => (int) ($change['after']['type_id'] ?? 0) === (int) $locationType)
+            ->map(function (array $change): array {
+                $before = $change['before'] ?? [];
+                $after = $change['after'];
+                $fields = array_values(array_filter(['name', 'type_id', 'aliases', 'notes_md'], fn (string $field): bool => ($after[$field] ?? null) !== ($before[$field] ?? null)));
+                $hasNotes = trim($after['notes_md'] ?? '') !== '';
+
+                return [
+                    'target' => $change['key'],
+                    'name' => $after['name'],
+                    'changed_fields' => $fields,
+                    'has_location_notes' => $hasNotes,
+                    'suggestion' => $hasNotes ? null : 'The entry has no location notes. If its placement is established, record it in the notes or a relationship to a named place.',
+                ];
+            })->values()->all();
+        if ($locations === []) {
+            return [];
+        }
+
+        return ['atlas_authoring' => [
+            'status' => 'placement_not_checked',
+            'locations' => $locations,
+            'atlas_url' => $this->atlasUrl($world),
+            'next_step' => 'Use the Atlas geography report to review what was read, then build or rebuild the map to see placement.',
+        ]];
+    }
+
+    private function atlasUrl(World $world): string
+    {
+        return route('studio.world.maps', ['world' => $world, 'kind' => 'atlas']);
     }
 }

@@ -10,7 +10,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('world_schema')]
-#[Description('Get writable kinds and fields for a shared world, using the numeric ID from list_material. Omit world_id to check permission and the format for creating a new world.')]
+#[Description('Get writable kinds, fields and Atlas authoring guidance for a shared world, using the numeric ID from list_material. Read atlas_authoring before drafting or editing a location. Omit world_id to check permission and the format for creating a new world.')]
 #[IsReadOnly]
 class WorldSchema extends AccountTool
 {

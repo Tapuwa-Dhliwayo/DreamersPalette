@@ -11,7 +11,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('apply_world_changes')]
-#[Description('Write world details, records or book links directly when the author requests it. Omit world_id only for a single world create with an account creation grant. Fetch existing revisions and call world_schema for fields and lookup IDs. Return the receipt and record links to the author.')]
+#[Description('Write world details, records or book links directly when the author requests it. Omit world_id only for a single world create with an account creation grant. Fetch existing revisions and call world_schema for fields, lookup IDs and Atlas location guidance. Return the receipt and record links to the author.')]
 class ApplyWorldChanges extends AccountTool
 {
     public function handle(Request $request, DirectWorldWrites $writes)

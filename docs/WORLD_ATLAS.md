@@ -51,6 +51,8 @@ Both routes use `can:worlds.update` and the `update` policy on the world. The ma
 
 `atlas_definition` and `atlas_state` are `$hidden`, so `attributesToArray()` reads (MCP, `WorldContext` snapshots) omit them; `kind` and `atlas_engine` are visible. Proposal and direct-write field lists come from `ProposalTypes` rules and do not include `kind` or `atlas_*`. `clear_image`, `image_base64` and `width_px`/`height_px` changes on an atlas map are refused with a clear message. MCP-created maps are image maps. `World::captureDraftContext` keeps the atlas fields in the finished-draft copy.
 
+For location authoring, `world_schema` returns `atlas_authoring` with examples for land, settlements, water, sky, and underground geography. Write confirmed details in the existing location notes or relationship records. A location write receipt lists the saved location and changed fields, flags empty notes, and links to the Atlas report. The receipt covers the record write. The Atlas reading and map placement are separate steps.
+
 ## Known limits
 
 - There is no read-only viewer: historical versions show the PNG only, and "Open atlas" always opens the current revision.
