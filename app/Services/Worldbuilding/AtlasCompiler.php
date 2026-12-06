@@ -96,6 +96,8 @@ class AtlasCompiler
 
     private const SIZE_SHARE = ['tiny' => 0.08, 'small' => 0.14, 'medium' => 0.22, 'large' => 0.32, 'vast' => 0.42];
 
+    private const CLIMATES = ['arid', 'cold', 'polar', 'temperate', 'tropical', 'wet'];
+
     public function compile(World $world, string $seed, ?Collection $readings = null): array
     {
         $extraction = app(GeographyExtraction::class);
@@ -159,6 +161,11 @@ class AtlasCompiler
                 if ($names->has($fact['subject'])
                     && ($fact['object'] === null || $names->has($fact['object']))
                     && ($fact['second_object'] === null || $names->has($fact['second_object']))) {
+                    if (! $this->supportsBiomeFact($fact)) {
+                        $this->report['unsupported'][] = $names[$fact['subject']].' has an unsupported '.$fact['type'].' reading: '.($fact['value'] ?? '(empty)').'.';
+
+                        continue;
+                    }
                     $this->facts[] = [...$fact, 'record' => $reading->record_key];
                 }
             }
@@ -170,6 +177,17 @@ class AtlasCompiler
         $this->readLandDirectionsFromQuotes();
         $this->readEquatorFromQuotes();
         $this->facts = collect($this->facts)->sortBy(fn (array $fact): string => implode('|', [$fact['type'], $fact['subject'], $fact['object'], $fact['second_object'], $fact['value'], $fact['number'], $fact['record']]))->values()->all();
+    }
+
+    private function supportsBiomeFact(array $fact): bool
+    {
+        $value = $fact['value'];
+
+        return match ($fact['type']) {
+            'terrain' => $value === 'coast' || (is_string($value) && $this->biomeOfTerrain($value) !== null),
+            'climate' => in_array($value, self::CLIMATES, true),
+            default => true,
+        };
     }
 
     /** A place description can itself explicitly name a direction that the reading omitted as a separate fact. */
@@ -1026,7 +1044,8 @@ class AtlasCompiler
         return match ($terrain) {
             'grassland' => 'grazing belt', 'forest' => 'forest', 'jungle' => 'jungle', 'desert' => 'desert', 'mountains' => 'mountains',
             'hills' => 'hills', 'tundra' => 'tundra', 'ice' => 'ice', 'swamp' => 'marsh', 'volcanic' => 'volcanic slopes', 'plateau' => 'mesa country',
-            'badlands' => 'mesa country', 'farmland' => 'farmland', 'coast' => null,
+            'badlands' => 'mesa country', 'farmland' => 'farmland',
+            default => null,
         };
     }
 
