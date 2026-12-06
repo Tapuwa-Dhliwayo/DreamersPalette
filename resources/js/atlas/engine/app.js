@@ -108,6 +108,8 @@ app.realmOfRegion = regionRealm;
 
 // ---------------- document lifecycle ----------------
 let session = null;
+let worldCamera = null;
+const isSkyView = (realm) => realm === "sky" || realm === "skyways";
 app.mount = function (elements, initialState) {
   if (session) {
     throw new Error("The atlas is already mounted in this document.");
@@ -187,6 +189,7 @@ app.mount = function (elements, initialState) {
       status: { ...initialPresentation },
     });
     window.__atlasReady = false;
+    worldCamera = null;
     session = null;
     app.notify(
       "state",
@@ -206,8 +209,7 @@ app.mount = function (elements, initialState) {
 
 function fitView() {
   A9.render.resize();
-  A9.render.fit();
-  app.viewChanged();
+  app.zoomFit();
   app.notify("view");
 }
 
@@ -238,7 +240,11 @@ const builder = createWorldBuilder({
     ),
   reportDetail: (detailInfo) => setStatus({ detailInfo }),
   publish: (world, rasters, milliseconds) => {
+    const firstBuild = !app.world;
     displayWorld(world, rasters);
+    if (firstBuild && isSkyView(app.view.realm)) {
+      A9.render.fitSky(world, app.view.realm);
+    }
     if (app.selection) {
       A9.ix.select(app.selection);
     }
@@ -330,6 +336,16 @@ app.activateView = (position) => {
   }
 };
 function applyRealm(realm) {
+  const previous = A9.render.view.realm;
+  if (isSkyView(realm) && !isSkyView(previous)) {
+    const { w, h } = A9.render.size;
+    worldCamera = [...A9.render.toWorld(w / 2, h / 2), A9.render.view.s];
+    if (app.world) A9.render.fitSky(app.world, realm);
+  }
+  if (!isSkyView(realm) && isSkyView(previous) && worldCamera) {
+    A9.render.flyTo(...worldCamera);
+    worldCamera = null;
+  }
   A9.render.view.realm = realm;
   app.state.view.realm = realm;
   if (!app.canEdit() && A9.ix.tool !== "select") {
@@ -362,7 +378,11 @@ app.zoomBy = function (factor) {
   app.viewChanged();
 };
 app.zoomFit = function () {
-  A9.render.fit();
+  if (isSkyView(app.view.realm)) {
+    A9.render.fitSky(app.world, app.view.realm);
+  } else {
+    A9.render.fit();
+  }
   app.viewChanged();
 };
 // Flashes the seam inset and the labels of the continent that crosses the seam.

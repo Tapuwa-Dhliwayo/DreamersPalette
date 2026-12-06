@@ -231,8 +231,8 @@
         R.zoomAt(S.w / 2, S.h / 2, 1 / 1.4);
         break;
       case "0":
-        R.fit();
-        break;
+        A9.app.zoomFit();
+        return;
       case "ArrowLeft":
         R.pan(80, 0);
         break;

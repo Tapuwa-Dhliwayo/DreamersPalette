@@ -185,8 +185,8 @@ function ZoomControls() {
         <button
           className="icon-btn"
           id="zoomFit"
-          aria-label="Fit map"
-          title="Fit map (0)"
+          aria-label="Fit current view"
+          title="Fit current view (0)"
           onClick={app.zoomFit}
         >
           <Maximize2 size={15} />

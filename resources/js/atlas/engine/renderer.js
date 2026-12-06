@@ -113,6 +113,42 @@
     renderer.fitS = s;
     isOverlayDirty = true;
   };
+  renderer.fitSky = function (world, realm) {
+    renderer.fit();
+    if (!world?.[realm]) return;
+    const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+    const include = (left, top, right, bottom) => {
+      bounds[0] = Math.min(bounds[0], left);
+      bounds[1] = Math.min(bounds[1], top);
+      bounds[2] = Math.max(bounds[2], right);
+      bounds[3] = Math.max(bounds[3], bottom);
+    };
+    for (const region of Object.values(world[realm].stats.byId)) {
+      if (region.cells > 0) {
+        include(region.minX, region.minY, region.maxX, region.maxY);
+      }
+    }
+    for (const island of world.islands) {
+      if (island.realm !== realm) continue;
+      const { x, y } = island.home;
+      const [left, top, right, bottom] = island.L.bbox;
+      include(x + left, y + top, x + right, y + bottom);
+    }
+    for (const aerial of world.aerials) {
+      if (aerial.realm !== realm) continue;
+      for (const [x, y] of aerial.route) {
+        include(x - 50, y - 50, x + 50, y + 50);
+      }
+    }
+    if (!bounds.every(Number.isFinite)) return;
+    const [left, top, right, bottom] = bounds;
+    const scale = Math.min(
+      renderer.fitS * 3,
+      (renderer.size.w * 0.82) / Math.max(1, right - left),
+      (renderer.size.h * 0.76) / Math.max(1, bottom - top),
+    );
+    if (scale > renderer.fitS) renderer.flyTo((left + right) / 2, (top + bottom) / 2, scale);
+  };
   renderer.zoomAt = function (sx, sy, f) {
     const v = renderer.view;
     const ns = A9.clamp(v.s * f, renderer.minS || 0.2, 14);
