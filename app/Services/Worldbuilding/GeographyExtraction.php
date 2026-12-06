@@ -39,7 +39,7 @@ class GeographyExtraction
 
     private const LONG_REPLY_TOKENS = 48000;
 
-    private const MAP_SOURCE_FORMAT = 4;
+    private const MAP_SOURCE_FORMAT = 5;
 
     public function isConfigured(): bool
     {

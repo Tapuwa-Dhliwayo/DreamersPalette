@@ -1052,7 +1052,9 @@ class AtlasCompiler
     private function addLayerLandmasses(bool $final): void
     {
         $sharing = $this->sharingTarget();
-        foreach (array_keys($this->places) as $id) {
+        $ids = array_keys($this->places);
+        usort($ids, fn (int $a, int $b): int => ($this->skyFootprint($b) <=> $this->skyFootprint($a)) ?: ($a <=> $b));
+        foreach ($ids as $id) {
             $layer = $this->layerOf($id);
             if (! in_array($layer, ['sky', 'underground'], true) || isset($this->at[$id]) || $this->placedOnOwnLevel($id) || ! $this->drawableOnLevel($id)) {
                 continue;
@@ -1066,14 +1068,20 @@ class AtlasCompiler
             $r = $over !== null ? max(18.0, max(24.0, min(70.0, ($this->at[$over]['r'] ?? 80) * 0.45)) / sqrt($sharers)) : 40.0;
             // what holds settlements or other places needs room for them
             $r = $this->children($id) !== [] ? max($r, 40.0) : $r;
+            $skyRadius = $this->skyFootprint($id);
+            $r = $skyRadius ?? $r;
             // Nothing says what it lies over: a stable open spot on its own level, marked proposed.
-            $centre = $over !== null ? $this->spreadOver($id, $over, $sharers, $layer, $r) : $this->openLevelSpot($layer, $r);
+            $centre = match (true) {
+                $over === null => $this->openLevelSpot($layer, $r),
+                $skyRadius !== null => $this->skyFormationPoint($id, $over, $r),
+                default => $this->spreadOver($id, $over, $sharers, $layer, $r),
+            };
             $this->at[$id] = ['x' => $centre['x'], 'y' => $centre['y'], 'r' => $r, 'stated' => $over !== null];
             if ($over !== null) {
                 $this->levelOver[$id] = $over;
             }
             $slug = $this->slug($id);
-            $this->landmasses[$slug] = [
+            $this->landmasses[$slug] = $this->skyFormation($id, $r) ?? [
                 'id' => $slug, 'realm' => $layer, 'role' => 'island',
                 'anchor' => ['x' => $centre['x'], 'y' => $centre['y'], 'r' => round($r, 1)],
                 'climate' => $layer === 'sky' ? [['biome' => 'fragment meadow', 'when' => ['noise' => ['scale' => 12, 'oct' => 2, 'gt' => 0.05]]], ['biome' => 'pale stone']] : [['biome' => 'crystal ridge', 'when' => ['elev' => ['gt' => 0.42]]], ['biome' => 'violet forest']],
@@ -1084,6 +1092,112 @@ class AtlasCompiler
             }
             $this->entity($id, $layer);
         }
+    }
+
+    private function skyFootprint(int $id): ?float
+    {
+        if ($this->layerOf($id) !== 'sky') {
+            return null;
+        }
+        $place = $this->places[$id];
+
+        return match ($this->skyFormationKind($id)) {
+            'scatter' => preg_match('/\b(?:largest|vast|enormous)\b/iu', $place['quote']) ? 90.0 : 43.0,
+            'chain' => 40.0,
+            'water' => 47.0,
+            default => 22.0,
+        };
+    }
+
+    private function skyFormationKind(int $id): ?string
+    {
+        $place = $this->places[$id];
+        $quote = $place['quote'];
+
+        return match (true) {
+            in_array($place['kind'], ['sea', 'lake'], true) => 'water',
+            $place['kind'] === 'archipelago' || preg_match('/\b(?:archipelago|airborne islands|floating islands)\b/iu', $quote) === 1 => 'scatter',
+            preg_match('/\b(?:terraces|corridor|chain)\b/iu', $quote) === 1
+                || ($place['kind'] === 'landmark' && collect($this->factsOf('between'))->contains('subject', $id)) => 'chain',
+            default => null,
+        };
+    }
+
+    private function skyFormationPoint(int $id, int $over, float $radius): array
+    {
+        $host = $this->at[$over];
+        $anchor = $this->landmasses[$this->slug($over)]['anchor'] ?? [];
+        $rx = $anchor['rx'] ?? max(24.0, $host['r']);
+        $ry = $anchor['ry'] ?? max(24.0, $host['r']);
+        $side = $this->skySideOver($id, $over);
+        [$dx, $dy] = self::DIRECTIONS[$side];
+        $preferred = [$host['x'] + $dx * $rx * 0.65, $host['y'] + $dy * $ry * 0.65];
+        $taken = collect($this->landmasses)->where('realm', 'sky')->pluck('anchor')->filter()->all();
+        $best = INF;
+        $point = $preferred;
+        for ($row = -5; $row <= 5; $row++) {
+            for ($column = -5; $column <= 5; $column++) {
+                if (hypot($column, $row) > 5 || ($dx !== 0 && $column * $dx <= 0) || ($dy !== 0 && $row * $dy <= 0)) {
+                    continue;
+                }
+                $x = $host['x'] + $column * $rx / 5;
+                $y = $host['y'] + $row * $ry / 5;
+                if ($x < $radius || $x > self::W - $radius || $y < $radius || $y > self::H - $radius) {
+                    continue;
+                }
+                $score = hypot($x - $preferred[0], $y - $preferred[1]);
+                foreach ($taken as $other) {
+                    $overlap = max(0, $radius + $other['r'] + 12 - hypot($x - $other['x'], $y - $other['y']));
+                    $score += $overlap * $overlap;
+                }
+                if ($score < $best) {
+                    $best = $score;
+                    $point = [$x, $y];
+                }
+            }
+        }
+
+        return ['x' => round($point[0], 1), 'y' => round($point[1], 1)];
+    }
+
+    private function skySideOver(int $id, int $over): string
+    {
+        $side = $this->statedSide($id, $over);
+        if ($side !== null) {
+            return $side;
+        }
+        $host = preg_quote($this->places[$over]['name'], '/');
+        $pattern = '/\babove\s+(north|south|east|west)ern\s+'.$host.'\b/iu';
+        foreach ($this->factsOf('above') as $fact) {
+            if ($fact['subject'] === $id && $fact['object'] === $over && preg_match($pattern, $fact['quote'], $match)) {
+                return strtolower($match[1]);
+            }
+        }
+        if (preg_match($pattern, $this->places[$id]['quote'], $match)) {
+            return strtolower($match[1]);
+        }
+
+        return 'centre';
+    }
+
+    private function skyFormation(int $id, float $radius): ?array
+    {
+        if ($this->layerOf($id) !== 'sky' || ($kind = $this->skyFormationKind($id)) === null) {
+            return null;
+        }
+        ['x' => $x, 'y' => $y] = $this->at[$id];
+        $members = match ($kind) {
+            'scatter' => ['archetype' => 'high', 'count' => $radius >= 80 ? 9 : 5, 'size' => [8, 16], 'layout' => ['type' => 'scatter', 'at' => [$x, $y], 'spread' => $radius - 16, 'minGap' => 20]],
+            'chain' => ['archetype' => 'spire', 'count' => 5, 'size' => [4, 8], 'layout' => ['type' => 'chain', 'points' => [[$x - 28, $y + 19], [$x, $y + 3], [$x + 28, $y - 19]]]],
+            // The engine's lagoon gives suspended water a visible water surface and a boundary.
+            'water' => ['archetype' => 'atoll', 'count' => 1, 'size' => 32, 'layout' => ['type' => 'point', 'at' => [$x, $y]]],
+        };
+        $label = $this->label($id, $x, $y, $kind === 'water' ? 'region sea' : 'feature', 12, 85);
+
+        return [
+            'id' => $this->slug($id), 'realm' => 'sky', 'role' => 'archipelago-nation', 'behaviour' => 'fixed',
+            'anchor' => ['x' => $x, 'y' => $y, 'r' => $radius], 'members' => [$members], 'labels' => [$label],
+        ];
     }
 
     /** How close counts as under or over a point: its own reach, and some allowance for the land drawing the subject, whose centre the generator moves a little. */
@@ -1123,7 +1237,7 @@ class AtlasCompiler
             }
             foreach (array_keys($targets[$id] ?? []) as $target) {
                 $check = [...$this->levelIdentity($id, $target), 'type' => 'above', 'subject' => $this->slug($id), 'landmass' => $this->slug($target)];
-                if (! $this->isLandmass($target)) {
+                if (! $this->isLandmass($target) || ($this->landmasses[$this->slug($target)]['role'] ?? null) === 'archipelago-nation') {
                     $check['within'] = $this->levelReach($id, $target);
                 }
                 $this->checks[] = $check;
@@ -1208,7 +1322,10 @@ class AtlasCompiler
 
     private function drawableOnLevel(int $id): bool
     {
-        return in_array($this->places[$id]['kind'], [...self::LAND, ...self::AREA_KINDS, 'settlement'], true);
+        $kind = $this->places[$id]['kind'];
+
+        return in_array($kind, [...self::LAND, ...self::AREA_KINDS, 'settlement'], true)
+            || ($this->layerOf($id) === 'sky' && in_array($kind, ['sea', 'lake'], true));
     }
 
     /** The surface place a sky or underground place lies over or under, from above/below facts or its container. */
