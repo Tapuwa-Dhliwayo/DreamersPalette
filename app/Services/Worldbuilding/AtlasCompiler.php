@@ -1256,10 +1256,10 @@ class AtlasCompiler
         $place = $this->places[$id];
 
         return match ($this->skyFormationKind($id)) {
-            'scatter' => preg_match('/\b(?:largest|vast|enormous)\b/iu', $place['quote']) ? 90.0 : 43.0,
-            'chain' => 40.0,
-            'water' => 47.0,
-            default => 22.0,
+            'scatter' => preg_match('/\b(?:largest|vast|enormous)\b/iu', $place['quote']) ? 118.0 : 58.0,
+            'chain' => 55.0,
+            'water' => 58.0,
+            default => 28.0,
         };
     }
 
@@ -1283,28 +1283,36 @@ class AtlasCompiler
         $host = $this->at[$over];
         $anchor = $this->landmasses[$this->slug($over)]['anchor'] ?? [];
         // A formation can straddle a regional coastline while remaining close to its stated host.
-        $rx = $anchor['rx'] ?? (isset($host['rx']) ? $host['rx'] * 1.25 : max(24.0, $host['r']));
-        $ry = $anchor['ry'] ?? (isset($host['ry']) ? $host['ry'] * 1.25 : max(24.0, $host['r']));
+        $rx = $anchor['rx'] ?? (isset($host['rx']) ? $host['rx'] * 1.55 : max(24.0, $host['r']));
+        $ry = $anchor['ry'] ?? (isset($host['ry']) ? $host['ry'] * 1.55 : max(24.0, $host['r']));
         $side = $this->skySideOver($id, $over);
         [$dx, $dy] = self::DIRECTIONS[$side];
         $preferred = [$host['x'] + $dx * $rx * 0.65, $host['y'] + $dy * $ry * 0.65];
-        $taken = collect($this->landmasses)->where('realm', 'sky')->pluck('anchor')->filter()->all();
+        $taken = collect($this->landmasses)->where('realm', 'sky')->flatMap(fn (array $def): array => isset($def['members'])
+            ? $this->skyClearanceDisks($def['members'])
+            : [[$def['anchor']['x'], $def['anchor']['y'], $def['anchor']['r']]])->all();
+        $footprint = $this->skyClearanceDisks($this->skyMembers($id, 0, 0, $radius));
+        if ($footprint === []) {
+            $footprint = [[0, 0, $radius]];
+        }
         $best = INF;
         $point = $preferred;
-        for ($row = -5; $row <= 5; $row++) {
-            for ($column = -5; $column <= 5; $column++) {
-                if (hypot($column, $row) > 5 || ($dx !== 0 && $column * $dx <= 0) || ($dy !== 0 && $row * $dy <= 0)) {
+        for ($row = -8; $row <= 8; $row++) {
+            for ($column = -8; $column <= 8; $column++) {
+                if (hypot($column, $row) > 8 || ($dx !== 0 && $column * $dx <= 0) || ($dy !== 0 && $row * $dy <= 0)) {
                     continue;
                 }
-                $x = $host['x'] + $column * $rx / 5;
-                $y = $host['y'] + $row * $ry / 5;
+                $x = $host['x'] + $column * $rx / 8;
+                $y = $host['y'] + $row * $ry / 8;
                 if ($x < $radius || $x > self::W - $radius || $y < $radius || $y > self::H - $radius) {
                     continue;
                 }
                 $score = hypot($x - $preferred[0], $y - $preferred[1]);
-                foreach ($taken as $other) {
-                    $overlap = max(0, $radius + $other['r'] + 12 - hypot($x - $other['x'], $y - $other['y']));
-                    $score += $overlap * $overlap;
+                foreach ($footprint as [$offsetX, $offsetY, $islandRadius]) {
+                    foreach ($taken as [$otherX, $otherY, $otherRadius]) {
+                        $overlap = max(0, $islandRadius + $otherRadius + 8 - hypot($x + $offsetX - $otherX, $y + $offsetY - $otherY));
+                        $score += $overlap * $overlap;
+                    }
                 }
                 if ($score < $best) {
                     $best = $score;
@@ -1314,6 +1322,33 @@ class AtlasCompiler
         }
 
         return ['x' => round($point[0], 1), 'y' => round($point[1], 1)];
+    }
+
+    /** Reserve room around the islands themselves, including gaps between a formation's members. */
+    private function skyClearanceDisks(array $members): array
+    {
+        $disks = [];
+        foreach ($members as $member) {
+            $size = is_array($member['size']) ? max($member['size']) : $member['size'];
+            $radius = $size * match ($member['archetype']) {
+                'high-main', 'chalk' => 2.15,
+                'spire', 'sky-lagoon' => 1.5,
+                default => 2.0,
+            };
+            $layout = $member['layout'];
+            if ($layout['type'] === 'point') {
+                $disks[] = [...$layout['at'], $radius];
+
+                continue;
+            }
+            [$first, , $last] = $layout['points'];
+            for ($index = 0; $index < $member['count']; $index++) {
+                $fraction = ($index + 0.5) / $member['count'];
+                $disks[] = [$first[0] + ($last[0] - $first[0]) * $fraction, $first[1] + ($last[1] - $first[1]) * $fraction, $radius + 4];
+            }
+        }
+
+        return $disks;
     }
 
     private function skySideOver(int $id, int $over): string
@@ -1342,24 +1377,29 @@ class AtlasCompiler
             return null;
         }
         ['x' => $x, 'y' => $y] = $this->at[$id];
-        $members = match ($kind) {
-            'scatter' => $this->skyIslandMembers($id, $x, $y, $radius),
-            'chain' => [['archetype' => 'spire', 'count' => 4, 'size' => [3, 5], 'layout' => ['type' => 'chain', 'points' => [[$x - 33, $y + 23], [$x - 4, $y + 7], [$x + 33, $y - 23]]]]],
-            'water' => [['archetype' => 'sky-lagoon', 'count' => 1, 'size' => 30, 'layout' => ['type' => 'point', 'at' => [$x, $y]]]],
-        };
         $label = $this->label($id, $x, $y, $kind === 'water' ? 'region sea' : 'feature', 12, 85);
 
         return [
             'id' => $this->slug($id), 'realm' => 'sky', 'role' => 'archipelago-nation', 'behaviour' => 'fixed',
-            'anchor' => ['x' => $x, 'y' => $y, 'r' => $radius], 'members' => $members, 'labels' => [$label],
+            'anchor' => ['x' => $x, 'y' => $y, 'r' => $radius], 'members' => $this->skyMembers($id, $x, $y, $radius), 'labels' => [$label],
         ];
+    }
+
+    private function skyMembers(int $id, float $x, float $y, float $radius): array
+    {
+        return match ($this->skyFormationKind($id)) {
+            'scatter' => $this->skyIslandMembers($id, $x, $y, $radius),
+            'chain' => [['archetype' => 'spire', 'count' => 4, 'size' => [5, 8], 'layout' => ['type' => 'chain', 'points' => [[$x - 0.85 * $radius, $y + 0.55 * $radius], [$x - 0.10 * $radius, $y + 0.18 * $radius], [$x + 0.85 * $radius, $y - 0.55 * $radius]]]]],
+            'water' => [['archetype' => 'sky-lagoon', 'count' => 1, 'size' => $radius * 0.66, 'layout' => ['type' => 'point', 'at' => [$x, $y]]]],
+            null => [],
+        };
     }
 
     private function skyIslandMembers(int $id, float $x, float $y, float $radius): array
     {
         $large = $radius >= 80;
         $members = [[
-            'archetype' => $large ? 'high-main' : 'chalk', 'count' => 1, 'size' => $large ? 19 : 8,
+            'archetype' => $large ? 'high-main' : 'chalk', 'count' => 1, 'size' => $large ? 27 : 12,
             'layout' => ['type' => 'point', 'at' => [$x, $y]],
         ]];
         $count = $large ? 6 : 3;
@@ -1368,7 +1408,7 @@ class AtlasCompiler
             $heading = $angle + $index * 2 * M_PI / $count;
             $distance = $radius * ($large ? ($index % 2 === 0 ? 0.71 : 0.87) : 0.88);
             $members[] = [
-                'archetype' => $large && $index % 2 === 0 ? 'chalk' : 'spire', 'count' => 1, 'size' => $large ? 9 + $index % 3 : 4 + $index % 2,
+                'archetype' => $large && $index % 2 === 0 ? 'chalk' : 'spire', 'count' => 1, 'size' => $large ? 13 + $index % 3 : 6 + $index % 2,
                 'layout' => ['type' => 'point', 'at' => [round($x + cos($heading) * $distance, 1), round($y + sin($heading) * $distance, 1)]],
             ];
         }
