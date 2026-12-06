@@ -117,6 +117,7 @@ class AtlasCompiler
         foreach ($tops as $id) {
             $this->addLandmass($id);
         }
+        $this->addContinentalRegions($tops);
         $this->addGroups();
         // open water first, so what lies in it can be set by it
         $this->addOpenWater(openOnly: true);
@@ -129,6 +130,7 @@ class AtlasCompiler
         $this->addSettlementChecks();
         $this->addOpenWater();
         $this->addLevelChecks();
+        $this->addSkySpacingCheck();
         $this->addTopLevelChecks($tops);
         $this->reportUndrawn();
         $this->addUndrawnChecks();
@@ -522,6 +524,7 @@ class AtlasCompiler
                 $stated[$unit] = true;
             }
         }
+        $placed = $this->varyFrontierLatitude($placed, $radius, $links);
         foreach ($units as $unit) {
             $isGroup = $this->isGroup($unit);
             $nominal = $isGroup ? $radius[$unit] / self::GROUP_FOOTPRINT : $radius[$unit];
@@ -534,6 +537,38 @@ class AtlasCompiler
             ->filter(fn (array $fact): bool => isset($unitOf[$fact['subject']], $unitOf[$fact['object']]))
             ->flatMap(fn (array $fact): array => [['self' => $fact['subject'], 'other' => $fact['object']], ['self' => $fact['object'], 'other' => $fact['subject']]])
             ->unique(fn (array $bridge): string => $bridge['self'].'-'.$bridge['other'])->all();
+    }
+
+    /** A western or eastern frontier can use the free latitude on its side of the map. */
+    private function varyFrontierLatitude(array $placed, array $radii, array $links): array
+    {
+        $frontiers = array_values(array_filter(array_keys($placed), fn (int $unit): bool => in_array($this->unitDirection($unit), ['east', 'west'], true)
+            && ! in_array($unit, $this->equatorial, true) && ! $this->isGroup($unit)
+            && collect($links[$unit] ?? [])->every(fn (array $link): bool => $link['kind'] === 'direction' && in_array($link['direction'], ['east', 'west'], true))));
+        foreach ($frontiers as $unit) {
+            [$x, $y] = $placed[$unit];
+            $direction = $this->unitDirection($unit);
+            // Use opposite latitude belts for the two longitudes when the records leave latitude open.
+            $preferred = $direction === 'west' ? self::H * 0.29 : self::H * 0.71;
+            $margin = self::MARGIN + $radii[$unit];
+            if ($margin >= self::H / 2) {
+                continue;
+            }
+            $best = abs($y - $preferred);
+            for ($candidate = $margin; $candidate <= self::H - $margin; $candidate += 20) {
+                if (abs($candidate - $preferred) >= $best) {
+                    continue;
+                }
+                $clear = collect($placed)->every(fn (array $point, int $other): bool => $other === $unit
+                    || hypot(($point[0] - $x) / 1.15, ($point[1] - $candidate) / 0.9) >= $radii[$other] + $radii[$unit] + 75);
+                if ($clear) {
+                    $best = abs($candidate - $preferred);
+                    $placed[$unit][1] = $candidate;
+                }
+            }
+        }
+
+        return $placed;
     }
 
     /** Spots for every unit: the stated ones first, then each from what it is linked to, else the first open spot. */
@@ -588,7 +623,10 @@ class AtlasCompiler
         $mean = $contentOf === [] ? 1 : max(1, array_sum($contentOf) / count($contentOf));
         $radius = [];
         foreach ($units as $unit) {
-            $radius[$unit] = isset($contentOf[$unit]) ? max(120.0, min(340.0, 200 * sqrt(max(1, $contentOf[$unit]) / $mean))) : $this->radiusOf($unit);
+            $radius[$unit] = isset($contentOf[$unit]) ? max(150.0, min(360.0, 225 * pow(max(1, $contentOf[$unit]) / $mean, 0.25))) : $this->radiusOf($unit);
+            if (isset($contentOf[$unit]) && $this->isGroup($unit)) {
+                $radius[$unit] = max(310.0, $radius[$unit]);
+            }
             $this->sizeProposed[$unit] = isset($contentOf[$unit]);
         }
         $radius = $this->applyLargerThan($radius, $unitOf);
@@ -968,7 +1006,7 @@ class AtlasCompiler
         $def = match ($this->isWaterNation($id) ? 'archipelago' : $kind) {
             'continent', 'supercontinent', 'region', 'territory' => [
                 'id' => $slug, 'realm' => $realm, 'role' => 'continent', 'required' => true,
-                'anchor' => ['x' => $at['x'], 'y' => $at['y'], 'rx' => round($at['r'] * 1.1, 1), 'ry' => round($at['r'] * 0.85, 1), 'bounds' => $this->bounds($at)],
+                'anchor' => $this->continentAnchor($id),
                 'shape' => ['preset' => 'continent', 'lobeR' => [round($at['r'] * 0.35), round($at['r'] * 0.5)], 'spineR' => round($at['r'] * 0.4), 'promLen' => [round($at['r'] * 0.25), round($at['r'] * 0.5)], 'promR' => [round($at['r'] * 0.1), round($at['r'] * 0.16)], 'gulfR' => [round($at['r'] * 0.1), round($at['r'] * 0.2)], 'inland' => round($at['r'] * 0.5)],
                 'core' => [['at' => [$at['x'], $at['y']], 'r' => round($at['r'] * 0.2)]],
                 'climate' => ['rules' => $this->climateOf($id)],
@@ -987,6 +1025,67 @@ class AtlasCompiler
         }
         $this->landmasses[$slug] = $def;
         $this->entity($id, $realm);
+    }
+
+    private function continentAnchor(int $id): array
+    {
+        $at = $this->at[$id];
+        $size = $this->factValue($id, 'size');
+        $direction = ! $this->isPortion($id) && in_array($size, ['tiny', 'small'], true) ? $this->worldDirection($id) : null;
+        [$width, $height] = match ($direction) {
+            'west' => [1.20, 0.68],
+            'east' => [0.88, 1.02],
+            'south' => [1.12, 0.72],
+            default => [1.10, 0.85],
+        };
+
+        return ['x' => $at['x'], 'y' => $at['y'], 'rx' => round($at['r'] * $width, 1), 'ry' => round($at['r'] * $height, 1), 'bounds' => $this->bounds($at)];
+    }
+
+    /** A large geographic division shapes its parent's land while keeping its own containment and identity. */
+    private function addContinentalRegions(array $tops): void
+    {
+        foreach ($tops as $host) {
+            $hostSlug = $this->slug($host);
+            if ($this->landmasses[$hostSlug]['role'] !== 'continent') {
+                continue;
+            }
+            $regions = $this->children($host, fn (int $child): bool => $this->layerOf($child) === 'surface'
+                && $this->places[$child]['kind'] === 'region'
+                && preg_match('/\b(?:geographic(?:al)?|continental) region\b/iu', $this->places[$child]['quote']) === 1
+                && in_array($this->statedSide($child, $host), ['north', 'south', 'east', 'west'], true));
+            foreach ($regions as $region) {
+                $this->addContinentalRegion($region, $host, $hostSlug);
+            }
+        }
+    }
+
+    private function addContinentalRegion(int $id, int $host, string $hostSlug): void
+    {
+        $side = $this->statedSide($id, $host);
+        [$dx, $dy] = self::DIRECTIONS[$side];
+        $parent = $this->at[$host];
+        $radius = max(100.0, $parent['r'] * 0.69);
+        $farNorth = $side === 'north' && preg_match('/\b(?:far northern|polar|arctic)\b/iu', $this->places[$id]['quote']) === 1;
+        $reach = $farNorth ? $parent['y'] - 154 : ($dy !== 0 ? $parent['r'] + $radius * 0.8 : $parent['r'] * 0.7 + $radius * 0.65);
+        $x = round(max($radius + 18, min(self::W - $radius - 18, $parent['x'] + $dx * $reach)), 1);
+        $y = round(max($radius + 18, min(self::H - $radius - 18, $parent['y'] + $dy * $reach)), 1);
+        $rx = round($radius * ($dy !== 0 ? 1.3 : 0.95), 1);
+        $ry = round($radius * ($farNorth ? 0.65 : 0.9), 1);
+        $this->at[$id] = ['x' => $x, 'y' => $y, 'r' => $radius, 'rx' => $rx, 'ry' => $ry, 'stated' => true];
+        $def = &$this->landmasses[$hostSlug];
+        $def['terrainRegions'][] = ['offset' => [$x - $parent['x'], $y - $parent['y']], 'rx' => $rx, 'ry' => $ry, 'neck' => round($radius * 0.45, 1)];
+        $def['labels'][] = $this->label($id, $x, $y, 'region', 15, 91);
+        $this->entity($id, 'surface');
+        $this->checks[] = [
+            'id' => 'region-'.$this->slug($id), 'type' => 'continentalRegion', 'subject' => $this->slug($id),
+            'landmass' => $hostSlug, 'side' => $side,
+            'label' => $this->nameOf($id).' occupies the '.$side.' of '.$this->nameOf($host), 'rule' => $this->ruleOf([$id]),
+        ];
+        if ($farNorth) {
+            $rules = &$def['climate']['rules'];
+            array_splice($rules, 3, 0, [['biome' => 'tundra', 'when' => ['area' => ['at' => [$x, $y], 'rx' => $rx, 'ry' => $ry]]]]);
+        }
     }
 
     private function archipelagoDef(int $id, string $realm, array $label): array
@@ -1137,7 +1236,8 @@ class AtlasCompiler
             in_array($place['kind'], ['sea', 'lake'], true) => 'water',
             $place['kind'] === 'archipelago' || preg_match('/\b(?:archipelago|airborne islands|floating islands)\b/iu', $quote) === 1 => 'scatter',
             preg_match('/\b(?:terraces|corridor|chain)\b/iu', $quote) === 1
-                || ($place['kind'] === 'landmark' && collect($this->factsOf('between'))->contains('subject', $id)) => 'chain',
+                || ($place['kind'] === 'landmark' && collect($this->facts)->contains(fn (array $fact): bool => $fact['subject'] === $id
+                    && ($fact['type'] === 'between' || preg_match('/\b(?:lower approach|floating terraces)\b/iu', $fact['quote']) === 1))) => 'chain',
             default => null,
         };
     }
@@ -1146,8 +1246,9 @@ class AtlasCompiler
     {
         $host = $this->at[$over];
         $anchor = $this->landmasses[$this->slug($over)]['anchor'] ?? [];
-        $rx = $anchor['rx'] ?? max(24.0, $host['r']);
-        $ry = $anchor['ry'] ?? max(24.0, $host['r']);
+        // A formation can straddle a regional coastline while remaining close to its stated host.
+        $rx = $anchor['rx'] ?? (isset($host['rx']) ? $host['rx'] * 1.25 : max(24.0, $host['r']));
+        $ry = $anchor['ry'] ?? (isset($host['ry']) ? $host['ry'] * 1.25 : max(24.0, $host['r']));
         $side = $this->skySideOver($id, $over);
         [$dx, $dy] = self::DIRECTIONS[$side];
         $preferred = [$host['x'] + $dx * $rx * 0.65, $host['y'] + $dy * $ry * 0.65];
@@ -1186,7 +1287,7 @@ class AtlasCompiler
             return $side;
         }
         $host = preg_quote($this->places[$over]['name'], '/');
-        $pattern = '/\babove\s+(north|south|east|west)ern\s+'.$host.'\b/iu';
+        $pattern = '/\babove\s+(north|south|east|west)(?:ern|-central)\s+'.$host.'\b/iu';
         foreach ($this->factsOf('above') as $fact) {
             if ($fact['subject'] === $id && $fact['object'] === $over && preg_match($pattern, $fact['quote'], $match)) {
                 return strtolower($match[1]);
@@ -1217,6 +1318,17 @@ class AtlasCompiler
             'id' => $this->slug($id), 'realm' => 'sky', 'role' => 'archipelago-nation', 'behaviour' => 'fixed',
             'anchor' => ['x' => $x, 'y' => $y, 'r' => $radius], 'members' => [$members], 'labels' => [$label],
         ];
+    }
+
+    private function addSkySpacingCheck(): void
+    {
+        $formations = collect($this->landmasses)->where('realm', 'sky')->where('role', 'archipelago-nation')->pluck('id')->values()->all();
+        if (count($formations) >= 2) {
+            $this->checks[] = [
+                'id' => 'sky-spacing', 'type' => 'skySpacing', 'formations' => $formations,
+                'label' => 'Sky formations have visible space between them', 'rule' => 'Generated sky geometry',
+            ];
+        }
     }
 
     /** How close counts as under or over a point: its own reach, and some allowance for the land drawing the subject, whose centre the generator moves a little. */
@@ -1362,14 +1474,18 @@ class AtlasCompiler
         if (! in_array($this->layerOf($id), ['sky', 'underground'], true)) {
             return null;
         }
+        $target = null;
         foreach ($this->facts as $fact) {
             if (in_array($fact['type'], ['above', 'below'], true) && $fact['subject'] === $id && isset($this->places[$fact['object']]) && $this->pointOf($fact['object']) !== null) {
-                return $fact['object'];
+                $candidate = $fact['object'];
+                if ($target === null || $this->lies($candidate, $target)) {
+                    $target = $candidate;
+                }
             }
         }
         $other = $this->overLevel[$id] ?? null;
 
-        return $other !== null && $this->pointOf($other) !== null ? $other : null;
+        return $target ?? ($other !== null && $this->pointOf($other) !== null ? $other : null);
     }
 
     // ---------------------------------------------------------------- what lies inside a landmass
@@ -1424,7 +1540,11 @@ class AtlasCompiler
         if ($kind === 'settlement') {
             [$x, $y] = $this->settledPoint($id, $host, [$x, $y], $bearing);
         }
+        $homeland = $this->isAncestralRegion($id);
         $r = $this->interiorRadius($id, $parent, $host);
+        if ($homeland && $this->factValue($id, 'size') === null) {
+            $r = max($r, 0.36 * $this->at[$parent]['r']);
+        }
         $this->at[$id] = ['x' => $x, 'y' => $y, 'r' => $r, 'stated' => $stated];
         if ($kind === 'settlement' && $this->landmasses[$host]['role'] === 'archipelago-nation') {
             // it stands on one of the group's islands, which the engine picks: the group is where it lies
@@ -1448,10 +1568,23 @@ class AtlasCompiler
         }
         if ($kind !== 'settlement' && ! ($kind === 'landmark' && $this->places[$parent]['kind'] === 'settlement')) {
             [$labelX, $labelY] = $this->clearOfLabels($hostDef['labels'] ?? [], $x, $y);
-            $hostDef['labels'][] = $this->label($id, $labelX, $labelY, in_array($kind, self::WATER, true) ? 'region sea' : ($kind === 'landmark' ? 'feature' : 'region'), $kind === 'landmark' ? 10 : 11, $kind === 'landmark' ? 58 : 66);
+            $hostDef['labels'][] = $this->label($id, $labelX, $labelY, in_array($kind, self::WATER, true) ? 'region sea' : ($kind === 'landmark' ? 'feature' : 'region'), $homeland ? 13 : ($kind === 'landmark' ? 10 : 11), $homeland ? 81 : ($kind === 'landmark' ? 58 : 66));
         }
         unset($hostDef);
         $this->entity($id, $this->landmasses[$host]['realm']);
+    }
+
+    private function isAncestralRegion(int $id): bool
+    {
+        if (! in_array($this->places[$id]['kind'], ['region', 'territory', 'mountain_range', 'hills'], true)) {
+            return false;
+        }
+        $pattern = '/\b(?:ancestral (?:domain|territory|homeland)|homeland)\b/iu';
+        if (preg_match($pattern, $this->places[$id]['quote'])) {
+            return true;
+        }
+
+        return collect($this->factsOf('inside'))->contains(fn (array $fact): bool => $fact['subject'] === $id && preg_match($pattern, $fact['quote']));
     }
 
     private function inlandSeaIdentity(int $sea, int $container): array
@@ -1924,7 +2057,7 @@ class AtlasCompiler
             if ($direction !== null && ! $this->isArchipelago($id)) {
                 $this->checks[] = [
                     ...$this->locatedIdentity($id, $id, $direction), 'type' => 'located', 'subject' => $this->slug($id),
-                    ...$this->locatedWindows($direction, $this->worldDirection($id, includePlaceQuotes: false) === null),
+                    ...$this->locatedWindows($direction),
                 ];
             }
         }
@@ -1950,13 +2083,12 @@ class AtlasCompiler
     }
 
     /**
-     * The fractions of the map a land stated in a part of the world must lie in. A direction read from
-     * a place's own wording says nothing about the axis it does not name, except the centre, which names both.
+     * A cardinal direction constrains only the axis it names; the centre constrains both.
      */
-    private function locatedWindows(string $direction, bool $fromPlaceQuote): array
+    private function locatedWindows(string $direction): array
     {
         [$dx, $dy] = self::DIRECTIONS[$direction];
-        $openUnnamed = $fromPlaceQuote && $direction !== 'centre';
+        $openUnnamed = $direction !== 'centre';
 
         return [
             'x' => $openUnnamed && $dx === 0 ? [0, 1] : $this->coordinateWindow($dx),
@@ -2005,11 +2137,10 @@ class AtlasCompiler
             if ($direction === null) {
                 continue;
             }
-            $fromPlaceQuote = $this->unitDirection($group, includePlaceQuotes: false) === null;
             foreach ($parts as $part) {
                 $this->checks[] = [
                     ...$this->locatedIdentity($part, $group, $direction), 'type' => 'located', 'subject' => $this->slug($part),
-                    ...$this->locatedWindows($direction, $fromPlaceQuote),
+                    ...$this->locatedWindows($direction),
                 ];
             }
         }

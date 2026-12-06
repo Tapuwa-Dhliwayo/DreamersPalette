@@ -60,6 +60,8 @@
     "located",
     "relative",
     "above",
+    "continentalRegion",
+    "skySpacing",
     "inlandSea",
     "waterLabel",
     "orbitalSky",

@@ -651,6 +651,17 @@
         r *= Rc.range(0.68, 0.82);
       }
     }
+    // Continental regions extend the same landmass, so a regional coast cannot become a separate island.
+    (cfg.terrainRegions || []).forEach(({ offset, rx, ry, neck }) => {
+      const x = a.x + offset[0];
+      const y = a.y + offset[1];
+      const r = Math.min(rx, ry);
+      const horizontal = rx > ry;
+      const dx = horizontal ? rx - r : 0;
+      const dy = horizontal ? 0 : ry - r;
+      segs.cap(a.x, a.y, neck, x, y, neck);
+      segs.cap(x - dx, y - dy, r, x + dx, y + dy, r);
+    });
     // land bridges: capsules of land added to the skeleton after every random draw (so a
     // continent without them is unchanged). A gulf that would cut through one is dropped.
     (cfg.bridges || []).forEach((bridge) => {

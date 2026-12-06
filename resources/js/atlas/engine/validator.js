@@ -532,6 +532,38 @@
         detail: check.subject + " is centred within the map footprint of " + check.landmass + " (a position on the map, not a height or depth)",
       };
     },
+    continentalRegion(check, world) {
+      const point = placePoint(world, check.subject);
+      const { grid, index, landmasses } = gridOf(world, check.landmass);
+      const anchor = landmasses[index]?.anchor;
+      if (!point || !anchor) {
+        return { ok: false, detail: "The region or its host continent is missing." };
+      }
+      const sample = A9.gen.sampleGrid(grid, point.x, point.y);
+      const signedDistance = {
+        north: anchor.y - point.y,
+        south: point.y - anchor.y,
+        east: point.x - anchor.x,
+        west: anchor.x - point.x,
+      }[check.side];
+      return { ok: sample?.F > 0 && sample.id === index && signedDistance > 0, detail: "Rendered land " + check.side + " of its host's anchor." };
+    },
+    skySpacing(check, world) {
+      const groups = check.formations.map((id) => [id, world.islands.filter((island) => island.group === id)]);
+      const name = (id) => A9.rules.entities[id]?.name || id;
+      const crowded = groups.filter(([, islands]) => !islands.length).map(([id]) => name(id) + " is missing");
+      for (let a = 0; a < groups.length; a++) {
+        for (let b = a + 1; b < groups.length; b++) {
+          const [first, firstIslands] = groups[a];
+          const [second, secondIslands] = groups[b];
+          const touches = firstIslands.some((i) => secondIslands.some((j) =>
+            Math.hypot(i.home.x - j.home.x, i.home.y - j.home.y) < i.L.size + j.L.size + 8
+          ));
+          if (touches) crowded.push(name(first) + " / " + name(second));
+        }
+      }
+      return { ok: crowded.length === 0, detail: crowded.length ? crowded.join(" · ") : "Generated islands have space between formations." };
+    },
     apart(check, world) {
       // the open water between two landmasses, measured between their bounding boxes
       const first = statsOf(world, check.subject),

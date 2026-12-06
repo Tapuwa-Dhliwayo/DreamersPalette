@@ -431,7 +431,7 @@
     const L = buildContinent(
       state,
       def.id,
-      Object.assign(resolveShape(def.shape, def.role), { bridges: def.bridges }),
+      Object.assign(resolveShape(def.shape, def.role), { bridges: def.bridges, terrainRegions: def.terrainRegions }),
       A9.anchors.get(state, def.id),
       def.realm,
     );
