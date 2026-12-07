@@ -8,7 +8,10 @@ use App\Livewire\Forms\Worlds\AtlasMapForm;
 use App\Livewire\Forms\Worlds\MapForm;
 use App\Models\World;
 use App\Models\WorldMap;
+use App\Services\Worldbuilding\AtlasCompiler;
+use App\Services\Worldbuilding\GeographyExtraction;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -100,17 +103,49 @@ class Maps extends Component
         $this->creatingAtlas = true;
     }
 
-    public function createAtlas()
+    public function createAtlas(AtlasCompiler $compiler)
     {
         $this->authorize('update', $this->world);
-        $fields = $this->atlasForm->fields();
-        $map = DB::transaction(function () use ($fields): WorldMap {
+        $fields = $this->atlasForm->fields($this->settlements());
+        $city = $fields['settlement'] === null ? null : $this->cityFromRecords($compiler, $fields);
+        $map = DB::transaction(function () use ($fields, $city): WorldMap {
             World::whereKey($this->world->id)->lockForUpdate()->firstOrFail();
 
-            return WorldMap::createAtlas($this->world, $fields['title'], $fields['template'], $fields['seed'], auth()->id());
+            return $city === null
+                ? WorldMap::createAtlas($this->world, $fields['title'], $fields['template'], $fields['seed'], auth()->id())
+                : WorldMap::buildFromWorld($this->world, $city['title'], $city['definition'], $city['source'], auth()->id());
         });
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
+    }
+
+    /** A city laid out from what the records say about one settlement. */
+    private function cityFromRecords(AtlasCompiler $compiler, array $fields): array
+    {
+        $name = $this->settlements()[$fields['settlement']];
+        $seed = filled($fields['seed']) ? $fields['seed'] : Str::slug($name).'-'.random_int(1000, 9999);
+        $compiled = $compiler->city($this->world, $fields['settlement'], $seed);
+        if ($compiled === null) {
+            throw ValidationException::withMessages(['atlasForm.settlement' => "{$name} has not been read as a settlement yet."]);
+        }
+        $title = filled($fields['title']) ? $fields['title'] : $name;
+        $compiled['definition']['name'] = $title;
+        $compiled['definition']['views'] = array_map(fn (array $view): array => [...$view, 'title' => Str::upper($title)], $compiled['definition']['views']);
+
+        return [...$compiled, 'title' => $title];
+    }
+
+    /** The settlements the records have read, by entry id, for drawing one as a city. */
+    private function settlements(): array
+    {
+        $extraction = app(GeographyExtraction::class);
+        $readings = $extraction->currentReadings($this->world);
+        if ($readings->isEmpty()) {
+            return [];
+        }
+
+        return Cache::remember("atlas-settlements:{$this->world->id}:{$extraction->sourceFingerprint($readings)}", now()->addDay(),
+            fn (): array => app(AtlasCompiler::class)->settlements($this->world, $readings));
     }
 
     public function addPin(float $x = 50, float $y = 50): void
@@ -246,6 +281,6 @@ class Maps extends Component
         $retained = $this->editingId ? collect($this->world->maps()->find($this->editingId)?->pins ?? [])->pluck('entry_id')->filter()->all() : [];
         $locations = $this->world->entries()->withTrashed()->whereHas('type', fn ($query) => $query->where('key', 'location'))->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', $retained))->get();
 
-        return view('livewire.studio.worlds.maps', ['atlasView' => $this->isAtlasView(), 'archivedCount' => $this->listedMaps()->onlyTrashed()->count(), 'maps' => $maps, 'map' => $map, 'viewMap' => $viewMap, 'locations' => $locations, 'editingAtlas' => $this->editingId && $this->world->maps()->find($this->editingId)?->isAtlas(), 'atlasTemplates' => AtlasTemplate::cases()]);
+        return view('livewire.studio.worlds.maps', ['atlasView' => $this->isAtlasView(), 'archivedCount' => $this->listedMaps()->onlyTrashed()->count(), 'maps' => $maps, 'map' => $map, 'viewMap' => $viewMap, 'locations' => $locations, 'editingAtlas' => $this->editingId && $this->world->maps()->find($this->editingId)?->isAtlas(), 'atlasTemplates' => AtlasTemplate::cases(), 'settlements' => $this->creatingAtlas ? $this->settlements() : []]);
     }
 }

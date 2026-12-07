@@ -121,8 +121,16 @@
     </flux:modal>
     <flux:modal wire:model.live="creatingAtlas" class="thinking-modal" :closable="false">
         <form wire:submit="createAtlas" class="thinking-form"><h2>New generated map</h2>
-            <flux:input label="Title" wire:model="atlasForm.title" />
+            <flux:input label="Title" wire:model="atlasForm.title" x-bind:placeholder="$wire.atlasForm.template === 'city' && $wire.atlasForm.settlement ? 'The settlement’s name' : ''" />
             <flux:select label="Template" wire:model="atlasForm.template">@foreach($atlasTemplates as $template)<option value="{{ $template->value }}">{{ $template->label() }}</option>@endforeach</flux:select>
+            @if($settlements)
+            <div x-show="$wire.atlasForm.template === 'city'">
+                <flux:select label="Draw from" wire:model="atlasForm.settlement" description="A settlement is laid out from its records: its size, its shore and the places inside it.">
+                    <option value="">A random city</option>
+                    @foreach($settlements as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                </flux:select>
+            </div>
+            @endif
             <flux:input label="Seed (optional)" wire:model="atlasForm.seed" spellcheck="false" autocomplete="off" />
             <div class="thinking-actions"><flux:modal.close><flux:button type="button">Cancel</flux:button></flux:modal.close><flux:button type="submit" variant="primary" icon="map" wire:loading.attr="disabled" wire:target="createAtlas">Create and open</flux:button></div>
         </form>

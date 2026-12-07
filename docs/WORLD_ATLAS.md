@@ -140,14 +140,15 @@ records.
 
 ### City maps from records
 
-On the Atlas page, **Build city map** draws one settlement the records have read
-(`AtlasCompiler::city`). It uses the same readings and contradiction rules as the world map. The
+In **New generated map**, the City template asks what to draw from: a random city, or one
+settlement the records have read (`AtlasCompiler::city`). A city drawn from a settlement takes its
+name unless given a title. It uses the same readings and contradiction rules as the world map. The
 settlement's kind sets the size: a capital is the largest, with ten districts. The water beside it
 sets the coast: "on the southern shore of the sea" or "the sea lies north of it" puts the sea to the
 north. Every place the records put inside the settlement is drawn as a named place in a ward on its
 stated side. A place with no stated side gets a spot fixed by its entry. The generator lays every
 city out with its sea to the south and mirrors the finished city when the coast is to the north. An
-east or west shore is not drawn yet; the Atlas page says so for that map. Rebuilding a city map
+east or west shore is not drawn yet; the Atlas page says so when that map is selected. Rebuilding a city map
 recompiles the same settlement and keeps its seed.
 
 When a city map is saved, the editor also sends its layout: the sea, river, wall, gates, roads,
