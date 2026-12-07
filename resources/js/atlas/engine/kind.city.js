@@ -182,6 +182,7 @@
   const districtAt = (world, x, y) =>
     world.districts.find((d) => d.patches.some((i) => A9.pointInPoly(x, y, world.patches[i].poly)));
   const typeLabel = (type) => A9.gen.city.DISTRICTS[type].label;
+  const capitalised = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
   A9.kinds.city = {
     simulates: false,
@@ -256,7 +257,8 @@
 
     labels(world, api) {
       world.districts.forEach((d) => {
-        if (d.type === "market") {
+        // the market square is labelled as a landmark; a city from records leaves wards unnamed
+        if (d.type === "market" || d.name === null) {
           return;
         }
         api.add({
@@ -293,7 +295,7 @@
         return {
           key: district.id,
           realm: REALM,
-          title: district.name,
+          title: district.name ?? capitalised(typeLabel(district.type)),
           sub: typeLabel(district.type),
         };
       }
@@ -318,6 +320,7 @@
 
     searchIndex(world) {
       return world.districts
+        .filter((d) => d.name !== null)
         .map((d) => ({ key: d.id, name: d.name, realm: REALM, x: d.centre.x, y: d.centre.y }))
         .concat(
           world.landmarks

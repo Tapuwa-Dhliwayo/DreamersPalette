@@ -28,6 +28,8 @@
       districts: clamp(Math.round(s.districts), 3, 12),
       // set by a map built from the world's records, never by the editor's settings
       coast: shoreSide(fromWorld.coast),
+      // a city drawn from a settlement's records names only what the records name
+      fromRecords: fromWorld.settlement != null,
       places: Array.isArray(fromWorld.places) ? fromWorld.places : [],
     };
   };
@@ -321,8 +323,10 @@
       patch.district = district.id;
       district.patches.push(patch.index);
     };
+    const invents = !settings.fromRecords;
     const make = (type, name) => {
-      const district = { id: "district-" + (districts.length + 1), type, name, patches: [] };
+      // a district keeps its use either way; only an invented city gives it an invented name
+      const district = { id: "district-" + (districts.length + 1), type, name: invents ? name : null, patches: [] };
       districts.push(district);
       return district;
     };
@@ -333,7 +337,7 @@
       .filter((p) => dryInner(p) && p.d > radius * 0.45 && p.d < radius * 0.85)
       .sort((a, b) => a.d - b.d);
     const citadelSite = citadelSites[Math.floor(R.next() * Math.min(4, citadelSites.length))];
-    if (citadelSite) {
+    if (invents && citadelSite) {
       const citadel = make("citadel", "the Citadel");
       claim(citadelSite, citadel);
       // a citadel usually spans its ward and one neighbour
@@ -348,7 +352,7 @@
       (p) => !p.district && p.d > radius * 0.15 && p.d < radius * 0.5,
     );
     const templeSite = templeSites[Math.floor(R.next() * Math.min(3, templeSites.length))];
-    if (templeSite) {
+    if (invents && templeSite) {
       claim(templeSite, make("temple", "Temple of " + nextName()));
     }
     const docks = inner.filter(
@@ -804,15 +808,20 @@
         }
       }
     });
-    const landmarks = [
-      {
-        id: "market",
-        name: "the Market",
-        type: "market",
-        x: marketDistrict.centre.x,
-        y: marketDistrict.centre.y,
-      },
-    ]
+    // the square the main roads meet at is drawn either way, but named only in an invented city
+    const landmarks = (
+      settings.fromRecords
+        ? []
+        : [
+            {
+              id: "market",
+              name: "the Market",
+              type: "market",
+              x: marketDistrict.centre.x,
+              y: marketDistrict.centre.y,
+            },
+          ]
+    )
       .concat(
         districts
           .filter((d) => d.type === "citadel" || d.type === "temple")
