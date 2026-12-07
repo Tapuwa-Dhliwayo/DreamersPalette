@@ -24,7 +24,15 @@ class SaveAtlasMapRequest extends FormRequest
             'revision' => ['required', 'integer', 'min:1'],
             'preview' => ['required', 'file', 'mimes:png', 'mimetypes:image/png', 'max:8192'],
             'state' => ['required', 'string', 'max:2097152', fn (string $attribute, mixed $value, Closure $fail) => $this->checkState($value, $fail)],
+            // what a city map drew, for apps that draw it themselves; other kinds send none
+            'layout' => ['nullable', 'string', 'max:4194304', 'json'],
         ];
+    }
+
+    /** The drawn layout as sent, once validation has passed, or null when the map kind has none. */
+    public function layout(): ?string
+    {
+        return $this->validated('layout');
     }
 
     /** The decoded state, once validation has passed. */

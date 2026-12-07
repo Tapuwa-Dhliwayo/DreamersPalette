@@ -135,8 +135,26 @@ canon checks. The endpoint is on OpenRouter's zero-retention list and routing st
 The new provider changes the reading fingerprint, so the worker re-reads records while the
 previous accepted results remain available to the map.
 
-Not drawn yet: named rivers, roads and sea routes, other planes, city maps from records, and
-planetary systems from records.
+Not drawn yet: named rivers, roads and sea routes, other planes, and planetary systems from
+records.
+
+### City maps from records
+
+On the Atlas page, **Build city map** draws one settlement the records have read
+(`AtlasCompiler::city`). It uses the same readings and contradiction rules as the world map. The
+settlement's kind sets the size: a capital is the largest, with ten districts. The water beside it
+sets the coast: "on the southern shore of the sea" or "the sea lies north of it" puts the sea to the
+north. Every place the records put inside the settlement is drawn as a named place in a ward on its
+stated side. A place with no stated side gets a spot fixed by its entry. The generator lays every
+city out with its sea to the south and mirrors the finished city when the coast is to the north. An
+east or west shore is not drawn yet; the Atlas page says so for that map. Rebuilding a city map
+recompiles the same settlement and keeps its seed.
+
+When a city map is saved, the editor also sends its layout: the sea, river, wall, gates, roads,
+streets, districts, buildings and named places, in map units. The layout is stored beside the
+map's PNG as `<image>.layout.json`, so each saved image keeps its own. The connector's `fetch` of
+a map includes it as `record.layout`, as compact JSON, so a connected app such as a game table can
+draw the same streets.
 
 ## World definition format
 

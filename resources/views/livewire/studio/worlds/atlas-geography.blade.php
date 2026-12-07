@@ -16,6 +16,19 @@
     @if($notice)<p class="studio-alert" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
     @if($mapIsStale)<p class="studio-alert" role="status">Rebuild this map to use the current geography and layout rules.</p>@endif
+    @foreach($cityNotes as $line)<p class="compile-source-note">{{ $line }}</p>@endforeach
+
+    @can('update', $world)
+    @if($settlements)
+    <form class="atlas-city-form" wire:submit="buildCity">
+        <flux:select size="sm" wire:model="cityForm.settlement" label="Draw a settlement as a city" placeholder="Choose a settlement">
+            @foreach($settlements as $id => $name)<flux:select.option value="{{ $id }}">{{ $name }}</flux:select.option>@endforeach
+        </flux:select>
+        <flux:button size="sm" type="submit" icon="building-office-2" :disabled="$reading">Build city map</flux:button>
+    </form>
+    @error('cityForm.settlement')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
+    @endif
+    @endcan
 
     @if($report)
     <dl class="atlas-report-summary">

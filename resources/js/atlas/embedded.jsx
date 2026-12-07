@@ -91,7 +91,9 @@ export function mountAtlas(
 
     // the picture the author sees is saved with the state so the map can be read without the editor
     const preview = await atlas.renderPreview();
-    const response = await save({ revision: currentRevision, state: savedState, preview });
+    // a kind that can describe what it drew sends that too, for apps that draw the map themselves
+    const layout = A9.kind().layout?.() ?? null;
+    const response = await save({ revision: currentRevision, state: savedState, preview, layout });
     if (response?.revision !== currentRevision + 1) {
       throw new Error("Could not confirm the save. Check the map revision before trying again.");
     }

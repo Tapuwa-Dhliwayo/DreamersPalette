@@ -102,9 +102,7 @@
     if (water.coast) {
       ctx.fillStyle = "#1d4256";
       ctx.beginPath();
-      water.coast.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-      ctx.lineTo(W + 80, H + 80);
-      ctx.lineTo(-80, H + 80);
+      water.sea.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = "#3a6d80";
@@ -221,6 +219,35 @@
       ["districts", "Districts", 3, 12, 1],
     ],
     settings: (state) => A9.gen.city.settings(state),
+
+    // What the city is made of, in map units, for an app that draws it on its own terms, such as
+    // a battle board. Saved with the map's picture, so the two always show the same city.
+    layout() {
+      const world = city();
+      const r = (n) => Math.round(n * 10) / 10;
+      const points = (list) => list.map(([x, y]) => [r(x), r(y)]);
+      const names = new Map(world.landmarks.map((l) => [l.id, l.name]));
+      return {
+        format: 1,
+        width: W,
+        height: H,
+        centre: { x: r(world.centre.x), y: r(world.centre.y) },
+        radius: world.radius,
+        sea: world.water.sea && points(world.water.sea),
+        river: world.water.river && { width: r(world.water.river.width), points: points(world.water.river.pts) },
+        wall: world.wall.lines.map(points),
+        towers: points(world.wall.towers),
+        gates: world.gates.map((g) => ({ id: g.id, name: names.get(g.id), x: r(g.x), y: r(g.y), open: g.open })),
+        roads: world.roads.flat().map(points),
+        bridges: world.bridges.map(points),
+        streets: world.streets.map(points),
+        districts: world.districts.map((d) => ({ id: d.id, name: d.name, type: d.type, x: r(d.centre.x), y: r(d.centre.y) })),
+        buildings: world.buildings.map((b) => ({ district: b.district, type: b.type, poly: points(b.poly) })),
+        places: world.landmarks
+          .filter((l) => l.type !== "gate")
+          .map((l) => ({ id: l.id, name: l.name, type: l.type, entry: l.entry ?? null, x: r(l.x), y: r(l.y) })),
+      };
+    },
     buildWorld: async (state) => A9.gen.city.buildWorld(state),
     rebuildRealm: async (state) => A9.gen.city.buildWorld(state),
     rasterize: async () => ({}),
@@ -294,7 +321,7 @@
         .map((d) => ({ key: d.id, name: d.name, realm: REALM, x: d.centre.x, y: d.centre.y }))
         .concat(
           world.landmarks
-            .filter((l) => l.type === "gate")
+            .filter((l) => l.type === "gate" || l.type === "place")
             .map((l) => ({ key: l.id, name: l.name, realm: REALM, x: l.x, y: l.y })),
         );
     },

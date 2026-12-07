@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -90,8 +91,11 @@ class WorldMap extends Model
         return $this->kind === MapKind::Atlas;
     }
 
-    /** Stores the editor's PNG as the map image and revises the state with it; returns the new revision. */
-    public function saveAtlas(array|string $state, int $expectedRevision, UploadedFile $preview, int $authorId): int
+    /**
+     * Stores the editor's PNG as the map image and revises the state with it; returns the new revision.
+     * A city map also sends the layout it drew, kept beside the PNG so each image has its own.
+     */
+    public function saveAtlas(array|string $state, int $expectedRevision, UploadedFile $preview, int $authorId, ?string $layout = null): int
     {
         if (! $this->isAtlas()) {
             throw new RuntimeException('Only an atlas map holds generator state.');
@@ -101,6 +105,9 @@ class WorldMap extends Model
             throw new RuntimeException('The map image could not be saved.');
         }
         try {
+            if ($layout !== null && ! Storage::disk('local')->put(self::layoutPath($path), $layout)) {
+                throw new RuntimeException('The map layout could not be saved.');
+            }
             [$width, $height] = getimagesize(Storage::disk('local')->path($path));
             $this->revise([
                 'atlas_state' => is_string($state) ? json_decode($state, true, 512, JSON_THROW_ON_ERROR) : $state,
@@ -108,11 +115,27 @@ class WorldMap extends Model
             ], $expectedRevision, fn ($saved) => $saved->captureVersion($authorId));
         } catch (Throwable $exception) {
             // Earlier images are never removed: older versions still point at them.
-            Storage::disk('local')->delete($path);
+            Storage::disk('local')->delete([$path, self::layoutPath($path)]);
             throw $exception;
         }
 
         return $this->refresh()->revision;
+    }
+
+    /** What the current image shows, as the editor described it, or null when it sent none. */
+    public function layout(): ?array
+    {
+        $path = $this->image_path ? self::layoutPath($this->image_path) : null;
+        if ($path === null || ! Storage::disk('local')->exists($path)) {
+            return null;
+        }
+
+        return json_decode(Storage::disk('local')->get($path), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    private static function layoutPath(string $imagePath): string
+    {
+        return Str::beforeLast($imagePath, '.').'.layout.json';
     }
 
     public function versions(): HasMany

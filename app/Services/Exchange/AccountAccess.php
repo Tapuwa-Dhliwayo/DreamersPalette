@@ -18,6 +18,7 @@ use App\Models\SandboxIdea;
 use App\Models\User;
 use App\Models\World;
 use App\Models\WorldExercise;
+use App\Models\WorldMap;
 use App\Services\Worldbuilding\ProposalTypes;
 use App\Services\Worldbuilding\WorldBookWrites;
 use App\Services\Worldbuilding\WorldContext;
@@ -253,9 +254,16 @@ class AccountAccess
         }
         $snapshot = $this->worlds->snapshot($record, true);
         unset($snapshot['image_path']);
+        // A city map carries what it drew, so a connected app can draw the same streets.
+        if ($record instanceof WorldMap && ($layout = $record->layout()) !== null) {
+            $snapshot['layout'] = $layout;
+        }
         $title = (string) ($record->name ?? $record->title ?? $record->label);
 
-        return $this->page($title, $this->json(['target_key' => $key, 'revision' => $record->revision, 'archived' => $record->trashed(), 'record' => $snapshot]),
+        // A layout is tens of thousands of points: indenting each one would multiply its size.
+        $body = ['target_key' => $key, 'revision' => $record->revision, 'archived' => $record->trashed(), 'record' => $snapshot];
+
+        return $this->page($title, isset($snapshot['layout']) ? $this->json($body, pretty: false) : $this->json($body),
             $this->worlds->url($world, $key), ['type' => explode(':', $key)[0], 'revision' => $record->revision, 'state' => $record->trashed() ? 'archived' : 'current', 'target_key' => $key]);
     }
 
@@ -504,8 +512,8 @@ class AccountAccess
         return ['imported' => $message->isImported()] + ($message->isImported() ? ['import_title' => $message->import->title, 'external_origin' => $message->import->external_origin] : []);
     }
 
-    private function json(array $data): string
+    private function json(array $data, bool $pretty = true): string
     {
-        return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        return json_encode($data, ($pretty ? JSON_PRETTY_PRINT : 0) | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 }

@@ -41,7 +41,7 @@ class AtlasMapController extends Controller
                 throw ValidationException::withMessages(['conflict' => 'This map is archived or is not a generated map, so it cannot be saved.']);
             }
 
-            return $atlas->saveAtlas($request->state(), $request->integer('revision'), $request->file('preview'), $request->user()->id);
+            return $atlas->saveAtlas($request->state(), $request->integer('revision'), $request->file('preview'), $request->user()->id, $request->layout());
         });
 
         return response()->json(['revision' => $revision])->header('Cache-Control', 'private, no-store');

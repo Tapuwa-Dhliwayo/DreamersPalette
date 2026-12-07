@@ -26,8 +26,40 @@
       walls: s.walls ? 1 : 0,
       water: clamp(Math.round(s.water), 0, 3),
       districts: clamp(Math.round(s.districts), 3, 12),
+      // set by a map built from the world's records, never by the editor's settings
+      coast: shoreSide(fromWorld.coast),
+      places: Array.isArray(fromWorld.places) ? fromWorld.places : [],
     };
   };
+
+  function shoreSide(side) {
+    switch (side) {
+      case undefined:
+      case null:
+      case "south":
+        return "south";
+      case "north":
+        return "north";
+      default:
+        throw new Error("A city's coast can lie north or south of it, not " + side + ".");
+    }
+  }
+
+  const SIDES = {
+    north: [0, -1],
+    northeast: [Math.SQRT1_2, -Math.SQRT1_2],
+    east: [1, 0],
+    southeast: [Math.SQRT1_2, Math.SQRT1_2],
+    south: [0, 1],
+    southwest: [-Math.SQRT1_2, Math.SQRT1_2],
+    west: [-1, 0],
+    northwest: [-Math.SQRT1_2, -Math.SQRT1_2],
+  };
+
+  const compass = (angle) =>
+    ["East", "South", "West", "North"][
+      Math.round((((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)) % 4
+    ];
 
   // what each kind of district is, and how its wards are built up
   city.DISTRICTS = {
@@ -486,8 +518,81 @@
     return path;
   }
 
+  // ---------------- places from the records ----------------
+  // The ward nearest the stated side, at about half the city's radius, that no other place has
+  // taken. `mirrored` is true while laying out a city that will be turned over to face north.
+  function wardOnSide(layout, market, place, taken, mirrored) {
+    const { patches, centre, radius } = layout;
+    let target;
+    switch (place.side) {
+      case "centre":
+        target = [market.centre.x, market.centre.y];
+        break;
+      case null:
+      case undefined: {
+        // the records give no side: a spot fixed by the place's own entry
+        const angle = ((A9.hashStr(String(place.entry)) % 360) * Math.PI) / 180;
+        target = [centre.x + Math.cos(angle) * radius * 0.45, centre.y + Math.sin(angle) * radius * 0.45];
+        break;
+      }
+      default: {
+        const towards = SIDES[place.side];
+        if (!towards) {
+          throw new Error("Unknown side for " + place.name + ": " + place.side + ".");
+        }
+        const dy = mirrored ? -towards[1] : towards[1];
+        target = [centre.x + towards[0] * radius * 0.55, centre.y + dy * radius * 0.55];
+      }
+    }
+    const distance = (patch) => Math.hypot(patch.site[0] - target[0], patch.site[1] - target[1]);
+    return (
+      patches
+        .filter((p) => p.inCity && !p.water && !taken.has(p.index))
+        .sort((a, b) => distance(a) - distance(b))[0] || null
+    );
+  }
+
+  // ---------------- facing north ----------------
+  // The layout always puts the sea to the south. A harbour that faces north is the same city
+  // turned over top to bottom, so the finished city is mirrored once, part by part. (A district
+  // lists its wards by number, so a blind walk over every pair of numbers would corrupt it.)
+  function facingNorth(world) {
+    const point = (p) => [p[0], H - p[1]];
+    const points = (list) => list.map(point);
+    const xy = (o) => ({ ...o, y: H - o.y });
+    const gates = world.gates.map((g) => ({ ...xy(g), angle: -g.angle }));
+    const gateAngle = new Map(gates.map((g) => [g.id, g.angle]));
+    return {
+      ...world,
+      centre: xy(world.centre),
+      water: {
+        river: world.water.river && { ...world.water.river, pts: points(world.water.river.pts) },
+        coast: world.water.coast && points(world.water.coast),
+        sea: world.water.sea && points(world.water.sea),
+      },
+      patches: world.patches.map((p) => ({ ...p, poly: points(p.poly) })),
+      districts: world.districts.map((d) => ({ ...d, centre: xy(d.centre) })),
+      wall: { lines: world.wall.lines.map(points), towers: points(world.wall.towers) },
+      gates,
+      roads: world.roads.map((road) => road.map(points)),
+      bridges: world.bridges.map(points),
+      streets: world.streets.map(points),
+      buildings: world.buildings.map((b) => ({ ...b, poly: points(b.poly) })),
+      fields: world.fields.map((f) => ({ ...f, poly: points(f.poly), angle: -f.angle })),
+      landmarks: world.landmarks.map((l) =>
+        l.type === "gate" ? { ...xy(l), name: compass(gateAngle.get(l.id)) + " Gate" } : xy(l),
+      ),
+    };
+  }
+
   // ---------------- the world ----------------
   city.buildWorld = function (state) {
+    const north = city.settings(state).coast === "north";
+    const world = buildCity(state, north);
+    return north ? facingNorth(world) : world;
+  };
+
+  function buildCity(state, mirrored) {
     const t0 = performance.now();
     const layout = city.layout(state);
     const { patches, centre, radius, water, settings } = layout;
@@ -699,10 +804,6 @@
         }
       }
     });
-    const compass = (angle) =>
-      ["East", "South", "West", "North"][
-        Math.round((((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)) % 4
-      ];
     const landmarks = [
       {
         id: "market",
@@ -726,12 +827,30 @@
           y: g.y,
         })),
       );
+    // places the records put inside the city, each in a ward on its stated side, clear of the market
+    const taken = new Set(marketDistrict.patches);
+    settings.places.forEach((place) => {
+      const ward = wardOnSide(layout, marketDistrict, place, taken, mirrored);
+      if (ward) {
+        taken.add(ward.index);
+        landmarks.push({
+          id: "place-" + place.entry,
+          name: place.name,
+          type: "place",
+          entry: place.entry,
+          x: ward.site[0],
+          y: ward.site[1],
+        });
+      }
+    });
     const coast = water.coastY
       ? Array.from({ length: 80 }, (_, i) => {
           const x = -80 + (i / 79) * (W + 160);
           return [x, water.coastY(x)];
         })
       : null;
+    // the sea as a shape of its own, so a city turned to face north still fills the right side
+    const sea = coast && coast.concat([[W + 80, H + 80], [-80, H + 80]]);
     return {
       kind: "city",
       seed: state.seed,
@@ -739,7 +858,7 @@
       centre,
       radius,
       settings,
-      water: { river: water.river, coast },
+      water: { river: water.river, coast, sea },
       patches: patches.map((p) => ({
         poly: p.poly,
         district: p.district || null,
@@ -758,7 +877,7 @@
       landmarks,
       timing: performance.now() - t0,
     };
-  };
+  }
 
   city.geometry = { area, centroid, inset, clip };
   A9.gen.city = city;

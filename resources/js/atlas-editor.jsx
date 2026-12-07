@@ -52,11 +52,14 @@ function mountEditor() {
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   document.title = `${boot.title} · Atlas`;
 
-  const save = async ({ revision, state, preview }) => {
+  const save = async ({ revision, state, preview, layout }) => {
     const body = new FormData();
     body.set("revision", String(revision));
     body.set("state", JSON.stringify(state));
     body.set("preview", preview, "preview.png");
+    if (layout) {
+      body.set("layout", JSON.stringify(layout));
+    }
     const response = await fetch(boot.saveUrl, {
       method: "POST",
       body,

@@ -2,6 +2,7 @@
 
 namespace App\Services\Worldbuilding;
 
+use App\Enums\AtlasTemplate;
 use App\Models\World;
 use App\Models\WorldCalendar;
 use App\Models\WorldGeographyRecord;
@@ -136,6 +137,88 @@ class AtlasCompiler
         $this->addUndrawnChecks();
 
         return ['definition' => $this->definition($world, $seed), 'report' => $this->finishedReport(), 'source' => $source];
+    }
+
+    /** Size, districts and the side facing open water for each settlement kind on a city map. */
+    private const CITY_SIZES = ['capital' => [3, 10], 'city' => [2, 7], 'port' => [2, 7], 'fortress' => [1, 5], 'town' => [1, 5], 'village' => [1, 4], 'outpost' => [1, 3]];
+
+    private const OPPOSITE = ['north' => 'south', 'northeast' => 'southwest', 'east' => 'west', 'southeast' => 'northwest', 'south' => 'north', 'southwest' => 'northeast', 'west' => 'east', 'northwest' => 'southeast'];
+
+    /** The settlements read from the records, by entry id, for choosing one to draw as a city. */
+    public function settlements(World $world, Collection $readings): array
+    {
+        $this->reset();
+        $this->load($world, $readings);
+
+        return collect($this->places)->where('kind', 'settlement')->map(fn (array $place): string => $place['name'])->sort()->all();
+    }
+
+    /**
+     * A city map for one settlement, drawn from what the records state: its size from its kind,
+     * the shore it faces from the water beside it, and the places inside it on their stated sides.
+     * Null when the settlement has not been read. `notes` says what the map cannot show.
+     */
+    public function city(World $world, int $settlement, string $seed, ?Collection $readings = null): ?array
+    {
+        $extraction = app(GeographyExtraction::class);
+        $readings ??= $extraction->currentReadings($world);
+        $this->reset();
+        $this->load($world, $readings);
+        $this->removeContradictions();
+        $place = $this->places[$settlement] ?? null;
+        if ($place === null || $place['kind'] !== 'settlement') {
+            return null;
+        }
+        [$size, $districts] = self::CITY_SIZES[$place['settlement'] ?? 'city'];
+        $shore = $this->shoreOf($settlement);
+        $notes = [];
+        $coast = match ($shore) {
+            null => null,
+            'north', 'northeast', 'northwest' => 'north',
+            'south', 'southeast', 'southwest' => 'south',
+            'east', 'west' => null,
+        };
+        if ($shore !== null && $coast === null) {
+            $notes[] = "{$place['name']}'s water lies to the {$shore}; city maps draw a shore only to the north or south, so this one has none.";
+        }
+        $definition = AtlasTemplate::City->definition($place['name'], $seed);
+        $definition['city'] = [
+            'size' => $size, 'walls' => 1, 'water' => $coast === null ? 0 : 2, 'districts' => $districts,
+            'settlement' => $settlement, 'coast' => $coast, 'places' => $this->placesInside($settlement),
+        ];
+
+        return ['definition' => $definition, 'source' => $extraction->sourceFingerprint($readings), 'notes' => $notes];
+    }
+
+    /** Where the water beside a settlement lies, from either side's statement, or null when none is stated. */
+    private function shoreOf(int $settlement): ?string
+    {
+        $isWater = fn (?int $id): bool => $id !== null && in_array($this->places[$id]['kind'] ?? null, self::WATER, true);
+        foreach ([...$this->factsOf('direction_in'), ...$this->factsOf('direction_from')] as $fact) {
+            if ($fact['value'] === null || ! isset(self::OPPOSITE[$fact['value']])) {
+                continue;
+            }
+            // "on the southern shore of the sea" or "south of the sea": the water is to the north
+            if ($fact['subject'] === $settlement && $isWater($fact['object'])) {
+                return self::OPPOSITE[$fact['value']];
+            }
+            // "the sea lies north of the city": the water is to the north
+            if ($fact['type'] === 'direction_from' && $fact['object'] === $settlement && $isWater($fact['subject'])) {
+                return $fact['value'];
+            }
+        }
+
+        return null;
+    }
+
+    /** The places the records put inside a settlement, with the side each is stated to lie on. */
+    private function placesInside(int $settlement): array
+    {
+        return collect($this->facts)
+            ->filter(fn (array $fact): bool => $this->isContainment($fact) && $fact['object'] === $settlement && isset($this->places[$fact['subject']]))
+            ->pluck('subject')->unique()->sort()->values()
+            ->map(fn (int $id): array => ['entry' => $id, 'name' => $this->places[$id]['name'], 'side' => $this->statedSide($id, $settlement)])
+            ->all();
     }
 
     private function reset(): void

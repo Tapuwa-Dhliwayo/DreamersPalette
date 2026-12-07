@@ -274,6 +274,7 @@ a.world-home-row:hover { background:var(--studio-surface); }
 .atlas-geography h2 { font-family:ui-serif, Georgia, serif; font-size:22px; }
 .atlas-progress { height:6px; margin:8px 0 10px; border-radius:3px; background:var(--studio-line); overflow:hidden; }
 .atlas-progress span { display:block; height:100%; background:var(--studio-accent); transition:width .4s ease; }
+.atlas-city-form { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin:12px 0; }
 .atlas-report-summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:1px; margin:14px 0; background:var(--studio-line); border:1px solid var(--studio-line); }
 .atlas-report-summary div { padding:8px 10px; background:var(--studio-white); }
 .atlas-report-summary dt { font-size:11px; color:var(--studio-body); }
