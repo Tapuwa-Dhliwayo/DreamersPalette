@@ -90,7 +90,12 @@ stages, each with one owner:
    parts side by side. Land with no stated size is sized by how much the records place on it;
    a stated size or "larger than" always wins. Land declared to lie on the equator sits on the
    map's middle line. Interior sizes are shares of the landmass they lie on. Places on the same
-   level over the same land are spread across it. A settlement stated from another place lies on
+   level over the same land are spread across it. A settlement the records put against an inland sea (beside it, or on
+   one of its shores) stands just past that sea's edge, on the side the records state. When the
+   side is only in a quote ("occupies the southern shoreline"), it is read from the quote; with no
+   side, the settlement stands on the shore facing where it would otherwise lie. Two settlements on
+   one shore are moved apart along it. A place stated to be inside a settlement is drawn as its
+   landmark even when its own reading did not list it as a place. A settlement stated from another place lies on
    that side of the other place's drawn point (not of its container), apart from other
    settlements and out of any inland sea; a coastal one stated this way sits near the coast on the
    side it states and does not coast-snap. A region in open water that holds settlements or

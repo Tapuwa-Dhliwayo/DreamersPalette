@@ -107,6 +107,7 @@ class AtlasCompiler
         $this->reset();
         $this->load($world, $readings);
         $this->removeContradictions();
+        $this->adoptPlacesInsideSettlements();
         $this->findContainers();
         $this->findGroups();
 
@@ -165,6 +166,7 @@ class AtlasCompiler
         $this->reset();
         $this->load($world, $readings);
         $this->removeContradictions();
+        $this->adoptPlacesInsideSettlements();
         $place = $this->places[$settlement] ?? null;
         if ($place === null || $place['kind'] !== 'settlement') {
             return null;
@@ -193,10 +195,13 @@ class AtlasCompiler
         return ['definition' => $definition, 'source' => $extraction->sourceFingerprint($readings), 'notes' => $notes];
     }
 
-    /** Where the water beside a settlement lies, from either side's statement, or null when none is stated. */
-    private function shoreOf(int $settlement): ?string
+    /**
+     * Where the water beside a settlement lies, from either side's statement, or null when none is
+     * stated. `$water` limits it to one body of water.
+     */
+    private function shoreOf(int $settlement, ?int $water = null): ?string
     {
-        $isWater = fn (?int $id): bool => $id !== null && in_array($this->places[$id]['kind'] ?? null, self::WATER, true);
+        $isWater = fn (?int $id): bool => $id !== null && ($water === null ? in_array($this->places[$id]['kind'] ?? null, self::WATER, true) : $id === $water);
         foreach ([...$this->factsOf('direction_in'), ...$this->factsOf('direction_from')] as $fact) {
             if ($fact['value'] === null || ! isset(self::OPPOSITE[$fact['value']])) {
                 continue;
@@ -212,7 +217,7 @@ class AtlasCompiler
         }
 
         // the side is often only in the words: "it occupies the southern shoreline of the sea"
-        foreach ($this->waterFactsOf($settlement) as $fact) {
+        foreach ($this->waterFactsOf($settlement, $water) as $fact) {
             if (preg_match('/\b(northeast|northwest|southeast|southwest|north|south|east|west)(?:ern)?\s+(?:shore|shoreline|coast)/i', $fact['quote'] ?? '', $match)) {
                 return self::OPPOSITE[strtolower($match[1])];
             }
@@ -228,23 +233,81 @@ class AtlasCompiler
     }
 
     /** Facts that put a settlement on a coast or against a body of water, whatever side they give. */
-    private function waterFactsOf(int $settlement): array
+    private function waterFactsOf(int $settlement, ?int $water = null): array
     {
-        $isWater = fn (?int $id): bool => $id !== null && in_array($this->places[$id]['kind'] ?? null, self::WATER, true);
+        $isWater = fn (?int $id): bool => $id !== null && ($water === null ? in_array($this->places[$id]['kind'] ?? null, self::WATER, true) : $id === $water);
 
+        // a coastal fact names no water, so it speaks for a given sea only beside a fact that does
         return array_values(array_filter([...$this->factsOf('coastal'), ...$this->factsOf('adjacent_to')], fn (array $fact): bool => $fact['type'] === 'coastal'
-            ? $fact['subject'] === $settlement
+            ? $fact['subject'] === $settlement && ($water === null || $this->touchesSea($settlement, $water))
             : ($fact['subject'] === $settlement && $isWater($fact['object'])) || ($fact['object'] === $settlement && $isWater($fact['subject']))));
+    }
+
+    /** Whether the records put a settlement against one body of water: beside it, or on one of its shores. */
+    private function touchesSea(int $settlement, int $sea): bool
+    {
+        return collect($this->factsOf('adjacent_to'))->contains(fn (array $fact): bool => ($fact['subject'] === $settlement && $fact['object'] === $sea) || ($fact['subject'] === $sea && $fact['object'] === $settlement))
+            || collect($this->factsOf('direction_in'))->contains(fn (array $fact): bool => $fact['subject'] === $settlement && $fact['object'] === $sea && $fact['value'] !== 'centre');
+    }
+
+    /**
+     * A settlement the records put against an inland sea stands on its shore: on the side they state,
+     * else on the side facing where it would otherwise stand. Null when it touches no inland sea here.
+     */
+    private function onInlandShore(int $id, string $host, array $point): ?array
+    {
+        foreach ($this->landmasses[$host]['inlandSeas'] ?? [] as $sea) {
+            $water = (int) substr($sea['id'], 1);
+            if (! $this->touchesSea($id, $water)) {
+                continue;
+            }
+            $waterSide = $this->shoreOf($id, $water);
+
+            return $this->shorePoint($host, $sea, $waterSide !== null ? self::DIRECTIONS[self::OPPOSITE[$waterSide]] : [$point[0] - $sea['at'][0], $point[1] - $sea['at'][1]]);
+        }
+
+        return null;
+    }
+
+    /**
+     * A point just past an inland sea's edge, where its shore is drawn, in the given direction from its
+     * centre. Another settlement already there moves this one along the shore, a little either way in
+     * turn, so two places on one shore never stand on each other.
+     */
+    private function shorePoint(string $host, array $sea, array $bearing): array
+    {
+        $others = collect($this->landmasses[$host]['settlements'] ?? [])->filter(fn (array $settlement): bool => array_is_list($settlement['at']))->pluck('at');
+        $angle = atan2($bearing[1], $bearing[0]);
+        foreach ([0, 1, -1, 2, -2, 3, -3, 4, -4] as $step) {
+            $turned = $angle + $step * 0.32;
+            $point = [round($sea['at'][0] + cos($turned) * $sea['rx'] * 1.24, 1), round($sea['at'][1] + sin($turned) * $sea['ry'] * 1.24, 1)];
+            if (! $others->contains(fn (array $at): bool => hypot($at[0] - $point[0], $at[1] - $point[1]) < 24)) {
+                return $point;
+            }
+        }
+
+        return $point;
+    }
+
+    /** A place the records put inside a settlement is a landmark of it, even when its own reading did not list it as a place. */
+    private function adoptPlacesInsideSettlements(): void
+    {
+        foreach ($this->facts as $fact) {
+            $inner = $fact['subject'];
+            if ($this->isContainment($fact) && ($this->places[$fact['object']]['kind'] ?? null) === 'settlement' && ! isset($this->places[$inner])) {
+                $this->places[$inner] = ['entry' => $inner, 'kind' => 'landmark', 'settlement' => null, 'nature' => 'physical', 'layer' => null, 'quote' => $fact['quote'], 'name' => $this->entryNames[$inner], 'record' => $fact['record']];
+            }
+        }
+        ksort($this->places);
     }
 
     /** The places the records put inside a settlement, with the side each is stated to lie on. */
     private function placesInside(int $settlement): array
     {
         return collect($this->facts)
-            // a place stated to be inside counts even when its own reading did not list it as a place
-            ->filter(fn (array $fact): bool => $this->isContainment($fact) && $fact['object'] === $settlement && isset($this->entryNames[$fact['subject']]))
+            ->filter(fn (array $fact): bool => $this->isContainment($fact) && $fact['object'] === $settlement && isset($this->places[$fact['subject']]))
             ->pluck('subject')->unique()->sort()->values()
-            ->map(fn (int $id): array => ['entry' => $id, 'name' => $this->entryNames[$id], 'side' => $this->statedSide($id, $settlement)])
+            ->map(fn (int $id): array => ['entry' => $id, 'name' => $this->places[$id]['name'], 'side' => $this->statedSide($id, $settlement)])
             ->all();
     }
 
@@ -1745,6 +1808,7 @@ class AtlasCompiler
         [$x, $y, $stated, $bearing] = $point;
         if ($kind === 'settlement') {
             [$x, $y] = $this->settledPoint($id, $host, [$x, $y], $bearing);
+            [$x, $y] = $this->onInlandShore($id, $host, [$x, $y]) ?? [$x, $y];
         }
         $homeland = $this->isAncestralRegion($id);
         $r = $this->interiorRadius($id, $parent, $host);
@@ -1990,9 +2054,7 @@ class AtlasCompiler
             if (hypot($nx, $ny) >= 1) {
                 continue;
             }
-            [$ux, $uy] = $this->shoreBearing($id, $sea['id'], $nx, $ny);
-            $length = hypot($ux, $uy);
-            $point = [round($sea['at'][0] + $ux / $length * $rx * 1.08, 1), round($sea['at'][1] + $uy / $length * $ry * 1.08, 1)];
+            $point = $this->shorePoint($host, $sea, $this->shoreBearing($id, $sea['id'], $nx, $ny));
         }
 
         return $point;
