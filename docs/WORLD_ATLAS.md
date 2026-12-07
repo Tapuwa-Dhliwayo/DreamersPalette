@@ -145,7 +145,10 @@ settlement the records have read (`AtlasCompiler::city`). A city drawn from a se
 name unless given a title. It uses the same readings and contradiction rules as the world map. The
 settlement's kind sets the size: a capital is the largest, with ten districts. The water beside it
 sets the coast: "on the southern shore of the sea" or "the sea lies north of it" puts the sea to the
-north. Every place the records put inside the settlement is drawn as a named place in a ward on its
+north. When a reading records only that the settlement is coastal or touches the water, the side is
+taken from its quote ("occupies the southern shoreline"); with no side anywhere, the map has no
+shore and says why. A place stated to be inside the settlement is drawn even when its own reading did
+not list it as a place. Every place the records put inside the settlement is drawn as a named place in a ward on its
 stated side. A place with no stated side gets a spot fixed by its entry. The generator lays every
 city out with its sea to the south and mirrors the finished city when the coast is to the north. An
 east or west shore is not drawn yet; the Atlas page says so when that map is selected. Rebuilding a city map

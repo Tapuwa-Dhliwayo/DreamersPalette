@@ -172,6 +172,9 @@ class AtlasCompiler
         [$size, $districts] = self::CITY_SIZES[$place['settlement'] ?? 'city'];
         $shore = $this->shoreOf($settlement);
         $notes = [];
+        if ($shore === null && $this->touchesWater($settlement)) {
+            $notes[] = "The records put {$place['name']} on a coast without saying which side of it the water lies, so this map has no shore.";
+        }
         $coast = match ($shore) {
             null => null,
             'north', 'northeast', 'northwest' => 'north',
@@ -208,16 +211,40 @@ class AtlasCompiler
             }
         }
 
+        // the side is often only in the words: "it occupies the southern shoreline of the sea"
+        foreach ($this->waterFactsOf($settlement) as $fact) {
+            if (preg_match('/\b(northeast|northwest|southeast|southwest|north|south|east|west)(?:ern)?\s+(?:shore|shoreline|coast)/i', $fact['quote'] ?? '', $match)) {
+                return self::OPPOSITE[strtolower($match[1])];
+            }
+        }
+
         return null;
+    }
+
+    /** Whether the records put a settlement on a coast or beside a body of water at all. */
+    private function touchesWater(int $settlement): bool
+    {
+        return $this->waterFactsOf($settlement) !== [];
+    }
+
+    /** Facts that put a settlement on a coast or against a body of water, whatever side they give. */
+    private function waterFactsOf(int $settlement): array
+    {
+        $isWater = fn (?int $id): bool => $id !== null && in_array($this->places[$id]['kind'] ?? null, self::WATER, true);
+
+        return array_values(array_filter([...$this->factsOf('coastal'), ...$this->factsOf('adjacent_to')], fn (array $fact): bool => $fact['type'] === 'coastal'
+            ? $fact['subject'] === $settlement
+            : ($fact['subject'] === $settlement && $isWater($fact['object'])) || ($fact['object'] === $settlement && $isWater($fact['subject']))));
     }
 
     /** The places the records put inside a settlement, with the side each is stated to lie on. */
     private function placesInside(int $settlement): array
     {
         return collect($this->facts)
-            ->filter(fn (array $fact): bool => $this->isContainment($fact) && $fact['object'] === $settlement && isset($this->places[$fact['subject']]))
+            // a place stated to be inside counts even when its own reading did not list it as a place
+            ->filter(fn (array $fact): bool => $this->isContainment($fact) && $fact['object'] === $settlement && isset($this->entryNames[$fact['subject']]))
             ->pluck('subject')->unique()->sort()->values()
-            ->map(fn (int $id): array => ['entry' => $id, 'name' => $this->places[$id]['name'], 'side' => $this->statedSide($id, $settlement)])
+            ->map(fn (int $id): array => ['entry' => $id, 'name' => $this->entryNames[$id], 'side' => $this->statedSide($id, $settlement)])
             ->all();
     }
 
