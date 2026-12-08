@@ -7,6 +7,9 @@ setLogger(new Console({ stdout: process.stderr, stderr: process.stderr }));
 // The official SDK resolves partner-provider request and response formats.
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
+
+// The SDK unreferences its polling timers, so keep this short-lived process alive until inference settles.
+const keepAlive = setInterval(() => {}, 1000);
 try {
     const { token, model, prompt } = JSON.parse(input);
     const image = await new InferenceClient(token).textToImage({
@@ -16,4 +19,6 @@ try {
 } catch {
     process.stderr.write("Image provider request failed.\n");
     process.exitCode = 1;
+} finally {
+    clearInterval(keepAlive);
 }
