@@ -35,6 +35,12 @@
 .publishing-writing-pane,.publishing-preview-pane { min-width:0; padding:clamp(20px,3vw,40px); }
 .publishing-writing-pane textarea { display:block; min-height:50vh; line-height:1.8; max-width:75ch; margin:auto; }
 .publishing-preview-pane { background:var(--author-white); overflow-wrap:anywhere; }
+.publishing-preview-pane[data-reader-mode] { position:relative; isolation:isolate; color:var(--reader-text); }
+.publishing-preview-pane[data-reader-mode="light"] { background:var(--author-ink); }
+.publishing-editor-preview .publishing-preview-pane[data-reader-mode] { min-height:inherit; }
+.publishing-preview-pane[data-reader-mode] .prose-reading :is(h1,h2,h3,h4,h5,h6) { color:var(--reader-heading); }
+.publishing-preview-pane[data-reader-mode] blockquote { border-color:color-mix(in srgb,var(--reader-muted) 45%,transparent); }
+.publishing-preview-pane[data-reader-mode] .prose-reading a { text-decoration:underline; text-decoration-color:var(--accent-color); }
 .publishing-editor-split .publishing-preview-pane { border-left:1px solid var(--author-line); }
 .publishing-preview-pane .prose-reading { max-width:70ch; }
 .publishing-book-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,.7fr); gap:28px; }

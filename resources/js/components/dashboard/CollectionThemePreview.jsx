@@ -1,6 +1,6 @@
 import OptimizedCollectionImage from "@/components/ui/OptimizedCollectionImage"
 import Button from "@/components/ui/Button"
-import { DEFAULT_OVERLAY_OPACITY, getOverlayColor, getThemeDefaults } from "@/utils/readerTheme"
+import { resolveReaderTheme } from "@/utils/readerTheme"
 
 const samplePoems = [
     {
@@ -12,32 +12,6 @@ const samplePoems = [
         excerpt: "The city lowers its voice and lets the stars speak."
     }
 ]
-
-function resolveTheme(collection) {
-    const backgroundUrl = collection?.theme_background_url || null
-    const textMode = collection?.theme_text_mode || "light"
-    const accentColor = collection?.accent_color || "#d4d4d8"
-    const opacity = collection?.theme_overlay_opacity ?? DEFAULT_OVERLAY_OPACITY
-    const { text: defaultTextColor, muted: defaultMutedColor } = getThemeDefaults(textMode)
-    const textColor = collection?.theme_text_color || defaultTextColor
-    const headingColor = collection?.theme_heading_color || defaultTextColor
-    const mutedColor = collection?.theme_muted_color || defaultMutedColor
-
-    const overlayColor = backgroundUrl ? getOverlayColor(textMode, opacity) : null
-
-    return {
-        accentColor,
-        backgroundUrl,
-        headingColor,
-        mutedColor,
-        overlayColor,
-        textColor,
-        textMode,
-        shadowClass: backgroundUrl
-            ? textMode === "light" ? "reader-text-shadow-light" : "reader-text-shadow-dark"
-            : ""
-    }
-}
 
 function ReadabilityVerdict({ readability, onApplySuggestion }) {
     if (readability.source === "loading") {
@@ -76,7 +50,8 @@ function ReadabilityVerdict({ readability, onApplySuggestion }) {
 }
 
 export default function CollectionThemePreview({ collection, readability, onApplySuggestion }) {
-    const theme = resolveTheme(collection)
+    const theme = resolveReaderTheme(collection)
+    const accentColor = theme.accentColor || "#d4d4d8"
     const title = collection?.title?.trim() || "Untitled Collection"
     const description = collection?.description?.trim() || "A short description of this poetic world appears here."
 
@@ -91,7 +66,7 @@ export default function CollectionThemePreview({ collection, readability, onAppl
                 <div className="flex shrink-0 items-center gap-1.5 text-xs text-neutral-600">
                     <span
                         className="h-4 w-4 rounded-full border border-neutral-200"
-                        style={{ backgroundColor: theme.accentColor }}
+                        style={{ backgroundColor: accentColor }}
                         aria-hidden="true"
                     />
                     Accent
@@ -103,7 +78,7 @@ export default function CollectionThemePreview({ collection, readability, onAppl
             <div
                 className="relative aspect-[4/5] min-h-[420px] w-full min-w-0 overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-950 shadow-inner"
                 style={{
-                    "--accent-color": theme.accentColor,
+                    "--accent-color": accentColor,
                     "--reader-heading": theme.headingColor,
                     "--reader-muted": theme.mutedColor,
                     "--reader-text": theme.textColor

@@ -2,31 +2,27 @@ import { Outlet, useLocation } from "react-router-dom"
 import { useCollectionTheme } from "@/hooks/useCollectionTheme"
 import ReaderNavigation from "@/components/reader/ReaderNavigation"
 import OptimizedCollectionImage from "@/components/ui/OptimizedCollectionImage"
+import { DEFAULT_ACCENT_COLOR } from "@/utils/readerTheme"
 
 export default function ReaderLayout() {
     const { pathname } = useLocation()
     const {
         backgroundUrl,
         overlayColor,
-        textMode,
         accentColor,
         textColor,
         headingColor,
-        mutedColor
+        mutedColor,
+        shadowClass
     } = useCollectionTheme()
 
     const isHomePage = pathname === "/"
-    const isLight = textMode === "light"
-
-    const textShadowClass = backgroundUrl
-        ? isLight ? "reader-text-shadow-light" : "reader-text-shadow-dark"
-        : ""
 
     return (
         <div
             className={`reader-surface relative w-full ${isHomePage ? "min-h-dvh bg-[#080d16]" : "h-dvh overflow-hidden"}`}
             style={{
-                "--accent-color": isHomePage ? "#aabed8" : accentColor || "#cbd5e1",
+                "--accent-color": isHomePage ? "#aabed8" : accentColor || DEFAULT_ACCENT_COLOR,
                 "--reader-heading": isHomePage ? "#f4f4f2" : headingColor,
                 "--reader-muted": isHomePage ? "#8e9aaa" : mutedColor,
                 "--reader-text": isHomePage ? "#c1c8d2" : textColor
@@ -63,7 +59,7 @@ export default function ReaderLayout() {
 
                 {/* Fixed Nav */}
                 {!isHomePage && (
-                <div className={`relative z-10 shrink-0 ${textShadowClass}`}>
+                <div className={`relative z-10 shrink-0 ${shadowClass}`}>
                     <div className={`sticky top-0 z-20 reader-sticky-header`}>
                         <div className="max-w-3xl mx-auto px-3 sm:px-4 md:px-6 pt-3 pb-1.5 md:pt-6 md:pb-3">
                             <ReaderNavigation />
@@ -73,7 +69,7 @@ export default function ReaderLayout() {
                 )}
 
                 {/* Scrollable Outlet */}
-                <div className={`relative z-10 ${isHomePage ? "pt-2" : "min-h-0 flex-1 overflow-y-auto"} ${textShadowClass}`}>
+                <div className={`relative z-10 ${isHomePage ? "pt-2" : "min-h-0 flex-1 overflow-y-auto"} ${shadowClass}`}>
                     <main className={`mx-auto px-4 pb-safe transition-opacity duration-300 sm:px-5 md:px-6 ${isHomePage ? "max-w-5xl" : "h-full max-w-3xl"}`}>
                         <Outlet />
                     </main>

@@ -33,3 +33,21 @@ export function getOverlayColor(textMode, opacity) {
     const channel = getOverlayRgb(textMode) === "#000000" ? "0,0,0" : "255,255,255"
     return `rgba(${channel},${opacity})`
 }
+
+export function resolveReaderTheme(collection) {
+    const backgroundUrl = collection?.theme_background_url || null
+    const textMode = collection?.theme_text_mode || "light"
+    const opacity = collection?.theme_overlay_opacity ?? DEFAULT_OVERLAY_OPACITY
+    const { text, muted } = getThemeDefaults(textMode)
+
+    return {
+        accentColor: collection?.accent_color || null,
+        backgroundUrl,
+        headingColor: collection?.theme_heading_color || text,
+        mutedColor: collection?.theme_muted_color || muted,
+        overlayColor: backgroundUrl ? getOverlayColor(textMode, opacity) : null,
+        textColor: collection?.theme_text_color || text,
+        textMode,
+        shadowClass: backgroundUrl ? `reader-text-shadow-${textMode}` : ""
+    }
+}

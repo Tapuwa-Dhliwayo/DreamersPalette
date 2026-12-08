@@ -50,6 +50,7 @@ export default function PoemEditorPage() {
         setForm
     })
     const navigationGuard = useUnsavedChanges(localDraft.isDirty && !saving)
+    const selectedCollection = collections.find((collection) => String(collection.id) === String(form.collection_id))
 
     useEffect(() => {
         async function initialize() {
@@ -239,6 +240,8 @@ export default function PoemEditorPage() {
             {/* Editor */}
             <EditorPanel
                 selectionTools
+                previewCollection={selectedCollection}
+                previewTitle={form.title.trim()}
                 value={form.content_md}
                 onChange={(value) =>
                     setForm({ ...form, content_md: value })

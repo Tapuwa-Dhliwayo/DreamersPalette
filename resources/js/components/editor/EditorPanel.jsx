@@ -2,17 +2,22 @@ import { useCallback, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import ReactMarkdown from "react-markdown"
 import Button from "@/components/ui/Button"
+import OptimizedCollectionImage from "@/components/ui/OptimizedCollectionImage"
 import WritingAssistant from "@/components/editor/WritingAssistant"
 import { useSelectionToolbar } from "@/hooks/useSelectionToolbar"
 import { useTextSelection } from "@/hooks/useTextSelection"
+import { DEFAULT_ACCENT_COLOR, resolveReaderTheme } from "@/utils/readerTheme"
 
 export default function EditorPanel({
                                          value,
                                          onChange,
                                          placeholder = "Begin writing...",
-                                         selectionTools = false
+                                         selectionTools = false,
+                                         previewCollection,
+                                         previewTitle
                                      }) {
     const previewContent = useMemo(() => value || "", [value])
+    const theme = previewCollection ? resolveReaderTheme(previewCollection) : null
     const textareaRef = useRef(null)
     const [assistantOpen, setAssistantOpen] = useState(false)
     const [mode, setMode] = useState("write")
@@ -305,17 +310,45 @@ export default function EditorPanel({
 
 
                 {/* Preview */}
-                <div hidden={mode === "write"} className="publishing-preview-pane" aria-label="Rendered preview">
-                    {!previewContent && <p className="text-sm text-neutral-500">Your formatted writing will appear here.</p>}
+                <div
+                    hidden={mode === "write"}
+                    className="publishing-preview-pane"
+                    aria-label="Rendered preview"
+                    data-reader-mode={theme?.textMode}
+                    style={theme ? {
+                        "--accent-color": theme.accentColor || DEFAULT_ACCENT_COLOR,
+                        "--reader-heading": theme.headingColor,
+                        "--reader-muted": theme.mutedColor,
+                        "--reader-text": theme.textColor
+                    } : undefined}
+                >
+                    {mode !== "write" && theme?.backgroundUrl && (
+                        <>
+                            <OptimizedCollectionImage
+                                src={theme.backgroundUrl}
+                                alt=""
+                                className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover"
+                            />
+                            <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 -z-10"
+                                style={{ backgroundColor: theme.overlayColor }}
+                            />
+                        </>
+                    )}
 
-                    <div className="max-w-3xl mx-auto prose-reading">
+                    {!previewContent && !theme && <p className="text-sm text-neutral-500">Your formatted writing will appear here.</p>}
+
+                    <div className={`max-w-3xl mx-auto prose-reading ${theme?.shadowClass || ""}`}>
+                        {theme && previewTitle && <h1 className="reader-heading accent-underline mb-6">{previewTitle}</h1>}
+                        {!previewContent && theme && <p className="reader-muted text-sm">Your formatted writing will appear here.</p>}
 
                         <ReactMarkdown
                             skipHtml
                             components={{
                                 p: ({ ...props }) => (
                                     <p
-                                        className="whitespace-pre-wrap leading-relaxed text-neutral-800 mb-6"
+                                        className={`whitespace-pre-wrap leading-relaxed mb-6 ${theme ? "" : "text-neutral-800"}`}
                                         {...props}
                                     />
                                 ),
@@ -333,7 +366,7 @@ export default function EditorPanel({
                                 ),
                                 blockquote: ({ ...props }) => (
                                     <blockquote
-                                        className="border-l-2 border-neutral-300 pl-4 italic text-neutral-600 my-6 whitespace-pre-wrap"
+                                        className={`border-l-2 border-neutral-300 pl-4 italic my-6 whitespace-pre-wrap ${theme ? "reader-muted" : "text-neutral-600"}`}
                                         {...props}
                                     />
                                 )
