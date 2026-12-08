@@ -261,6 +261,7 @@ const builder = createWorldBuilder({
   complete: () => {
     A9.render.markDirty();
     window.__atlasReady = true;
+    app.notify("progress");
     A9.emit("built");
   },
 });
@@ -908,14 +909,28 @@ app.setLayer = function (layer, isVisible) {
   app.notify("state");
 };
 const snapshotName = (extension) => app.definition.id + "-" + A9.render.view.realm + "." + extension;
-app.exportPNG = () =>
-  downloadMapPNG(app.elements.canvas, app.elements.overlay, snapshotName("png"));
-app.renderPreview = () => renderMapPNG(app.elements.canvas, app.elements.overlay);
+app.canCaptureImage = () => window.__atlasReady === true;
+function drawFrameForCapture() {
+  if (!app.canCaptureImage()) {
+    throw new Error("Wait for the atlas to finish drawing before capturing an image.");
+  }
+  // The build can finish before the next animation frame paints the last island sprites.
+  A9.render.frame(performance.now());
+}
+app.exportPNG = () => {
+  drawFrameForCapture();
+  return downloadMapPNG(app.elements.canvas, app.elements.overlay, snapshotName("png"));
+};
+app.renderPreview = () => {
+  drawFrameForCapture();
+  return renderMapPNG(app.elements.canvas, app.elements.overlay);
+};
 app.canExportSVG = () => Boolean(app.kind.vectorCoastlines);
 app.exportSVG = () => {
   if (!app.world || !app.canExportSVG()) {
     return;
   }
+  drawFrameForCapture();
   const { canvas, overlay } = app.elements;
   const view = A9.render.view;
   const coastlines = app.kind.vectorCoastlines(app.world, view);

@@ -435,6 +435,7 @@ class AtlasCompiler
                 $containers[$fact['subject']][$fact['object']][] = $index;
             }
         }
+        $conflicted = [...$conflicted, ...$this->removeCyclicOceanContainers($containers)];
         foreach ($containers as $subject => $parents) {
             // what is not a place is not on the map, so it cannot contradict itself there
             if (! isset($this->places[$subject])) {
@@ -461,6 +462,25 @@ class AtlasCompiler
         }
         $this->facts = array_values(array_diff_key($this->facts, array_flip($conflicted)));
         $this->byType = null;
+    }
+
+    /** An ocean can hold an island territory and its ports, but it cannot also lie inside them. */
+    private function removeCyclicOceanContainers(array &$containers): array
+    {
+        $invalid = [];
+        foreach ($containers as $ocean => $parents) {
+            if (($this->places[$ocean]['kind'] ?? null) !== 'ocean') {
+                continue;
+            }
+            foreach ($parents as $parent => $indexes) {
+                if ($parent === $ocean || $this->holds($containers, $ocean, $parent)) {
+                    $invalid = [...$invalid, ...$indexes];
+                    unset($containers[$ocean][$parent]);
+                }
+            }
+        }
+
+        return $invalid;
     }
 
     private function isContainment(array $fact): bool
@@ -1403,6 +1423,7 @@ class AtlasCompiler
                 $skyRadius !== null => $this->skyFormationPoint($id, $over, $r),
                 default => $this->spreadOver($id, $over, $sharers, $layer, $r),
             };
+            $r = $centre['r'] ?? $r;
             $this->at[$id] = ['x' => $centre['x'], 'y' => $centre['y'], 'r' => $r, 'stated' => $over !== null];
             if ($over !== null) {
                 $this->levelOver[$id] = $over;
@@ -1458,9 +1479,13 @@ class AtlasCompiler
         // A formation can straddle a regional coastline while remaining close to its stated host.
         $rx = $anchor['rx'] ?? (isset($host['rx']) ? $host['rx'] * 1.55 : max(24.0, $host['r']));
         $ry = $anchor['ry'] ?? (isset($host['ry']) ? $host['ry'] * 1.55 : max(24.0, $host['r']));
+        $staysOverLand = $this->skyMustStayOverGround($id, $over);
         $side = $this->skySideOver($id, $over);
         [$dx, $dy] = self::DIRECTIONS[$side];
-        $preferred = [$host['x'] + $dx * $rx * 0.65, $host['y'] + $dy * $ry * 0.65];
+        $preferred = [
+            $host['x'] + $dx * ($staysOverLand ? $host['rx'] : $rx) * 0.65,
+            $host['y'] + $dy * ($staysOverLand ? $host['ry'] : $ry) * 0.65,
+        ];
         $taken = collect($this->landmasses)->where('realm', 'sky')->flatMap(fn (array $def): array => isset($def['members'])
             ? $this->skyClearanceDisks($def['members'])
             : [[$def['anchor']['x'], $def['anchor']['y'], $def['anchor']['r']]])->all();
@@ -1468,33 +1493,67 @@ class AtlasCompiler
         if ($footprint === []) {
             $footprint = [[0, 0, $radius]];
         }
-        $best = INF;
-        $point = $preferred;
-        for ($row = -8; $row <= 8; $row++) {
-            for ($column = -8; $column <= 8; $column++) {
-                if (hypot($column, $row) > 8 || ($dx !== 0 && $column * $dx <= 0) || ($dy !== 0 && $row * $dy <= 0)) {
+        // A sky sea of unstated size can fit the available space without losing its stated position.
+        $canResize = $staysOverLand && $this->skyFormationKind($id) === 'water' && $this->factValue($id, 'size') === null;
+        $scales = $canResize ? [1, 0.85, 0.7, 0.55] : [1];
+        $steps = $staysOverLand ? 16 : 8;
+        $best = [true, INF, INF, INF];
+        [$x, $y] = $preferred;
+        $point = ['x' => $x, 'y' => $y, 'r' => $radius];
+        for ($row = -$steps; $row <= $steps; $row++) {
+            for ($column = -$steps; $column <= $steps; $column++) {
+                if (hypot($column, $row) > $steps || ($dx !== 0 && $column * $dx <= 0) || ($dy !== 0 && $row * $dy <= 0)) {
                     continue;
                 }
-                $x = $host['x'] + $column * $rx / 8;
-                $y = $host['y'] + $row * $ry / 8;
+                $x = $host['x'] + $column * $rx / $steps;
+                $y = $host['y'] + $row * $ry / $steps;
                 if ($x < $radius || $x > self::W - $radius || $y < $radius || $y > self::H - $radius) {
                     continue;
                 }
-                $score = hypot($x - $preferred[0], $y - $preferred[1]);
-                foreach ($footprint as [$offsetX, $offsetY, $islandRadius]) {
-                    foreach ($taken as [$otherX, $otherY, $otherRadius]) {
-                        $overlap = max(0, $islandRadius + $otherRadius + 8 - hypot($x + $offsetX - $otherX, $y + $offsetY - $otherY));
-                        $score += $overlap * $overlap;
-                    }
+                // A formation stated above both a coastal region and its continent needs a centre
+                // inside the region, with room for the generated coastline to recede.
+                if ($staysOverLand && hypot(($x - $host['x']) / $host['rx'], ($y - $host['y']) / $host['ry']) > 0.8) {
+                    continue;
                 }
-                if ($score < $best) {
-                    $best = $score;
-                    $point = [$x, $y];
+                $distance = hypot($x - $preferred[0], $y - $preferred[1]);
+                foreach ($scales as $index => $scale) {
+                    $crowding = $this->skyCrowding($x, $y, $footprint, $taken, $scale);
+                    $score = $canResize
+                        ? [$crowding > 0, $crowding, $index, $distance]
+                        : [false, 0, 0, $distance + $crowding];
+                    if ($score < $best) {
+                        $best = $score;
+                        $point = ['x' => $x, 'y' => $y, 'r' => $radius * $scale];
+                    }
                 }
             }
         }
 
-        return ['x' => round($point[0], 1), 'y' => round($point[1], 1)];
+        return ['x' => round($point['x'], 1), 'y' => round($point['y'], 1), 'r' => $point['r']];
+    }
+
+    private function skyCrowding(float $x, float $y, array $footprint, array $taken, float $scale): float
+    {
+        $crowding = 0.0;
+        foreach ($footprint as [$offsetX, $offsetY, $islandRadius]) {
+            foreach ($taken as [$otherX, $otherY, $otherRadius]) {
+                $overlap = max(0, $islandRadius * $scale + $otherRadius + 8 - hypot($x + $offsetX * $scale - $otherX, $y + $offsetY * $scale - $otherY));
+                $crowding += $overlap * $overlap;
+            }
+        }
+
+        return $crowding;
+    }
+
+    private function skyMustStayOverGround(int $id, int $over): bool
+    {
+        if (! isset($this->at[$over]['rx'], $this->at[$over]['ry'])) {
+            return false;
+        }
+        $ground = $this->hostLandmass($over);
+
+        return $ground !== null && collect($this->factsOf('above'))->contains(fn (array $fact): bool => $fact['subject'] === $id
+            && $this->slug($fact['object']) === $ground);
     }
 
     /** Reserve room around the islands themselves, including gaps between a formation's members. */
@@ -2643,7 +2702,7 @@ class AtlasCompiler
                 $place['kind'] === 'river' => 'Rivers are generated by the terrain; a named river is not drawn yet.',
                 $place['kind'] === 'plane' || $this->layerOf($id) === 'other_plane' => 'Places on another plane are not drawn on this map.',
                 ! isset($this->parent[$id]) => 'Its records do not say which landmass or water it belongs to.',
-                in_array($this->places[$this->parent[$id]]['kind'], self::WATER, true) && isset($this->at[$this->parent[$id]]) => 'It lies in '.$this->nameOf($this->parent[$id]).', but no open water there is wide enough to draw it clear of land.',
+                in_array($this->places[$this->parent[$id]]['kind'], self::WATER, true) && isset($this->at[$this->parent[$id]]) => 'It lies in '.$this->nameOf($this->parent[$id]).' and has no mapped landmass or island group.',
                 default => 'It lies inside '.$this->nameOf($this->parent[$id]).', which is not drawn.',
             };
             $this->notDrawn($id, $reason);

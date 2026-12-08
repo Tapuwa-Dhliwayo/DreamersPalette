@@ -124,6 +124,11 @@ export function renderMapPNG(canvas, svg) {
     const clone = cloneWithInlineStyles(svg);
     const w = canvas.width,
       h = canvas.height;
+    const capture = document.createElement("canvas");
+    capture.width = w;
+    capture.height = h;
+    const context = capture.getContext("2d");
+    context.drawImage(canvas, 0, 0);
     clone.setAttribute("width", w);
     clone.setAttribute("height", h);
     clone.setAttribute(
@@ -133,15 +138,10 @@ export function renderMapPNG(canvas, svg) {
     const xml = new XMLSerializer().serializeToString(clone);
     const img = new Image();
     img.onload = () => {
-      const c = document.createElement("canvas");
-      c.width = w;
-      c.height = h;
-      const x = c.getContext("2d");
-      x.drawImage(canvas, 0, 0);
-      x.drawImage(img, 0, 0, w, h);
-      toBlob(c);
+      context.drawImage(img, 0, 0, w, h);
+      toBlob(capture);
     };
-    img.onerror = () => toBlob(canvas);
+    img.onerror = () => toBlob(capture);
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
   });
 }

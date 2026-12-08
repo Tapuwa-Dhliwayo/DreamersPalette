@@ -99,7 +99,7 @@ function SaveMap({ onSave }) {
       className="chip-btn"
       aria-label="Save map"
       title="Save map"
-      disabled={isSaving || app.status.loading || app.status.buildFailed || !app.world}
+      disabled={isSaving || !app.canCaptureImage()}
       onClick={save}
     >
       <Save size={15} />
@@ -152,7 +152,7 @@ function CanonStatus() {
 }
 
 function ExportMenu() {
-  const app = useAtlas("world");
+  const app = useAtlas("world", "progress");
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setIsOpen(false), []);
@@ -174,11 +174,11 @@ function ExportMenu() {
         <span>Export</span>
       </button>
       <div className="menu export-menu" role="menu" hidden={!isOpen}>
-        <button role="menuitem" id="exPNG" onClick={run(app.exportPNG)} disabled={!app.world}>
+        <button role="menuitem" id="exPNG" onClick={run(app.exportPNG)} disabled={!app.canCaptureImage()}>
           <Image size={15} /> Image (PNG)
         </button>
         {app.canExportSVG() && (
-          <button role="menuitem" id="exSVG" onClick={run(app.exportSVG)} disabled={!app.world}>
+          <button role="menuitem" id="exSVG" onClick={run(app.exportSVG)} disabled={!app.canCaptureImage()}>
             <Image size={15} /> Vector image (SVG)
           </button>
         )}
