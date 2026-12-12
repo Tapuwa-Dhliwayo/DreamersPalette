@@ -25,6 +25,7 @@ use App\Services\Worldbuilding\WorldContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -36,6 +37,13 @@ use InvalidArgumentException;
 class AccountAccess
 {
     public const MAX_RESULTS = 30;
+
+    /** Raw bytes per preview chunk; base64 keeps each response near 1 MB. */
+    public const PREVIEW_CHUNK_BYTES = 786432;
+
+    public const PREVIEW_MAX_BYTES = 16777216;
+
+    private const PREVIEW_TYPES = [IMAGETYPE_PNG => 'image/png', IMAGETYPE_JPEG => 'image/jpeg', IMAGETYPE_WEBP => 'image/webp'];
 
     private const SEARCHABLE_WORLD_COLUMNS = ['notes_md', 'description_md', 'summary_md', 'truth_md', 'question_md', 'conclusion_md', 'domain'];
 
@@ -116,6 +124,45 @@ class AccountAccess
         ];
 
         return array_slice($hits, 0, self::MAX_RESULTS);
+    }
+
+    /**
+     * One chunk of a map's saved image for the revision the client read. The world grant, the map's
+     * current revision and its archived state are checked on every chunk, so a revoked grant or a
+     * newer save stops a copy part-way; the checksum lets the client confirm it assembled one file.
+     */
+    public function mapPreview(User $user, int $worldId, int $mapId, int $revision, int $offset): array
+    {
+        $this->assertConnected($user);
+        [$world] = $this->resolve($user, 'world', World::class, $worldId);
+        $map = $world->maps()->find($mapId);
+        if (! $map instanceof WorldMap || ! $map->image_path || ! Storage::disk('local')->exists($map->image_path)) {
+            throw new ExternalMaterialUnavailable;
+        }
+        if ($map->revision !== $revision) {
+            throw new MapRevisionChanged($map->revision);
+        }
+        $file = Storage::disk('local')->path($map->image_path);
+        $bytes = filesize($file);
+        $type = @getimagesize($file);
+        $mime = $type ? (self::PREVIEW_TYPES[$type[2]] ?? null) : null;
+        if ($bytes === false || $bytes < 1 || $bytes > self::PREVIEW_MAX_BYTES || $mime === null || $offset >= $bytes) {
+            throw new ExternalMaterialUnavailable;
+        }
+        $handle = fopen($file, 'rb');
+        try {
+            fseek($handle, $offset);
+            $chunk = fread($handle, self::PREVIEW_CHUNK_BYTES);
+        } finally {
+            fclose($handle);
+        }
+        $next = $offset + strlen($chunk);
+
+        return [
+            'world_id' => $world->id, 'map_id' => $map->id, 'revision' => $map->revision, 'mime_type' => $mime,
+            'byte_size' => $bytes, 'sha256' => hash_file('sha256', $file), 'width_px' => $type[0], 'height_px' => $type[1],
+            'offset' => $offset, 'next_offset' => $next < $bytes ? $next : null, 'data' => base64_encode($chunk),
+        ];
     }
 
     /**
@@ -257,6 +304,10 @@ class AccountAccess
         // A city map carries what it drew, so a connected app can draw the same streets.
         if ($record instanceof WorldMap && ($layout = $record->layout()) !== null) {
             $snapshot['layout'] = $layout;
+        }
+        // Only whether an image exists: the bytes come from the map preview route, never through fetch.
+        if ($record instanceof WorldMap) {
+            $snapshot['preview_available'] = $record->image_path !== null && Storage::disk('local')->exists($record->image_path);
         }
         $title = (string) ($record->name ?? $record->title ?? $record->label);
 
