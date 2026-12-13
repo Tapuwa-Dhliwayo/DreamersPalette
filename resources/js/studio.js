@@ -6,13 +6,46 @@ import relationshipNetwork from './relationshipNetwork';
 
 Alpine.data('relationshipNetwork', relationshipNetwork);
 
+const authorFocusKey = 'dp-author-focus';
+
+Alpine.store('authorFocus', {
+    enabled: false,
+    init() {
+        this.restore();
+        window.addEventListener('storage', (event) => {
+            if (event.key === authorFocusKey || event.key === null) this.restore();
+        });
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) this.restore();
+        });
+    },
+    restore() {
+        try {
+            this.apply(localStorage.getItem(authorFocusKey) === '1');
+        } catch {
+            // The current page can still use Focus when storage is unavailable.
+        }
+    },
+    apply(enabled) {
+        this.enabled = enabled;
+    },
+    toggle() {
+        this.apply(!this.enabled);
+        try {
+            localStorage.setItem(authorFocusKey, this.enabled ? '1' : '0');
+        } catch {
+            // Keep the in-memory preference for the current page.
+        }
+    },
+});
+
 const MANUSCRIPT_AUTOSAVE_INTERVAL = 5 * 60 * 1000;
 
 Alpine.data('manuscriptEditor', (initial) => ({
     chapterId: null, chapterNumber: 0, canWrite: initial.can_write, manuscriptId: initial.manuscript_id, userId: initial.user_id,
     title: '', content: '', summary: '', revision: 1, draftNumber: 1, manuscriptRevision: initial.manuscript_revision,
     dirty: false, busy: false, undoing: false, conflict: false, error: '', status: 'Saved',
-    mode: 'write', focus: false, chaptersOpen: false, previewHtml: '',
+    mode: 'write', chaptersOpen: false, previewHtml: '',
     worldCatalogue: [], selection: '', selectionStart: 0, selectionTools: false, selectionX: 0, selectionY: 0, assistOpen: false, assistStatus: '', suggestions: [],
     writerId: crypto.randomUUID(), recovery: null, showRecovery: false, serverText: '', sequence: 0,
     previewTimer: null, savingPromise: null, pendingSave: null, assistSequence: 0, previewSequence: 0, checkpointTimer: null,
@@ -25,13 +58,11 @@ Alpine.data('manuscriptEditor', (initial) => ({
             }
         };
         window.addEventListener('beforeunload', this.beforeLeave);
-        this.escapeFocus = (event) => { if (event.key === 'Escape') this.focus = false; };
-        window.addEventListener('keydown', this.escapeFocus);
+        this.$watch('$store.authorFocus.enabled', () => { this.chaptersOpen = false; });
     },
     destroy() {
         clearTimeout(this.previewTimer); clearInterval(this.checkpointTimer);
         window.removeEventListener('beforeunload', this.beforeLeave);
-        window.removeEventListener('keydown', this.escapeFocus);
     },
     savedLabel() { return `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`; },
     recoveryKey() { return `dreamers:studio:${this.userId}:${this.manuscriptId}:${this.chapterId}:draft-${this.draftNumber}`; },

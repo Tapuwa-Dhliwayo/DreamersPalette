@@ -1,0 +1,54 @@
+.publishing-app:has(.dp-focus[aria-pressed=true]) {
+    background-image: none;
+}
+
+.publishing-app:has(.dp-focus[aria-pressed=true]) .publishing-card {
+    background: var(--author-white);
+    margin-inline: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .publishing-app:not(:has(.dp-focus[aria-pressed=true])) .publishing-card {
+        animation: publishing-arrive 260ms ease-out;
+    }
+
+    .publishing-app:not(:has(.dp-focus[aria-pressed=true])) .publishing-form :is(button, summary) {
+        transition: background-color 160ms, translate 160ms;
+    }
+
+    .publishing-app:not(:has(.dp-focus[aria-pressed=true])) .publishing-form button:enabled:active {
+        translate: 0 2px;
+    }
+
+    .publishing-app:not(:has(.dp-focus[aria-pressed=true])) .publishing-details[open] > .publishing-fields {
+        animation: publishing-arrive 190ms ease-out;
+    }
+}
+
+@keyframes publishing-arrive {
+    from { opacity: .65; translate: 0 6px; }
+}
+
+.publishing-editor-modes { flex-wrap: wrap; }
+.publishing-editor-modes .dp-focus { margin-inline-start: auto; }
+.publishing-app:has(.dp-focus[aria-pressed=true]) .app-header {
+    display: none;
+}
+
+.dp-focus {
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-radius: .5rem;
+}
+
+.dp-focus[aria-pressed="true"] {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    border-color: currentColor;
+}
+
+.publishing-app:has(.dp-focus[aria-pressed=true]) *,
+.publishing-app:has(.dp-focus[aria-pressed=true]) *::before,
+.publishing-app:has(.dp-focus[aria-pressed=true]) *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+}

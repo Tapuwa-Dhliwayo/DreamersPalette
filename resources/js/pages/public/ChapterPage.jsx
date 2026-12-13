@@ -1,95 +1,137 @@
-import { useEffect, useState } from "react"
-import { useParams } from "react-router-dom"
-import ReactMarkdown from "react-markdown"
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 
-import { getPublishedChapter } from "@/services/bookService"
+import { PUBLIC_ROUTES } from "@/app/routes";
+import ReaderFeed from "@/components/reader/ReaderFeed";
+import ReadingFolio from "@/components/reader/ReadingFolio";
+import { getPublishedChapter, getPublishedChaptersByBook } from "@/services/bookService";
 
-export default function ChapterPage() {
-    const { slug, number } = useParams()
+const preferenceKey = "dp-chapter-appearance";
+const defaultAppearance = { size: 21, night: false };
+const minSize = 15;
+const maxSize = 31;
 
-    const [chapter, setChapter] = useState(null)
-    const [loading, setLoading] = useState(true)
-    const [notFound, setNotFound] = useState(false)
+function readAppearance() {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(preferenceKey));
+        if (Number.isFinite(saved?.size) && typeof saved.night === "boolean") {
+            return { size: Math.max(minSize, Math.min(maxSize, saved.size)), night: saved.night };
+        }
+    } catch {
+        // Browsers can disable session storage.
+    }
+    return defaultAppearance;
+}
 
+function ChapterProgress({ folio }) {
+    const meter = useRef(null);
     useEffect(() => {
-        async function load() {
-            try {
-                const data = await getPublishedChapter(slug, parseInt(number, 10))
-                setChapter(data)
-            } catch (err) {
-                console.error("Chapter not found:", err)
-                setNotFound(true)
-            } finally {
-                setLoading(false)
-            }
+        function updateProgress() {
+            const page = document.scrollingElement;
+            const distance = page.scrollHeight - page.clientHeight;
+            meter.current.value = distance > 0 ? Math.min(1, Math.max(0, page.scrollTop / distance)) : 1;
         }
 
-        load()
-    }, [slug, number])
+        updateProgress();
+        const observer = new ResizeObserver(updateProgress);
+        observer.observe(folio.current);
+        window.addEventListener("scroll", updateProgress, { passive: true });
+        window.addEventListener("resize", updateProgress);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener("scroll", updateProgress);
+            window.removeEventListener("resize", updateProgress);
+        };
+    }, [folio]);
+    return <progress ref={meter} max={1} value={0} aria-label="Chapter reading progress" />;
+}
 
-    if (loading) {
-        return (
-            <div className="text-sm text-neutral-500">
-                Loading chapter...
-            </div>
-        )
+function ChapterReading({ chapter, chapters }) {
+    const [appearance, setAppearance] = useState(readAppearance);
+    const folio = useRef(null);
+    const book = chapter.books;
+    const bookSlug = encodeURIComponent(book.slug);
+    const index = chapters.findIndex((entry) => entry.chapter_number === chapter.chapter_number);
+
+    function chapterLink(entry) {
+        return entry ? { to: PUBLIC_ROUTES.CHAPTER(bookSlug, entry.chapter_number), title: entry.title } : null;
     }
 
-    if (notFound || !chapter) {
-        return (
-            <div className="py-20 text-center space-y-4">
-                <h2 className="text-2xl font-semibold">
-                    Chapter not found
-                </h2>
-                <p className="text-neutral-500">
-                    It may not be published yet.
-                </p>
-            </div>
-        )
+    function setReadingAppearance(updated) {
+        setAppearance(updated);
+        try {
+            sessionStorage.setItem(preferenceKey, JSON.stringify(updated));
+        } catch {
+            // The open chapter can still keep its current appearance.
+        }
     }
 
     return (
-        <article className="reader-fade-in space-y-6 md:space-y-12 pt-2 md:pt-0">
+        <>
+            <ReadingFolio
+                ref={folio}
+                heading={chapter.title}
+                position={`Chapter ${chapter.reading_position ?? chapter.chapter_number}`}
+                content={chapter.content_md}
+                parent={{ title: book.title, to: PUBLIC_ROUTES.BOOK_DETAIL(bookSlug) }}
+                previous={index > 0 ? chapterLink(chapters[index - 1]) : null}
+                next={index >= 0 ? chapterLink(chapters[index + 1]) : null}
+                shelf={PUBLIC_ROUTES.BOOKS}
+                night={appearance.night}
+                style={{ "--size": `${appearance.size}px` }}
+                tools={(
+                    <>
+                        <details>
+                            <summary>Chapters</summary>
+                            <div className="toc">
+                                {chapters.map((entry) => (
+                                    <Link
+                                        key={entry.id}
+                                        to={chapterLink(entry).to}
+                                        aria-current={entry.chapter_number === chapter.chapter_number ? "page" : undefined}
+                                        onClick={(event) => { event.currentTarget.closest("details").open = false; }}
+                                    >
+                                        {entry.title}
+                                    </Link>
+                                ))}
+                            </div>
+                        </details>
+                        <button
+                            type="button"
+                            aria-label="Decrease text size"
+                            disabled={appearance.size <= minSize}
+                            onClick={() => setReadingAppearance({ ...appearance, size: Math.max(minSize, appearance.size - 2) })}
+                        >
+                            A−
+                        </button>
+                        <button
+                            type="button"
+                            aria-label="Increase text size"
+                            disabled={appearance.size >= maxSize}
+                            onClick={() => setReadingAppearance({ ...appearance, size: Math.min(maxSize, appearance.size + 2) })}
+                        >
+                            A+
+                        </button>
+                        <button type="button" onClick={() => setReadingAppearance({ ...appearance, night: !appearance.night })}>
+                            {appearance.night ? "Paper" : "Night"}
+                        </button>
+                    </>
+                )}
+            />
+            <ChapterProgress folio={folio} />
+        </>
+    );
+}
 
-            <header className="space-y-3 md:space-y-4">
-                <p className="text-xs md:text-sm opacity-50">
-                    Chapter {chapter.reading_position ?? chapter.chapter_number}
-                </p>
-                <h1 className="text-3xl md:text-4xl tracking-tight accent-underline">
-                    {chapter.title}
-                </h1>
-            </header>
+export default function ChapterPage() {
+    const { slug, number } = useParams();
+    const load = useCallback(async () => {
+        const [chapter, chapters] = await Promise.all([
+            getPublishedChapter(slug, parseInt(number, 10)),
+            getPublishedChaptersByBook(slug),
+        ]);
+        return { chapter, chapters };
+    }, [slug, number]);
 
-            <div className="max-w-3xl">
-
-                <ReactMarkdown
-                    skipHtml
-                    components={{
-                        p: ({ ...props }) => (
-                            <p
-                                className="whitespace-pre-wrap leading-relaxed text-base md:text-lg mb-5 md:mb-6"
-                                {...props}
-                            />
-                        ),
-                        blockquote: ({ ...props }) => (
-                            <blockquote
-                                className="border-l-2 border-current/30 pl-4 italic my-6 whitespace-pre-wrap opacity-85"
-                                {...props}
-                            />
-                        ),
-                        h2: ({ ...props }) => (
-                            <h2
-                                className="text-xl md:text-2xl font-medium mt-8 mb-4"
-                                {...props}
-                            />
-                        )
-                    }}
-                >
-                    {chapter.content_md}
-                </ReactMarkdown>
-
-            </div>
-
-        </article>
-    )
+    return <ReaderFeed load={load}>{(reading) => <ChapterReading {...reading} />}</ReaderFeed>;
 }

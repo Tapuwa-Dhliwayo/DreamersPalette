@@ -4,7 +4,10 @@ import TopBar from "@/components/dashboard/TopBar"
 import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton"
 import ProtectedRoute from "@/app/ProtectedRoute"
 
+import "../../css/dashboard-motion.css"
+
 export default function DashboardLayout() {
+
     return (
         <div className="publishing-app app-frame" style={{ "--app-atmosphere": "url('/assets/global_atmosphere.webp')" }}>
             <a href="#publishing-content" className="publishing-skip">Skip to content</a>

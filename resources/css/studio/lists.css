@@ -12,3 +12,23 @@
     .studio-library-record .record-menu { position: absolute; top: 8px; right: 0; margin: 0; }
     .studio-library-record .manuscript-book { padding-right: 44px; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+    .manuscript-book[href] :is(.book-spine, .book-open-arrow) {
+        transition:transform 200ms ease-out;
+    }
+    .manuscript-book:focus-visible .book-spine {
+        transform:translateY(-3px) rotate(-3deg);
+    }
+    .manuscript-book:focus-visible .book-open-arrow {
+        transform:translateX(3px);
+    }
+}
+@media (hover:hover) and (prefers-reduced-motion: no-preference) {
+    .manuscript-book[href]:hover .book-spine {
+        transform:translateY(-3px) rotate(-3deg);
+    }
+    .manuscript-book[href]:hover .book-open-arrow {
+        transform:translateX(3px);
+    }
+}

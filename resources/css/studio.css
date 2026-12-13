@@ -668,14 +668,37 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     text-decoration:underline;
     white-space:nowrap;
 }
-.studio-focused .studio-header,.studio-focused .studio-manuscript-bar,.studio-focused .studio-chapters {
+.writing-toolbar > .studio-chapters-toggle {
     display:none;
 }
-.studio-focused .studio-workspace {
+html:has(.studio-focus-toggle[aria-pressed=true]) .studio-body {
+    background-image:none;
+}
+html:has(.studio-focus-toggle[aria-pressed=true]) .studio-shell {
+    background:var(--studio-surface);
+    border-color:var(--studio-line);
+    box-shadow:none;
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+}
+html:has(.studio-focus-toggle[aria-pressed=true]) .studio-header {
+    background:var(--studio-white);
+}
+html:has(.studio-focus-toggle[aria-pressed=true]) :is(.studio-library-record, .app-world-search-field) {
+    transition:none;
+}
+html:has(.studio-focus-toggle[aria-pressed=true]) .writing-toolbar > .studio-chapters-toggle {
+    display:flex;
+}
+html:has(.studio-focus-toggle[aria-pressed=true]) .studio-workspace:not(.chapters-open) {
     grid-template-columns:1fr;
 }
-.studio-mobile-toggle {
-    display:none!important;
+html:has(.studio-focus-toggle[aria-pressed=true]) .studio-workspace:not(.chapters-open) .studio-chapters {
+    display:none;
+}
+.studio-focus-toggle[aria-pressed=true] {
+    background:var(--studio-selected-fill);
+    color:var(--studio-accent);
 }
 .drafts-page {
     padding:var(--studio-page-y) var(--studio-page-x);
@@ -974,8 +997,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     .chapters-open .studio-chapters {
         display:flex;
     }
-    .studio-mobile-toggle {
-        display:flex!important;
+    .writing-toolbar > .studio-chapters-toggle {
+        display:flex;
+    }
+    .studio-header .studio-brand {
+        min-width:0;
+        overflow:hidden;
+        text-overflow:ellipsis;
+    }
+    .studio-focus-label {
+        display:none;
     }
     .writing-toolbar {
         flex-wrap:wrap;
@@ -1099,9 +1130,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         text-overflow:ellipsis;
         white-space:nowrap;
     }
-    .studio-focused .studio-chapters {
-        display:none;
-    }
 }
 .assist-result-type {
     display:block;
@@ -1130,9 +1158,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     min-height:0;
     overflow-y:auto;
     flex:1;
-}
-.studio-focused .studio-workspace {
-    height:auto;
 }
 @media(max-width:760px) {
     .studio-chapters {

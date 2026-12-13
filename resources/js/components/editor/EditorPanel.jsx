@@ -1,3 +1,4 @@
+import FocusButton from "@/components/ui/FocusButton"
 import { useCallback, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import ReactMarkdown from "react-markdown"
@@ -203,6 +204,7 @@ export default function EditorPanel({
                         {writingMode.charAt(0).toUpperCase() + writingMode.slice(1)}
                     </button>
                 ))}
+                {mode !== "preview" && <FocusButton />}
             </div>
             <div hidden={mode === "preview"} className="publishing-formatting border-b border-neutral-200 px-3 py-2 md:px-4">
                 <div className="flex flex-wrap gap-1">

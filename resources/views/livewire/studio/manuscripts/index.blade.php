@@ -13,6 +13,7 @@
                         @if($manuscript->description)<p>{{ $manuscript->description }}</p>@endif
                         <div class="manuscript-meta">{{ $manuscript->chapters_count }} {{ Str::plural('chapter', $manuscript->chapters_count) }} <span>·</span> {{ $manuscript->drafts_count }} saved {{ Str::plural('version', $manuscript->drafts_count) }} <span>·</span> {{ $manuscript->updated_at->asDate() }}</div>
                     </div>
+                    @if(!$archived)<flux:icon.arrow-right class="book-open-arrow" aria-hidden="true" />@endif
                 </a>@can($archived ? 'restore' : 'update', $manuscript)<flux:dropdown align="end" class="record-menu"><flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Actions for {{ $manuscript->title }}" /><flux:menu><flux:menu.item :icon="$archived ? 'arrow-uturn-left' : 'archive-box'" wire:click="archiveRecord({{ $manuscript->id }}, {{ $archived ? 'false' : 'true' }})">{{ $archived ? 'Restore' : 'Archive' }}</flux:menu.item></flux:menu></flux:dropdown>@endcan</div>
             @empty
                 <x-studio.empty-state icon="book-open" title="No books">Create a book, add a chapter, and begin in Markdown. Summaries and planning can come later.<x-slot:action>@can('create', \App\Models\Manuscript::class)<flux:button variant="primary" icon="plus" wire:click="$set('creating', true)">New book</flux:button>@endcan</x-slot:action></x-studio.empty-state>

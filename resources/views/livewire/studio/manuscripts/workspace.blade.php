@@ -1,5 +1,5 @@
 {{-- Preserve Alpine’s live buffer when save responses update the server-rendered initial chapter. --}}
-<div wire:ignore.self x-data="manuscriptEditor(@js($initialChapter))" x-init="if (new URL(location).searchParams.has('save')) { const url = new URL(location); url.searchParams.delete('save'); history.replaceState(null, '', url); }" @studio-reference-updated.window="manuscriptRevision = $event.detail.revision; worldCatalogue = $event.detail.catalogue; updatePreview()" x-on:studio-draft-finished.window="load($event.detail.chapter)" :class="{ 'studio-focused': focus }" @resize.window="selectionTools = false" @scroll.window="selectionTools = false" @keydown.escape.window="selectionTools = false" @pointerdown.window="if (!$event.target.closest('[data-selection-tools]') && $event.target !== $refs.writing) selectionTools = false">
+<div wire:ignore.self x-data="manuscriptEditor(@js($initialChapter))" x-init="if (new URL(location).searchParams.has('save')) { const url = new URL(location); url.searchParams.delete('save'); history.replaceState(null, '', url); }" @studio-reference-updated.window="manuscriptRevision = $event.detail.revision; worldCatalogue = $event.detail.catalogue; updatePreview()" x-on:studio-draft-finished.window="load($event.detail.chapter)" @resize.window="selectionTools = false" @scroll.window="selectionTools = false" @keydown.escape.window="selectionTools = false" @pointerdown.window="if (!$event.target.closest('[data-selection-tools]') && $event.target !== $refs.writing) selectionTools = false">
     <div data-selection-tools class="writing-selection-tools" x-show="selectionTools" x-cloak
         :style="{ left: selectionX + 'px', top: selectionY + 'px' }"
         role="group" aria-label="Selected text actions" @pointerdown.prevent>
@@ -54,7 +54,7 @@
     @error('structure')<p class="studio-alert">{{ $message }}</p>@enderror
     @if($tab === 'write')
         <div class="studio-workspace" :class="{ 'chapters-open': chaptersOpen }">
-            <aside class="studio-chapters" aria-label="Chapters">
+            <aside id="studio-chapter-list" class="studio-chapters" aria-label="Chapters">
                 <div class="chapter-list-heading"><h2>Chapters · {{ $chapters->count() }}</h2><button class="studio-icon-button" title="Add chapter" aria-label="Add chapter" @click="newChapter()" x-bind:disabled="!canWrite"><flux:icon.plus variant="micro" /></button></div>
                 @if($archivedChapters)
                     <x-studio.archived-link :archived="true" property="archivedChapters" :listens="false" />
@@ -84,7 +84,14 @@
             </aside>
             <main id="studio-main" class="studio-writing">
                 <div class="writing-toolbar" role="toolbar" aria-label="Writing tools">
-                    <button class="studio-mobile-toggle" @click="chaptersOpen = !chaptersOpen"><flux:icon.bars-3 variant="micro" /> Chapters</button>
+                    <button type="button" class="studio-chapters-toggle" @click="chaptersOpen = !chaptersOpen" :aria-expanded="chaptersOpen" aria-controls="studio-chapter-list"><flux:icon.bars-3 variant="micro" /> Chapters</button>
+                    <template x-if="canWrite && mode !== 'preview'">
+                        <button type="button" class="studio-focus-toggle" aria-label="Focus" title="Focus"
+                            :aria-pressed="$store.authorFocus.enabled" @click="$store.authorFocus.toggle()">
+                            <flux:icon.arrows-pointing-out variant="micro" />
+                            <span class="studio-focus-label" x-text="$store.authorFocus.enabled ? 'Exit focus' : 'Focus'"></span>
+                        </button>
+                    </template>
                     <div class="writing-format" aria-label="Formatting">
                         <button type="button" x-bind:disabled="!canWrite || mode === 'preview'" @mousedown.prevent @click="wrap('**')" title="Bold (Ctrl or Cmd B)" aria-label="Bold"><strong>B</strong></button>
                         <button type="button" x-bind:disabled="!canWrite || mode === 'preview'" @mousedown.prevent @click="wrap('*')" title="Italic (Ctrl or Cmd I)" aria-label="Italic"><em>I</em></button>
@@ -104,7 +111,6 @@
                                 <flux:menu.item x-on:click="setMode('split')" x-bind:aria-checked="mode === 'split'" role="menuitemradio" icon="view-columns">Side by side</flux:menu.item>
                             </flux:menu>
                         </flux:dropdown>
-                        <button type="button" class="writing-focus" @click="focus = !focus; chaptersOpen = false" :aria-pressed="focus"><flux:icon.arrows-pointing-out variant="micro" /><span class="studio-toolbar-label" x-text="focus ? 'Exit focus' : 'Focus'"></span></button>
                     </div>
                 </div>
                 <div wire:key="chapter-surface-{{ $chapterId ?? 'none' }}-world-{{ $manuscript->world_id ?? 'none' }}">

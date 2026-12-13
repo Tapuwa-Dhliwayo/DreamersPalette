@@ -9,9 +9,9 @@ export function useReaderFeed(fetchEntries) {
     useEffect(() => {
         let stale = false;
         fetchEntries().then((response) => {
-            if (!stale) setEntries(Array.isArray(response) ? response : response.data || []);
-        }).catch(() => {
-            if (!stale) setError(true);
+            if (!stale) setEntries(response);
+        }).catch((failure) => {
+            if (!stale) setError(failure || true);
         }).finally(() => {
             if (!stale) setLoading(false);
         });

@@ -1,0 +1,979 @@
+.lighthouse * {
+    box-sizing: border-box;
+}
+
+.lighthouse {
+    margin: 0;
+    background: #10161e;
+    color: #fcf7ec;
+    font: 16px Georgia,serif;
+}
+
+.lighthouse button,.lighthouse a {
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.lighthouse button {
+    border: 0;
+    background: none;
+}
+
+.lighthouse button:focus-visible,.lighthouse a:focus-visible {
+    outline: 3px solid #f7b750;
+    outline-offset: 3px;
+}
+
+.lighthouse header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 6vw;
+    border-bottom: 1px solid #ffffff23;
+    font-size: 23px;
+    position: relative;
+    z-index: 2;
+}
+
+.lighthouse small,.lighthouse .label {
+    font: 11px system-ui;
+    text-transform: uppercase;
+    letter-spacing: .17em;
+}
+
+.lighthouse header small {
+    color: #e6c998;
+}
+
+.lighthouse main {
+    min-height: 80vh;
+}
+
+.lighthouse img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.lighthouse h1,.lighthouse h2,.lighthouse p,.lighthouse figure {
+    margin: 0;
+}
+
+.lighthouse h1,.lighthouse h2 {
+    font-weight: 400;
+    line-height: 1.04;
+    text-wrap: balance;
+}
+
+.lighthouse h1 {
+    font-size: clamp(40px,5vw,85px);
+    letter-spacing: -.04em;
+}
+
+.lighthouse .living p {
+    font: 16px/1.6 system-ui;
+    max-width: 54ch;
+    margin: 22px 0;
+    text-wrap: pretty;
+}
+
+.lighthouse .enter {
+    display: inline-block;
+    border-bottom: 1px solid;
+    padding: 8px 0;
+    font: 15px system-ui;
+}
+
+.lighthouse .living {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: calc(100svh - 120px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4vh 5vw 6vh;
+    background: #15171b;
+}
+
+.lighthouse .living>.vista,.lighthouse .living:before {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+}
+
+.lighthouse .living:before {
+    content: "";
+    z-index: -1;
+    background: linear-gradient(90deg,#080d16ba,#080d1622),linear-gradient(0deg,#06090ff0,transparent 75%);
+}
+
+.lighthouse .living .vista {
+    animation: lighthouse-reveal .54s ease-out;
+}
+
+@keyframes lighthouse-reveal {
+
+    from {
+        opacity: 0;
+        scale: 1.025;
+    }
+}
+
+.lighthouse .living small {
+    color: #ffe4b7;
+    letter-spacing: .2em;
+}
+
+.lighthouse .living h1 {
+    font-size: clamp(34px,4.4vw,76px);
+    margin: 12px 0;
+    max-width: 22ch;
+    text-shadow: 0 2px 16px #0009;
+}
+
+.lighthouse .living .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.lighthouse .living .arrows {
+    display: flex;
+    gap: 9px;
+}
+
+.lighthouse .arrows button {
+    background: #0c10197a;
+    border: 1px solid #fff9;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 23px;
+}
+
+.lighthouse .arrows button:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+.lighthouse .rack {
+    position: relative;
+    margin: 0 -2vw;
+}
+
+.lighthouse .rail,.lighthouse .rail button {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.lighthouse .rail.dragging,.lighthouse .rail.dragging button {
+    cursor: grabbing;
+    scroll-snap-type: none;
+}
+
+.lighthouse .rail img {
+    pointer-events: none;
+}
+
+.lighthouse .rail {
+    display: flex;
+    gap: 3vw;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+    padding: 42px 2vw 14px;
+    scroll-padding: 2vw;
+}
+
+.lighthouse .rail button {
+    padding: 0;
+    flex: 0 0 15.5vw;
+    scroll-snap-align: start;
+    aspect-ratio: .72;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    position: relative;
+    isolation: isolate;
+    transform: perspective(900px) rotateY(-9deg);
+    transition: transform .32s;
+    box-shadow: 4px 1px #e6d4b5,7px 2px #583c28,12px 6px 14px #0009;
+    border-radius: 5px 1px 1px 5px;
+}
+
+.lighthouse .rail button img,.lighthouse .rail button:before {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+}
+
+.lighthouse .rail button:before {
+    content: "";
+    z-index: -1;
+    background: linear-gradient(90deg,#000a,#fff4 3%,#0007 6%,transparent 9%),linear-gradient(#070a12d9, #090b1366 55%,transparent 76%,#0007);
+}
+
+.lighthouse .rail span {
+    font-size: clamp(17px,1.85vw,34px);
+    line-height: 1.1;
+    margin: 13% 9% 0 13%;
+    padding: 10% 0;
+    border-block: 1px solid #edd5a799;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    text-shadow: 0 1px 4px #000;
+}
+
+.lighthouse .rail button.active {
+    transform: translateY(-15px) perspective(900px) rotateY(0) scale(1.05);
+    box-shadow: 4px 1px #efdcb1,7px 2px #563923,0 15px 25px #000b;
+}
+
+.lighthouse .rack:after {
+    content: "";
+    display: block;
+    height: 13px;
+    background: linear-gradient(#e2bc89,#956340 24%,#52311e 40%,#815438 85%,#382013);
+    box-shadow: 0 12px 18px #000c;
+    border-radius: 2px;
+}
+
+.lighthouse .living .caption {
+    margin-top: 28px;
+    font: 14px system-ui;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: #f7e3bd;
+}
+
+.lighthouse .living:has(.rail) {
+    justify-content: flex-start;
+}
+
+.lighthouse .living .summary {
+    max-width: 86ch;
+    min-height: 3lh;
+    margin: 8px 0 0;
+    color: #f6f1e9;
+    font: 15px/1.5 system-ui;
+    text-shadow: 0 1px 4px #000;
+}
+
+.lighthouse .living .summary:empty {
+    visibility: hidden;
+}
+
+@media(min-width:851px) and (max-height:800px) {
+
+    .lighthouse .living:has(.rail) {
+        padding-block: 2vh;
+    }
+
+    .lighthouse .living .rail {
+        padding-top: 31px;
+    }
+
+    .lighthouse .living .caption {
+        margin-top: 18px;
+    }
+}
+
+.lighthouse .living .spread {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 7vw;
+    align-items: center;
+    margin-top: 6vh;
+    animation: lighthouse-arrive .4s;
+}
+
+.lighthouse .living .poems {
+    background: #090f19bd;
+    padding: 26px;
+    max-height: 56svh;
+    overflow: auto;
+    scrollbar-color: #ccae86 transparent;
+}
+
+.lighthouse .poems a {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 22px;
+    padding: 15px 0;
+    border-bottom: 1px solid #fff4;
+}
+
+.lighthouse .poems a:after {
+    content: '↗';
+    color: #edcf9c;
+}
+
+.lighthouse .poems a:hover,.lighthouse .living .enter:hover {
+    color: #ffe0a9;
+}
+
+@media(max-width:850px) {
+
+    .lighthouse .rail button {
+        flex-basis: 27vw;
+    }
+
+    .lighthouse .rail span {
+        font-size: 3vw;
+    }
+
+    .lighthouse .living .spread {
+        display: block;
+    }
+
+    .lighthouse .living .poems {
+        margin-top: 30px;
+    }
+
+    .lighthouse .living {
+        justify-content: flex-start;
+        padding-top: 6vh;
+    }
+}
+
+@media(max-width:540px) {
+
+    .lighthouse .rail button {
+        flex-basis: 42vw;
+    }
+
+    .lighthouse .rail {
+        gap: 5vw;
+    }
+
+    .lighthouse .rail span {
+        font-size: 4.6vw;
+    }
+
+    .lighthouse .living .caption {
+        font-size: 12px;
+    }
+
+    .lighthouse .living h1 {
+        font-size: 32px;
+    }
+
+    .lighthouse .arrows button {
+        width: 40px;
+        height: 40px;
+    }
+
+    .lighthouse .living .controls {
+        flex-wrap: wrap;
+    }
+}
+
+.lighthouse {
+    min-height: 100svh;
+    background: #101721;
+}
+
+.lighthouse:before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    background: linear-gradient(#080f1d63,#08101bc9),url(/assets/global_atmosphere.webp) center/cover;
+}
+
+.lighthouse header,.lighthouse main {
+    width: min(90%,1180px);
+    margin: auto;
+}
+
+.lighthouse header {
+    padding: 25px 0;
+    border: 0;
+    text-shadow: 0 1px 6px #111;
+    font-size: 26px;
+}
+
+.lighthouse nav {
+    display: flex;
+    gap: 26px;
+    font: 15px system-ui;
+}
+
+.lighthouse nav a {
+    padding: 7px 0;
+    border-bottom: 1px solid transparent;
+}
+
+.lighthouse nav a[aria-current],.lighthouse nav a:hover {
+    border-color: #ffdc9c;
+    color: #fff0d6;
+}
+
+.lighthouse main {
+    padding: clamp(38px,8vh,100px) 0 6vh;
+}
+
+.lighthouse .living {
+    border: 1px solid #ffffff47;
+    border-radius: 16px;
+    min-height: 0;
+    padding: 4vw;
+    box-shadow: 0 20px 60px #0004;
+}
+
+.lighthouse .living:has(.rail) {
+    padding: 2.3vw 4vw;
+}
+
+.lighthouse .living .arrows[hidden] {
+    display: none;
+}
+
+.lighthouse .rail {
+    gap: 2.4%;
+    padding-inline: 2%;
+    scroll-padding: 2%;
+}
+
+.lighthouse .rail button {
+    flex-basis: 18%;
+    min-width: 0;
+}
+
+.lighthouse .rail span {
+    font-size: clamp(16px,1.55vw,23px);
+}
+
+.lighthouse .living h1 {
+    font-size: clamp(36px,4vw,64px);
+}
+
+.lighthouse .living .summary {
+    margin-top: 6px;
+    max-width: 86ch;
+    min-height: 3lh;
+}
+
+.lighthouse .living:before {
+    background: linear-gradient(90deg,#070f1c80,#07122018),linear-gradient(0deg,#060b15fa,transparent 94%);
+}
+
+.lighthouse .living .caption {
+    margin-top: 24px;
+}
+
+.lighthouse .feature {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    min-height: clamp(320px,53vh,650px);
+}
+
+.lighthouse .feature h1 {
+    font-size: clamp(55px,7.2vw,108px);
+    margin: 20px 0;
+}
+
+.lighthouse .feature .enter {
+    margin-top: 18px;
+}
+
+.lighthouse .feature:before {
+    background: linear-gradient(0deg,#050910d9,transparent 90%),linear-gradient(90deg,#090e1b50,transparent);
+}
+
+.lighthouse .feature .arrows {
+    position: absolute;
+    bottom: 4vw;
+    right: 4vw;
+}
+
+.lighthouse .doors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin-top: 24px;
+}
+
+.lighthouse .doors a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 0;
+    border-block: 1px solid #fff5;
+    font-size: clamp(21px,2vw,32px);
+}
+
+.lighthouse .doors img {
+    width: 23%;
+    height: 72px;
+    border-radius: 3px;
+}
+
+.lighthouse .doors span {
+    margin-right: auto;
+}
+
+.lighthouse .doors b {
+    font-weight: 400;
+    color: #f4dcb5;
+}
+
+@keyframes lighthouse-arrive {
+
+    from {
+        opacity: .6;
+        transform: translateY(5px);
+    }
+}
+
+@media(max-width:850px) {
+
+    .lighthouse .rail button {
+        flex-basis: 31.6%;
+    }
+
+    .lighthouse .rail span {
+        font-size: 2.7vw;
+    }
+
+    .lighthouse .doors {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .lighthouse .doors a+a {
+        border-top: 0;
+    }
+}
+
+@media(max-width:620px) {
+
+    .lighthouse header {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .lighthouse main {
+        padding-top: 18px;
+    }
+
+    .lighthouse .living,.lighthouse .living:has(.rail) {
+        padding: 24px 5vw;
+    }
+
+    .lighthouse .rail button {
+        flex-basis: 46%;
+    }
+
+    .lighthouse .rail {
+        gap: 6%;
+    }
+
+    .lighthouse .rail span {
+        font-size: 4.4vw;
+    }
+
+    .lighthouse .feature {
+        padding-bottom: 76px;
+    }
+
+    .lighthouse .feature .arrows {
+        bottom: 16px;
+        left: 5vw;
+    }
+
+    .lighthouse .feature h1 {
+        font-size: 42px;
+    }
+
+    .lighthouse .living .summary {
+        font-size: 14px;
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    .lighthouse * {
+        animation: none!important;
+        transition: none!important;
+    }
+}
+
+.lighthouse .solo {
+    display: flex;
+    gap: 7vw;
+    align-items: center;
+    margin-top: 24px;
+}
+
+.lighthouse .binding {
+    position: relative;
+    display: block;
+    width: clamp(180px,20vw,285px);
+    aspect-ratio: .72;
+    flex: none;
+    transform: perspective(1000px) rotateY(-10deg);
+    box-shadow: 5px 1px #dfcaa4,8px 2px #503627,12px 16px 22px #0009;
+    transition: transform .35s;
+}
+
+.lighthouse .binding:is(:hover,:focus-visible) {
+    transform: translateY(-6px);
+}
+
+.lighthouse .binding span {
+    position: absolute;
+    inset: 12% 10% auto;
+    text-align: center;
+    font-size: clamp(22px,2.4vw,36px);
+    padding: 12% 0;
+    border-block: 1px solid #fff8;
+    text-shadow: 0 2px 6px #000;
+}
+
+.lighthouse .living:has(.solo):before {
+    background: linear-gradient(90deg,#060c1655,#060c16d9);
+}
+
+@media(max-width:700px) {
+
+    .lighthouse .solo {
+        flex-direction: column;
+    }
+
+    .lighthouse .binding {
+        width: 155px;
+    }
+}
+
+.lighthouse main:has(.reading) {
+    padding-top: 1vh;
+}
+
+.lighthouse .reading {
+    padding: 0;
+    border-radius: 16px;
+    isolation: isolate;
+    position: relative;
+    overflow: clip;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid #ffffff38;
+    animation: lighthouse-arrive .35s;
+}
+
+.lighthouse .reading .scenery {
+    margin: 0;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--paper);
+}
+
+.lighthouse .scenery img {
+    position: sticky;
+    top: 0;
+    height: 100lvh;
+    object-position: center;
+}
+
+.lighthouse .scenery:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--veil);
+}
+
+.lighthouse .reading .folio {
+    padding: clamp(24px,4vw,65px) 10%;
+    min-height: 75svh;
+}
+
+.lighthouse .reading h1 {
+    color: var(--heading);
+    margin: 24px 0 32px;
+    font-size: clamp(41px,5.6vw,85px);
+    line-height: 1.07;
+    max-width: 22ch;
+}
+
+.lighthouse .reading .line {
+    background: var(--accent);
+    width: 60px;
+    height: 2px;
+    margin: 0 0 34px;
+}
+
+.lighthouse .reading .crumb,.lighthouse .reading .turns,.lighthouse .reading .tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    font: 14px system-ui;
+}
+
+.lighthouse .reading .crumb {
+    border-bottom: 1px solid color-mix(in srgb,currentColor 27%,transparent);
+    padding: 16px 4%;
+    min-height: 68px;
+}
+
+.lighthouse .reading .turns {
+    border-top: 1px solid color-mix(in srgb,currentColor 27%,transparent);
+    padding: 24px 4%;
+}
+
+.lighthouse .reading a:hover,.lighthouse .reading button:hover,.lighthouse .reading summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+}
+
+.lighthouse .reading .verse {
+    font: clamp(19px,1.65vw,25px)/1.65 Georgia,serif;
+}
+
+.lighthouse .reading .prose p {
+    font: inherit;
+    max-width: none;
+    white-space: pre-wrap;
+    text-wrap: wrap;
+    overflow-wrap: anywhere;
+    margin: 0 0 1.35em;
+}
+
+.lighthouse .reading .prose img {
+    height: auto;
+}
+
+.lighthouse .prose a {
+    text-decoration: underline;
+}
+
+.lighthouse .reading .side {
+    position: absolute;
+    top: 42svh;
+    font: 32px Georgia;
+    padding: 16px;
+    opacity: .68;
+    transition: opacity .2s;
+}
+
+.lighthouse .reading .side:hover {
+    opacity: 1;
+    text-decoration: none;
+}
+
+.lighthouse .left {
+    left: 1%;
+}
+
+.lighthouse .right {
+    right: 1%;
+}
+
+.lighthouse .reading.room {
+    --paper: #f6efdf;
+    --ink: #352e27;
+    --heading: #2b221a;
+    --accent: #9e6335;
+}
+
+.lighthouse .room.night {
+    --paper: #121c29;
+    --ink: #e9e1d2;
+    --heading: #fff7e6;
+    --accent: #ebc895;
+}
+
+.lighthouse .room .folio {
+    max-width: 790px;
+    margin: auto;
+    padding-inline: clamp(20px,5vw,50px);
+}
+
+.lighthouse .room .prose {
+    font: var(--size,21px)/1.8 Georgia,serif;
+}
+
+.lighthouse .room h1 {
+    font-size: clamp(40px,4vw,66px);
+    margin-top: 15px;
+}
+
+.lighthouse .room details {
+    position: relative;
+}
+
+.lighthouse .room summary {
+    cursor: pointer;
+}
+
+.lighthouse .room .toc {
+    position: absolute;
+    right: 0;
+    top: 32px;
+    z-index: 2;
+    background: var(--paper);
+    padding: 16px;
+    width: min(275px,65vw);
+    box-shadow: 0 8px 32px #0003;
+    max-height: 45vh;
+    overflow: auto;
+}
+
+.lighthouse .room .toc a {
+    display: block;
+    padding: 10px;
+}
+
+.lighthouse .room .tools button {
+    padding: 8px 4px;
+}
+
+.lighthouse progress {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 4px;
+    z-index: 10;
+    appearance: none;
+    border: 0;
+    background: transparent;
+}
+
+.lighthouse progress::-webkit-progress-bar {
+    background: #0001;
+}
+
+.lighthouse progress::-webkit-progress-value {
+    background: #c69051;
+}
+
+.lighthouse footer {
+    text-align: center;
+    font: 12px system-ui;
+    letter-spacing: .08em;
+    margin: 25px 0;
+    color: #e0dfdd;
+}
+
+@media(max-width:700px) {
+
+    .lighthouse .reading .side {
+        display: none;
+    }
+
+    .lighthouse .reading .folio {
+        padding: 32px 6%;
+    }
+
+    .lighthouse .reading .crumb {
+        padding: 16px 6%;
+    }
+
+    .lighthouse .room .tools {
+        width: 100%;
+    }
+
+    .lighthouse .room .toc {
+        left: 0;
+        right: auto;
+    }
+
+    .lighthouse .reading .turns {
+        font-size: 13px;
+    }
+
+    .lighthouse .reading .turns a {
+        max-width: 46%;
+    }
+
+    .lighthouse main:has(.reading) {
+        width: 96%;
+    }
+}
+
+.lighthouse {
+    isolation: isolate;
+}
+
+.lighthouse header nav {
+    align-items: center;
+    gap: clamp(12px,3vw,26px);
+}
+
+.lighthouse header details {
+    position: relative;
+}
+
+.lighthouse header summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 8px;
+}
+
+.lighthouse header summary::-webkit-details-marker {
+    display: none;
+}
+
+.lighthouse header details div {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    display: grid;
+    min-width: 155px;
+    padding: 12px 20px;
+    background: #101721;
+    border-radius: 10px;
+    border: 1px solid #ffffff47;
+}
+
+.lighthouse header details a {
+    text-decoration: none;
+}
+
+.lighthouse .living h1,.lighthouse .reading h1 {
+    font-family: Georgia,serif;
+    overflow-wrap: anywhere;
+}
+
+.lighthouse .gallery-skip-link {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 50;
+    transform: translateY(-200%);
+    background: #fcf7ec;
+    color: #101721;
+    padding: 12px 16px;
+    border-radius: 8px;
+}
+
+.lighthouse .gallery-skip-link:focus {
+    transform: none;
+}
+
+.lighthouse footer {
+    margin-bottom: 0;
+}
+
+.reader-access {
+    min-height: 100svh;
+    background: #101721 url(/assets/global_atmosphere.webp) center/cover;
+    color: #fcf7ec;
+}
