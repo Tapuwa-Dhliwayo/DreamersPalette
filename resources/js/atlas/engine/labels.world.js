@@ -161,6 +161,9 @@
           base[field] = spec[field];
         }
       });
+      if (A9.rules.geography && (realm !== "surface" || A9.rules.geography.territories.some(t => t.id === spec.entity))) {
+        base.offsets = [...(base.offsets || [[0, 0]]), ...alternatives];
+      }
       if (spec.at.type === "positions") {
         positionLabels(def, spec, base, world, api);
         return;
@@ -666,7 +669,38 @@
     });
   }
 
+  const alternatives = [20, 40, 60, 80].flatMap(d => [[0, -d], [0, d], [-d, 0], [d, 0]]);
+
+  function geographyLabels(world, api) {
+    const { networks } = A9.rules.geography;
+    function caption(key, realm, [x, y], text, pri = 45) {
+      api.add({ id: key + "-" + x + "-" + y, key, realm, x, y, text, pri,
+        cls: "lbl-feature", size: 11, offsets: [[0, 0], ...alternatives] });
+    }
+    for (const {id, realm, nodes} of networks) {
+      if (realm === "sky" && nodes[id]) caption(id, realm, nodes[id], A9.rules.entities[id].name, 80);
+    }
+    for (const def of A9.anchors.landmasses) {
+      const {id, realm, anchor, footprints, chartReference} = def;
+      if (footprints && !networks.some(n => n.id === id)) {
+        for (const part of footprints.slice(1)) {
+          if (!part.city && part.host) caption(id, realm, part.at, A9.rules.entities[id].name, 65);
+        }
+      }
+      if (footprints && (def.depth || def.uncharted)) {
+        caption(id, realm, [anchor.x, anchor.y + anchor.r * .7],
+          [def.depth, def.uncharted ? "uncharted" : ""].filter(Boolean).join(" · "));
+      }
+      if (chartReference) caption(id, realm, [chartReference[0], chartReference[1] + anchor.r + 35], "Mobile · chart position");
+    }
+    for (const site of world.sites) {
+      const kind = site.kind === "embedded" ? "cavern" : "submerged";
+      caption(site.id, site.realm, site.at, A9.rules.entities[site.id].name + " · " + kind, 65);
+    }
+  }
+
   A9.worldLabels = function (world, api) {
+    if (A9.rules.geography) geographyLabels(world, api);
     A9.anchors.landmasses.forEach((def) => {
       landmassLabels(def, world, api);
       landmassSymbols(def, world, api);

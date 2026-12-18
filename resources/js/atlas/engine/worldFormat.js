@@ -16,6 +16,7 @@
     "supercontinent",
     "continent",
     "island",
+    "cavern",
     "fragments",
     "polar-band",
     "seam-continent",

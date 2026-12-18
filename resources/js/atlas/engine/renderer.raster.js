@@ -244,6 +244,8 @@
     const SL = opts.L;
     let t0 = performance.now();
     const ink = pal.ink;
+    const substrate = opts.realm === "underground" && A9.rules.geography;
+    const seas = substrate ? A9.anchors.inRealm("underground").flatMap(def => def.inlandSeas || []) : [];
     // a 1-px water pixel squeezed between land on both sides
     const hair = (n, ni, nj) =>
       (ni > 0 && ni < w - 1 && F[n - 1] > 0 && F[n + 1] > 0) ||
@@ -365,6 +367,16 @@
             W8[o + 1] = g;
             W8[o + 2] = bl;
             W8[o + 3] = 255 * a;
+            continue;
+          }
+          if (substrate) {
+            const sea = seas.some(s => Math.hypot((x-s.at[0])/s.rx, (y-s.at[1])/s.ry) < 1.18);
+            const strata = terrainTexture.fbm(x / 110, y / 51, 3);
+            const bands = Math.sin(y/6 + 11 * strata) * 2.8 + strata * 12 + 16 * Math.exp(-d / 9);
+            W8[o] = sea ? 15 : 35 + bands;
+            W8[o+1] = sea ? 62 + bands : 29 + bands;
+            W8[o+2] = sea ? 77 + bands : 44 + bands;
+            W8[o+3] = 255;
             continue;
           }
           const t = 1 - Math.exp(-d / 120);
@@ -773,6 +785,7 @@
     }
     const palette = A9.world.kind === "multi-realm" ? paletteOf(realm) : realm;
     const out = await raster.shade(grid, {
+      realm,
       palette: palette,
       depthW: depthW,
       hyd: R.hyd,

@@ -124,8 +124,12 @@
     }
     grid = generator.applyTerrainEdits(grid, ctx, state.edits && state.edits[realm]);
     const hyd = generator.hydrology(grid, ctx);
+    const territory = realm === "surface" ? A9.geography.allocate(grid, lms, hyd) : null;
+    if (territory) {
+      grid = generator.applyTerrainEdits(grid, ctx, state.edits?.[realm]?.filter(s => s.mode === "biome"));
+    }
     const stats = generator.stats(grid, ctx);
-    return { realm: realm, ctx: ctx, landmasses: lms, grid: grid, hyd: hyd, stats: stats };
+    return { realm: realm, ctx: ctx, landmasses: lms, grid: grid, hyd: hyd, stats: stats, territory };
   };
 
   // land mask → distance (px) for water depth; islands of the realm count at their home positions
@@ -625,6 +629,7 @@
       A9.realms.mediumId(),
     );
     world.features = generator.features(state, world);
+    if (A9.rules.geography) A9.geography.placeFeatures(world);
   }
 
   generator.buildWorld = async function (state, onProgress, cancelled) {

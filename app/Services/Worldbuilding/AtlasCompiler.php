@@ -8,6 +8,7 @@ use App\Models\WorldCalendar;
 use App\Models\WorldGeographyRecord;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Turns a world's stored geography (what extraction read from its records) into the atlas
@@ -58,6 +59,8 @@ class AtlasCompiler
 
     private array $landmasses = [];
 
+    private array $geography = [];
+
     private array $entities = [];
 
     private array $checks = [];
@@ -99,7 +102,7 @@ class AtlasCompiler
 
     private const CLIMATES = ['arid', 'cold', 'polar', 'temperate', 'tropical', 'wet'];
 
-    public function compile(World $world, string $seed, ?Collection $readings = null): array
+    public function compile(World $world, string $seed, ?Collection $readings = null, ?array $baseline = null): array
     {
         $extraction = app(GeographyExtraction::class);
         $readings ??= $extraction->currentReadings($world);
@@ -116,28 +119,40 @@ class AtlasCompiler
             return ['definition' => null, 'report' => $this->finishedReport(), 'source' => $source];
         }
         $this->layOutTopLevel($tops);
+        if ($baseline !== null) {
+            $this->restorePositions($tops, $baseline['land']);
+        }
         foreach ($tops as $id) {
             $this->addLandmass($id);
         }
-        $this->addContinentalRegions($tops);
+        $this->addContinentalRegions($tops, $baseline['land'] ?? []);
         $this->addGroups();
         // open water first, so what lies in it can be set by it
-        $this->addOpenWater(openOnly: true);
+        $this->addOpenWater(openOnly: true, approved: $baseline['land'] ?? []);
         // surface interiors first, so a sky or underground place can sit over a region or a settlement
         $this->addInterior();
         $this->addLayerLandmasses(final: false);
         $this->addInterior();
         $this->addLayerLandmasses(final: true);
         $this->addInterior();
-        $this->addSettlementChecks();
         $this->addOpenWater();
+        $this->resolveEnvironments();
+        $this->addSettlementChecks();
         $this->addLevelChecks();
         $this->addSkySpacingCheck();
         $this->addTopLevelChecks($tops);
+        if ($baseline !== null) {
+            $this->preserveCoasts($baseline['land']);
+        }
         $this->reportUndrawn();
         $this->addUndrawnChecks();
 
-        return ['definition' => $this->definition($world, $seed), 'report' => $this->finishedReport(), 'source' => $source];
+        $definition = $this->definition($world, $seed);
+        if ($baseline !== null) {
+            $definition['rules']['baseline'] = ['revision' => $baseline['revision'], 'hash' => $baseline['hash']];
+        }
+
+        return ['definition' => $definition, 'report' => $this->finishedReport(), 'source' => $source];
     }
 
     /** Size, districts and the side facing open water for each settlement kind on a city map. */
@@ -218,7 +233,7 @@ class AtlasCompiler
 
         // the side is often only in the words: "it occupies the southern shoreline of the sea"
         foreach ($this->waterFactsOf($settlement, $water) as $fact) {
-            if (preg_match('/\b(northeast|northwest|southeast|southwest|north|south|east|west)(?:ern)?\s+(?:shore|shoreline|coast)/i', $fact['quote'] ?? '', $match)) {
+            if (($this->places[$settlement]['legacy'] ?? false) && preg_match('/\b(northeast|northwest|southeast|southwest|north|south|east|west)(?:ern)?\s+(?:shore|shoreline|coast)/i', $fact['quote'] ?? '', $match)) {
                 return self::OPPOSITE[strtolower($match[1])];
             }
         }
@@ -316,6 +331,7 @@ class AtlasCompiler
         $this->places = $this->facts = $this->parent = $this->at = $this->landmasses = $this->entities = $this->checks = $this->entryNames = [];
         $this->report = ['drawn' => [], 'proposed' => [], 'not_drawn' => [], 'issues' => [], 'unsupported' => [], 'checks' => 0];
         $this->bridges = $this->groupParts = $this->groupOf = $this->sizeProposed = $this->overLevel = $this->levelOver = $this->equatorial = [];
+        $this->geography = ['version' => 1, 'territories' => [], 'networks' => [], 'features' => []];
         $this->byType = null;
     }
 
@@ -328,8 +344,13 @@ class AtlasCompiler
         foreach ($readings as $reading) {
             /** @var WorldGeographyRecord $reading */
             foreach ($reading->extraction['places'] ?? [] as $place) {
+                if ($place['nature'] === 'cosmological' && in_array($place['kind'], self::LAND, true)) {
+                    $this->report['unsupported'][] = ($names[$place['entry']] ?? $place['entry']).' is cosmological and cannot be placed as terrestrial land.';
+
+                    continue;
+                }
                 if ($names->has($place['entry'])) {
-                    $this->places[$place['entry']] = [...$place, 'name' => $names[$place['entry']], 'record' => $reading->record_key];
+                    $this->places[$place['entry']] = [...$place, 'legacy' => $reading->contract !== 'v6', 'name' => $names[$place['entry']], 'record' => $reading->record_key];
                 }
             }
             foreach ($reading->extraction['facts'] ?? [] as $fact) {
@@ -349,6 +370,16 @@ class AtlasCompiler
             }
         }
         ksort($this->places);
+        // A political place containing a separate capital describes its jurisdiction.
+        foreach ($this->factsOf('inside') as $fact) {
+            $host = $fact['object'];
+            $place = $this->places[$host] ?? null;
+            if (($place['kind'] ?? null) === 'settlement' && $place['nature'] === 'political'
+                && empty($place['settlement']) && $host !== $fact['subject']
+                && ($this->places[$fact['subject']]['settlement'] ?? null) === 'capital') {
+                $this->places[$host]['kind'] = 'territory';
+            }
+        }
         $this->readLandDirectionsFromQuotes();
         $this->readEquatorFromQuotes();
         $this->facts = collect($this->facts)->sortBy(fn (array $fact): string => implode('|', [$fact['type'], $fact['subject'], $fact['object'], $fact['second_object'], $fact['value'], $fact['number'], $fact['record']]))->values()->all();
@@ -361,6 +392,9 @@ class AtlasCompiler
         return match ($fact['type']) {
             'terrain' => $value === 'coast' || (is_string($value) && $this->biomeOfTerrain($value) !== null),
             'climate' => in_array($value, self::CLIMATES, true),
+            'size' => isset(self::SIZE_RADIUS[$value]),
+            'direction_in', 'direction_from' => isset(self::DIRECTIONS[$value]),
+            'connection' => in_array($value, ['land_bridge', 'road', 'river', 'sea_route', 'entrance', 'underground_passage', 'realm_crossing', 'sky_route'], true),
             default => true,
         };
     }
@@ -378,7 +412,7 @@ class AtlasCompiler
             // phrase (such as a coast inside the place) or relative to a named parent is not.
             $pattern = '/^'.$name.'\s+is\s+(?:a|an|the)\s+(?:(?:tiny|small|medium|large|vast|detached|isolated|remote)[,\s]+)*'
                 .'((?:north|south)(?:east|west)?|east|west)ern\s+(?:frontier\s+)?'.$kind.'(?=$|[.!?]|\s+(?:beyond|across)\b)/iu';
-            if (! preg_match($pattern, $place['quote'], $match)) {
+            if (! $place['legacy'] || ! preg_match($pattern, $place['quote'], $match)) {
                 continue;
             }
             $this->facts[] = [
@@ -398,7 +432,7 @@ class AtlasCompiler
             }
             // only the opening sentence is the place's own declaration; "south of the equator" is not "on" it
             $pattern = '/^'.preg_quote($place['name'], '/').'\b[^.!?]*?(?:\b(?:on|at|astride|along|straddling)\s+the\s+equator\b|\bequatorial\b)/iu';
-            if (! preg_match($pattern, $place['quote'], $match)) {
+            if (! $place['legacy'] || ! preg_match($pattern, $place['quote'], $match)) {
                 continue;
             }
             $this->facts[] = [
@@ -445,6 +479,10 @@ class AtlasCompiler
             foreach ($ids as $a) {
                 foreach ($ids as $b) {
                     // a place can lie in a region of the surface and under a continent: different levels do not compete
+                    if ($this->places[$subject]['layer'] === 'undersea' && in_array($this->places[$a]['kind'] ?? null, self::WATER, true)
+                        && in_array($this->places[$b]['kind'] ?? null, self::WATER, true)) {
+                        continue;
+                    }
                     if ($a < $b && $this->levelOfEntry($a) === $this->levelOfEntry($b)
                         && ! $this->holds($containers, $a, $b) && ! $this->holds($containers, $b, $a)) {
                         $conflicted = [...$conflicted, ...$parents[$a], ...$parents[$b]];
@@ -535,7 +573,7 @@ class AtlasCompiler
         return match ($this->places[$id]['layer'] ?? null) {
             null => 'surface',
             'sky' => 'sky',
-            'underground', 'undersea' => 'underground',
+            'underground' => 'underground', 'undersea' => 'undersea',
             'other_plane' => 'other_plane',
         };
     }
@@ -587,7 +625,7 @@ class AtlasCompiler
     {
         $pattern = '/^'.preg_quote($this->places[$id]['name'], '/').'\s+is\s+(?:an?|the)\s+(?:[\w,-]+\s+){0,3}supercontinent\b/iu';
 
-        return preg_match($pattern, $this->places[$id]['quote']) === 1;
+        return $this->places[$id]['legacy'] && preg_match($pattern, $this->places[$id]['quote']) === 1;
     }
 
     private function within(array $candidates, int $inner, int $outer, array $seen = []): bool
@@ -682,7 +720,7 @@ class AtlasCompiler
         return match ($this->places[$id]['layer']) {
             null => 'surface',
             'sky' => 'sky',
-            'underground', 'undersea' => 'underground',
+            'underground' => 'underground', 'undersea' => 'undersea',
             'other_plane' => 'other_plane',
         };
     }
@@ -724,6 +762,21 @@ class AtlasCompiler
             $this->at[$unit] = ['x' => round($placed[$unit][0], 1), 'y' => round($placed[$unit][1], 1), 'r' => round($nominal, 1), 'stated' => $stated[$unit]];
             if ($isGroup) {
                 $this->placeParts($unit);
+            }
+        }
+        // Preserve the referenced constituent when a neighbour is positioned relative to a group.
+        foreach ($this->factsOf('direction_from') as $fact) {
+            $subject = $fact['subject'];
+            $part = $fact['object'];
+            if (! isset($unitOf[$subject], $this->groupOf[$part], $this->at[$part]) || $this->isPortion($subject)) {
+                continue;
+            }
+            [$dx, $dy] = self::DIRECTIONS[$fact['value']];
+            if ($dx === 0) {
+                $this->at[$subject]['x'] = $this->at[$part]['x'];
+            }
+            if ($dy === 0) {
+                $this->at[$subject]['y'] = $this->at[$part]['y'];
             }
         }
         $this->bridges = collect($this->factsOf('connection'))->where('value', 'land_bridge')
@@ -811,7 +864,7 @@ class AtlasCompiler
      */
     private function unitRadii(array $units, array $unitOf): array
     {
-        $contentOf = collect($units)->filter(fn (int $unit): bool => $this->isContinentLike($unit) && $this->factValue($unit, 'size') === null)
+        $contentOf = collect($units)->filter(fn (int $unit): bool => $this->isContinentLike($unit) && $this->factValue($unit, 'size') === null && ! $this->isGroup($unit) && $this->places[$unit]['kind'] !== 'supercontinent' && ! collect($this->factsOf('larger_than'))->contains(fn ($f) => in_array($unit, [$f['subject'], $f['object']], true)))
             ->mapWithKeys(fn (int $unit): array => [$unit => $this->placesOn($unit)])->all();
         $mean = $contentOf === [] ? 1 : max(1, array_sum($contentOf) / count($contentOf));
         $radius = [];
@@ -1177,8 +1230,9 @@ class AtlasCompiler
         $minY = min(array_map(fn ($id) => $placed[$id][1] - $radius[$id] * 0.9, array_keys($placed)));
         $maxY = max(array_map(fn ($id) => $placed[$id][1] + $radius[$id] * 0.9, array_keys($placed)));
         $scale = min(1.0, (self::W - 2 * self::MARGIN) / max(1, $maxX - $minX), (self::H - 2 * self::MARGIN) / max(1, $maxY - $minY));
-        $cx = ($minX + $maxX) / 2;
-        $cy = ($minY + $maxY) / 2;
+        // When there is spare space, keep stated world directions instead of recentring the group.
+        $cx = max($maxX - (self::W / 2 - self::MARGIN) / $scale, min(self::W / 2, $minX + (self::W / 2 - self::MARGIN) / $scale));
+        $cy = max($maxY - (self::H / 2 - self::MARGIN) / $scale, min(self::H / 2, $minY + (self::H / 2 - self::MARGIN) / $scale));
         foreach ($placed as $id => [$x, $y]) {
             $placed[$id] = [self::W / 2 + ($x - $cx) * $scale, self::H / 2 + ($y - $cy) * $scale];
             $radius[$id] *= $scale;
@@ -1188,6 +1242,45 @@ class AtlasCompiler
     }
 
     // ---------------------------------------------------------------- landmass definitions
+
+    private function restorePositions(array $tops, array $land): void
+    {
+        $ids = array_map($this->slug(...), $tops);
+        if (array_diff(array_keys($land), $ids) || array_diff($ids, array_keys($land))) {
+            throw ValidationException::withMessages(['conflict' => 'The set of surface landmasses changed. Review the readings or regenerate coastlines.']);
+        }
+        foreach ($tops as $id) {
+            $def = $land[$this->slug($id)];
+            $anchor = $def['anchor'] ?? [];
+            $points = collect($def['members'] ?? [])->pluck('layout.at')->filter();
+            $x = $anchor['x'] ?? $points->avg(0);
+            $y = $anchor['y'] ?? $points->avg(1);
+            $radius = isset($anchor['bounds'])
+                ? round(max($x - $anchor['bounds'][0], $anchor['bounds'][2] - $x) / 1.45, 1)
+                : ($this->at[$id]['r']);
+            $this->at[$id] = ['x' => $x, 'y' => $y, 'r' => $radius, 'stated' => true];
+            unset($this->sizeProposed[$id]);
+        }
+    }
+
+    private function preserveCoasts(array $land): void
+    {
+        foreach ($land as $id => $approved) {
+            $current = $this->landmasses[$id];
+            if ($current['role'] !== $approved['role'] || array_column($current['inlandSeas'] ?? [], 'id') !== array_column($approved['inlandSeas'] ?? [], 'id')) {
+                throw ValidationException::withMessages(['conflict' => $this->entities[$id]['name'].' has changed land or inland water. Review this conflict before regenerating coastlines.']);
+            }
+            foreach (['anchor', 'shape', 'core', 'bridges', 'terrainRegions', 'inlandSeas', 'members', 'behaviour', 'fallback'] as $key) {
+                unset($current[$key]);
+                if (isset($approved[$key])) {
+                    $current[$key] = $approved[$key];
+                }
+            }
+            $this->landmasses[$id] = $current;
+        }
+        // Resolve equal field strengths in the same order as the approved grid.
+        $this->landmasses = array_replace($land, $this->landmasses);
+    }
 
     private function addLandmass(int $id): void
     {
@@ -1236,35 +1329,53 @@ class AtlasCompiler
     }
 
     /** A large geographic division shapes its parent's land while keeping its own containment and identity. */
-    private function addContinentalRegions(array $tops): void
+    private function addContinentalRegions(array $tops, array $approved): void
     {
         foreach ($tops as $host) {
             $hostSlug = $this->slug($host);
             if ($this->landmasses[$hostSlug]['role'] !== 'continent') {
                 continue;
             }
+            $extensions = [];
+            $old = $approved[$hostSlug] ?? [];
+            foreach ($old['terrainRegions'] ?? [] as $extension) {
+                [$ox, $oy] = $extension['offset'];
+                $label = collect($old['labels'])->first(fn ($label) => abs($label['at']['x'] - $old['anchor']['x'] - $ox) < 0.1 &&
+                    abs($label['at']['y'] - $old['anchor']['y'] - $oy) < 0.1);
+                if ($label) {
+                    $extensions[$label['entity']] = $extension;
+                }
+            }
             $regions = $this->children($host, fn (int $child): bool => $this->layerOf($child) === 'surface'
                 && $this->places[$child]['kind'] === 'region'
-                && preg_match('/\b(?:geographic(?:al)?|continental) region\b/iu', $this->places[$child]['quote']) === 1
+                && (isset($extensions[$this->slug($child)]) || $this->hasGeography($child, 'continental_extension', 'polar_extension') || ($this->places[$child]['legacy'] && preg_match('/\b(?:geographic(?:al)?|continental) region\b/iu', $this->places[$child]['quote']) === 1))
                 && in_array($this->statedSide($child, $host), ['north', 'south', 'east', 'west'], true));
             foreach ($regions as $region) {
-                $this->addContinentalRegion($region, $host, $hostSlug);
+                $this->addContinentalRegion($region, $host, $hostSlug, $extensions[$this->slug($region)] ?? null);
             }
         }
     }
 
-    private function addContinentalRegion(int $id, int $host, string $hostSlug): void
+    private function addContinentalRegion(int $id, int $host, string $hostSlug, ?array $extension): void
     {
         $side = $this->statedSide($id, $host);
         [$dx, $dy] = self::DIRECTIONS[$side];
         $parent = $this->at[$host];
         $radius = max(100.0, $parent['r'] * 0.69);
-        $farNorth = $side === 'north' && preg_match('/\b(?:far northern|polar|arctic)\b/iu', $this->places[$id]['quote']) === 1;
+        $farNorth = $side === 'north' && ($this->hasGeography($id, 'polar_extension') || ($this->places[$id]['legacy'] && preg_match('/\b(?:far northern|polar|arctic)\b/iu', $this->places[$id]['quote']) === 1));
         $reach = $farNorth ? $parent['y'] - 154 : ($dy !== 0 ? $parent['r'] + $radius * 0.8 : $parent['r'] * 0.7 + $radius * 0.65);
         $x = round(max($radius + 18, min(self::W - $radius - 18, $parent['x'] + $dx * $reach)), 1);
         $y = round(max($radius + 18, min(self::H - $radius - 18, $parent['y'] + $dy * $reach)), 1);
         $rx = round($radius * ($dy !== 0 ? 1.3 : 0.95), 1);
         $ry = round($radius * ($farNorth ? 0.65 : 0.9), 1);
+        if ($extension !== null) {
+            $x = $parent['x'] + $extension['offset'][0];
+            $y = $parent['y'] + $extension['offset'][1];
+            $rx = $extension['rx'];
+            $ry = $extension['ry'];
+            $radius = $extension['neck'] / 0.45;
+            $farNorth = $side === 'north' && $ry < $radius * 0.75;
+        }
         $this->at[$id] = ['x' => $x, 'y' => $y, 'r' => $radius, 'rx' => $rx, 'ry' => $ry, 'stated' => true];
         $def = &$this->landmasses[$hostSlug];
         $def['terrainRegions'][] = ['offset' => [$x - $parent['x'], $y - $parent['y']], 'rx' => $rx, 'ry' => $ry, 'neck' => round($radius * 0.45, 1)];
@@ -1410,11 +1521,20 @@ class AtlasCompiler
             if (! $final && $this->awaitsLevelTarget($id)) {
                 continue;
             }
+            if ($this->isSkyCorridor($id) || $this->places[$id]['layer'] === 'undersea' || $this->embeddedHost($id) !== null) {
+                continue;
+            }
             $over = $this->overTarget($id);
             $sharers = $over !== null ? ($sharing[$layer.'|'.$over] ?? 1) : 1;
             $r = $over !== null ? max(18.0, max(24.0, min(70.0, ($this->at[$over]['r'] ?? 80) * 0.45)) / sqrt($sharers)) : 40.0;
             // what holds settlements or other places needs room for them
             $r = $this->children($id) !== [] ? max($r, 40.0) : $r;
+            if ($layer === 'underground' && $this->places[$id]['kind'] !== 'settlement') {
+                $r = match ($this->factValue($id, 'size')) {
+                    'tiny' => 26.0, 'small' => 52.0, 'large' => 144.0, 'vast' => 180.0,
+                    default => max(60.0, min(142.0, ($this->at[$over]['r'] ?? 150) * 0.8)),
+                };
+            }
             $skyRadius = $this->skyFootprint($id);
             $r = $skyRadius ?? $r;
             // Nothing says what it lies over: a stable open spot on its own level, marked proposed.
@@ -1442,6 +1562,192 @@ class AtlasCompiler
         }
     }
 
+    private function isSkyCorridor(int $id): bool
+    {
+        return $this->layerOf($id) === 'sky' && ($this->hasGeography($id, 'corridor', 'network')
+            || ($this->places[$id]['kind'] === 'sky_area' && collect($this->factsOf('connection'))
+                ->filter(fn ($f) => $f['value'] === 'sky_route' && in_array($id, [$f['subject'], $f['object']], true))
+                ->map(fn ($f) => $f['subject'] === $id ? $f['object'] : $f['subject'])->unique()->count() >= 2));
+    }
+
+    private function embeddedHost(int $id): ?int
+    {
+        $host = collect($this->factsOf('embedded_in'))->firstWhere('subject', $id)['object'] ?? $this->parent[$id] ?? null;
+
+        return $host && isset($this->places[$host]) && $this->layerOf($id) === 'underground' && $this->layerOf($host) === 'sky' ? $host : null;
+    }
+
+    private function resolveEnvironments(): void
+    {
+        foreach ($this->places as $id => $place) {
+            $slug = $this->slug($id);
+            $host = $this->embeddedHost($id);
+            $submerged = $place['layer'] === 'undersea' || $this->hasGeography($id, 'submerged');
+            if ($submerged) {
+                $waters = collect([...$this->factsOf('inside'), ...$this->factsOf('below')])
+                    ->where('subject', $id)->pluck('object')->unique()->filter(fn ($water) => isset($this->at[$water])
+                        && in_array($this->places[$water]['kind'], self::WATER, true));
+                foreach ($waters as $water) {
+                    $this->geography['features'][] = ['id' => $slug, 'realm' => 'surface', 'host' => $this->slug($water),
+                        'kind' => 'submerged', 'at' => $this->coordinates($water),
+                        'bearing' => self::DIRECTIONS[$this->statedSide($id, $water) ?? 'centre']];
+                }
+                if ($waters->isNotEmpty()) {
+                    $this->at[$id] = $this->at[$waters->first()];
+                    $this->entity($id, 'surface');
+                }
+
+                continue;
+            }
+            if ($host !== null) {
+                if (! isset($this->at[$host])) {
+                    continue;
+                }
+                $realm = 'sky';
+                $this->at[$id] = $this->at[$host];
+                $this->geography['features'][] = ['id' => $slug, 'realm' => $realm, 'host' => $this->slug($host),
+                    'kind' => 'embedded', 'at' => $this->coordinates($host),
+                    'bearing' => self::DIRECTIONS[$this->statedSide($id, $host) ?? 'centre']];
+                $this->entity($id, $realm);
+
+                continue;
+            }
+            if ($this->isSkyCorridor($id)) {
+                $ends = collect($this->factsOf('connection'))->where('value', 'sky_route')
+                    ->filter(fn ($f) => in_array($id, [$f['subject'], $f['object'], $f['second_object']], true))
+                    ->flatMap(fn ($f) => [$f['subject'], $f['object']])->unique()->reject(fn ($end) => $end === $id || ! isset($this->at[$end]));
+                if ($ends->isNotEmpty()) {
+                    $this->at[$id] = ['x' => $ends->avg(fn ($end) => $this->at[$end]['x']), 'y' => $ends->avg(fn ($end) => $this->at[$end]['y']), 'r' => 0, 'stated' => true];
+                    $this->entity($id, 'sky');
+                }
+
+                continue;
+            }
+            if (! isset($this->landmasses[$slug])) {
+                continue;
+            }
+            $def = &$this->landmasses[$slug];
+            if ($def['realm'] === 'underground') {
+                $def['role'] = 'cavern';
+                $def['depth'] = collect(['abyssal', 'deep', 'shallow'])->first(fn ($trait) => $this->hasGeography($id, $trait));
+                $def['uncharted'] = $this->hasGeography($id, 'uncharted');
+                $def['footprints'] = $this->cavernFootprints($id, $def);
+            }
+            if ($def['realm'] === 'sky' && $this->hasGeography($id, 'mobile')) {
+                $def['chartReference'] = $this->coordinates($id);
+                $this->entities[$slug]['proposedNote'] = 'Mobile formation shown at its chart reference. No travel schedule is implied.';
+            }
+            unset($def);
+        }
+        $this->compileNetworks();
+        foreach ($this->landmasses as $slug => &$def) {
+            if ($def['realm'] !== 'underground') {
+                continue;
+            }
+            foreach ($this->geography['networks'] as $network) {
+                if ($network['id'] !== $slug || $network['realm'] !== 'underground') {
+                    continue;
+                }
+                foreach ($network['nodes'] as $host => $at) {
+                    if (! collect($def['footprints'])->contains('host', $host)) {
+                        $def['footprints'][] = ['at' => $at, 'host' => $host, 'r' => $def['anchor']['r'] * 0.65];
+                    }
+                }
+            }
+        }
+        unset($def);
+    }
+
+    private function coordinates(int $id): array
+    {
+        return [$this->at[$id]['x'], $this->at[$id]['y']];
+    }
+
+    private function cavernFootprints(int $id, array $def): array
+    {
+        $hosts = collect($this->factsOf('below'))->where('subject', $id)->pluck('object')->unique()
+            ->filter(fn ($target) => isset($this->at[$target]) && $this->layerOf($target) === 'surface');
+        $parts = [];
+        if ($hosts->count() > 1) {
+            foreach ($hosts as $host) {
+                $parts[] = ['host' => $this->slug($host), 'at' => $this->coordinates($host), 'r' => max(28, $this->at[$host]['r'] * 0.8)];
+            }
+        } else {
+            $parts[] = ['at' => $this->coordinates($id), 'r' => $def['anchor']['r']];
+        }
+        foreach ($def['settlements'] ?? [] as $town) {
+            if (array_is_list($town['at'])) {
+                $parts[] = ['at' => $town['at'], 'r' => max(24, $def['anchor']['r'] * 0.36), 'city' => $town['id']];
+            }
+        }
+
+        return $parts;
+    }
+
+    /** Endpoint positions are projections. Never turn a passage beneath two continents into a surface road. */
+    private function compileNetworks(): void
+    {
+        $networks = [];
+        foreach ($this->factsOf('connection') as $fact) {
+            $realm = match ($fact['value']) {
+                'sky_route' => 'sky', 'underground_passage' => 'underground', default => null,
+            };
+            if ($realm === null) {
+                continue;
+            }
+            [$a, $b] = [$fact['subject'], $fact['object']];
+            $record = str_starts_with($fact['record'], 'entry:') ? (int) substr($fact['record'], 6) : null;
+            $owner = $fact['second_object'];
+            if ($owner === null && $realm === 'sky') {
+                $owner = collect([$a, $b])->first(fn ($end) => isset($this->places[$end]) && $this->isSkyCorridor($end));
+            }
+            if ($owner === null && $realm === 'underground') {
+                $owner = collect([$a, $b])->first(fn ($end) => $this->hasGeography($end, 'network') ||
+                    collect($this->factsOf('connection'))->contains(fn ($f) => $f['value'] === 'underground_passage' && $f['record'] === 'entry:'.$end && ! in_array($end, [$f['subject'], $f['object']], true)));
+            }
+            if ($owner === null && isset($this->places[$record]) && $this->layerOf($record) === $realm && ! in_array($record, [$a, $b], true)) {
+                $owner = $record;
+            }
+            $key = $owner ? $this->slug($owner) : $realm.'-'.$a.'-'.$b;
+            $network = &$networks[$realm.'-'.$key];
+            $network ??= ['id' => $key, 'realm' => $realm, 'nodes' => [], 'edges' => [], 'schematic' => true];
+            foreach ([$a, $b] as $end) {
+                if (isset($this->at[$end])) {
+                    $network['nodes'][$this->slug($end)] = $this->coordinates($end);
+                }
+            }
+            $network['edges'][$a.'-'.$b] = [$this->slug($a), $this->slug($b)];
+            unset($network);
+        }
+        foreach ($networks as $network) {
+            $owner = (int) substr($network['id'], 1);
+            if (isset($network['nodes'][$network['id']]) && $network['realm'] === 'underground') {
+                foreach ($this->factsOf('below') as $below) {
+                    $projection = $this->slug($below['object']);
+                    if ($below['subject'] === $owner && isset($network['nodes'][$projection])) {
+                        $network['edges']['projection-'.$projection] = [$network['id'], $projection];
+                    }
+                }
+            }
+            // An endpoint named at group scale intersects the group's charted
+            // branches. This is a junction in the diagram, not a surveyed tunnel.
+            foreach ($this->groupParts as $group => $parts) {
+                $groupSlug = $this->slug($group);
+                if (! isset($network['nodes'][$groupSlug])) {
+                    continue;
+                }
+                foreach ($parts as $part) {
+                    $partSlug = $this->slug($part);
+                    if (isset($network['nodes'][$partSlug])) {
+                        $network['edges']['group-'.$part] = [$groupSlug, $partSlug];
+                    }
+                }
+            }
+            $network['edges'] = array_values($network['edges']);
+            $this->geography['networks'][] = $network;
+        }
+    }
+
     private function skyFootprint(int $id): ?float
     {
         if ($this->layerOf($id) !== 'sky') {
@@ -1450,9 +1756,12 @@ class AtlasCompiler
         $place = $this->places[$id];
 
         return match ($this->skyFormationKind($id)) {
-            'scatter' => preg_match('/\b(?:largest|vast|enormous)\b/iu', $place['quote']) ? 118.0 : 58.0,
+            'scatter' => match ($this->factValue($id, 'size')) {
+                'tiny' => 40.0, 'small' => 76.0, 'large' => 155.0, 'vast' => 185.0,
+                default => $place['legacy'] && preg_match('/\b(?:largest|vast|enormous)\b/iu', $place['quote']) ? 165.0 : 122.0,
+            },
             'chain' => 55.0,
-            'water' => 58.0,
+            'water' => 78.0,
             default => 28.0,
         };
     }
@@ -1460,14 +1769,14 @@ class AtlasCompiler
     private function skyFormationKind(int $id): ?string
     {
         $place = $this->places[$id];
-        $quote = $place['quote'];
+        $quote = $place['legacy'] ? $place['quote'] : '';
 
         return match (true) {
             in_array($place['kind'], ['sea', 'lake'], true) => 'water',
-            $place['kind'] === 'archipelago' || preg_match('/\b(?:archipelago|airborne islands|floating islands)\b/iu', $quote) === 1 => 'scatter',
-            preg_match('/\b(?:terraces|corridor|chain)\b/iu', $quote) === 1
+            $place['kind'] === 'archipelago' || $this->hasGeography($id, 'archipelago') || preg_match('/\b(?:archipelago|airborne islands|floating islands)\b/iu', $quote) === 1 => 'scatter',
+            $this->hasGeography($id, 'chain') || preg_match('/\b(?:terraces|chain)\b/iu', $quote) === 1
                 || ($place['kind'] === 'landmark' && collect($this->facts)->contains(fn (array $fact): bool => $fact['subject'] === $id
-                    && ($fact['type'] === 'between' || preg_match('/\b(?:lower approach|floating terraces)\b/iu', $fact['quote']) === 1))) => 'chain',
+                    && ($fact['type'] === 'between' || $place['legacy'] && preg_match('/\b(?:lower approach|floating terraces)\b/iu', $fact['quote']) === 1))) => 'chain',
             default => null,
         };
     }
@@ -1494,12 +1803,16 @@ class AtlasCompiler
             $footprint = [[0, 0, $radius]];
         }
         // A sky sea of unstated size can fit the available space without losing its stated position.
-        $canResize = $staysOverLand && $this->skyFormationKind($id) === 'water' && $this->factValue($id, 'size') === null;
+        $ground = $staysOverLand ? $this->landmasses[$this->hostLandmass($over)]['anchor'] : null;
+        $isWater = $this->skyFormationKind($id) === 'water';
+        $canResize = $staysOverLand && $isWater && $this->factValue($id, 'size') === null;
         $scales = $canResize ? [1, 0.85, 0.7, 0.55] : [1];
         $steps = $staysOverLand ? 16 : 8;
-        $best = [true, INF, INF, INF];
+        $targets = collect($this->factsOf('above'))->where('subject', $id)->pluck('object')->unique()
+            ->filter(fn ($target) => isset($this->at[$target]) && ! isset($this->landmasses[$this->slug($target)]))->all();
+        $best = [INF, true, INF, INF, INF];
         [$x, $y] = $preferred;
-        $point = ['x' => $x, 'y' => $y, 'r' => $radius];
+        $point = ['x' => max($radius, min(self::W - $radius, $x)), 'y' => max($radius, min(self::H - $radius, $y)), 'r' => $radius];
         for ($row = -$steps; $row <= $steps; $row++) {
             for ($column = -$steps; $column <= $steps; $column++) {
                 if (hypot($column, $row) > $steps || ($dx !== 0 && $column * $dx <= 0) || ($dy !== 0 && $row * $dy <= 0)) {
@@ -1512,15 +1825,25 @@ class AtlasCompiler
                 }
                 // A formation stated above both a coastal region and its continent needs a centre
                 // inside the region, with room for the generated coastline to recede.
-                if ($staysOverLand && hypot(($x - $host['x']) / $host['rx'], ($y - $host['y']) / $host['ry']) > 0.8) {
+                if ($staysOverLand && hypot(($x - $host['x']) / $host['rx'], ($y - $host['y']) / $host['ry']) > ($isWater ? 1.46 : 0.8)) {
+                    continue;
+                }
+                if ($ground && abs($x - $ground['x']) > $ground['rx'] * 1.38) {
                     continue;
                 }
                 $distance = hypot($x - $preferred[0], $y - $preferred[1]);
                 foreach ($scales as $index => $scale) {
                     $crowding = $this->skyCrowding($x, $y, $footprint, $taken, $scale);
-                    $score = $canResize
+                    $score = $isWater
                         ? [$crowding > 0, $crowding, $index, $distance]
                         : [false, 0, 0, $distance + $crowding];
+                    $miss = 0;
+                    foreach ($targets as $target) {
+                        $site = $this->at[$target];
+                        $reach = max(40.0, $site['r'] * 1.2) + $radius * $scale * 0.5;
+                        $miss = max($miss, hypot($x - $site['x'], $y - $site['y']) - $reach);
+                    }
+                    array_unshift($score, $miss);
                     if ($score < $best) {
                         $best = $score;
                         $point = ['x' => $x, 'y' => $y, 'r' => $radius * $scale];
@@ -1589,6 +1912,9 @@ class AtlasCompiler
         if ($side !== null) {
             return $side;
         }
+        if (! $this->places[$id]['legacy']) {
+            return 'centre';
+        }
         $host = preg_quote($this->places[$over]['name'], '/');
         $pattern = '/\babove\s+(north|south|east|west)(?:ern|-central)\s+'.$host.'\b/iu';
         foreach ($this->factsOf('above') as $fact) {
@@ -1629,18 +1955,25 @@ class AtlasCompiler
 
     private function skyIslandMembers(int $id, float $x, float $y, float $radius): array
     {
-        $large = $radius >= 80;
+        $large = $radius >= 100;
         $members = [[
-            'archetype' => $large ? 'high-main' : 'chalk', 'count' => 1, 'size' => $large ? 27 : 12,
+            'archetype' => $large ? 'high-main' : 'chalk', 'count' => 1, 'size' => round($radius * 0.34, 1),
             'layout' => ['type' => 'point', 'at' => [$x, $y]],
+            'climate' => [
+                ['biome' => 'high peaks', 'when' => ['elev' => ['gt' => 0.7]]],
+                ['biome' => 'mountains', 'when' => ['elev' => ['gt' => 0.54]]],
+                ['biome' => 'forest', 'when' => ['noise' => ['scale' => 18, 'oct' => 3, 'gt' => 0.1]]],
+                ['biome' => 'farmland', 'when' => ['shore' => ['gt' => 8]]],
+                ['biome' => 'fragment meadow'],
+            ],
         ]];
         $count = $large ? 6 : 3;
         $angle = crc32('sky-profile-'.$id) % 360 * M_PI / 180;
         for ($index = 0; $index < $count; $index++) {
             $heading = $angle + $index * 2 * M_PI / $count;
-            $distance = $radius * ($large ? ($index % 2 === 0 ? 0.71 : 0.87) : 0.88);
+            $distance = $radius * ($large ? ($index % 2 === 0 ? 0.91 : 1.02) : 0.89);
             $members[] = [
-                'archetype' => $large && $index % 2 === 0 ? 'chalk' : 'spire', 'count' => 1, 'size' => $large ? 13 + $index % 3 : 6 + $index % 2,
+                'archetype' => $large && $index % 2 === 0 ? 'chalk' : 'spire', 'count' => 1, 'size' => round($radius * (0.095 + 0.025 * ($index % 3)), 1),
                 'layout' => ['type' => 'point', 'at' => [round($x + cos($heading) * $distance, 1), round($y + sin($heading) * $distance, 1)]],
             ];
         }
@@ -1687,7 +2020,7 @@ class AtlasCompiler
             }
         }
         foreach (array_keys($this->places) as $id) {
-            if (! isset($this->at[$id]) || ! in_array($this->layerOf($id), ['sky', 'underground'], true)) {
+            if (! isset($this->at[$id]) || ! in_array($this->layerOf($id), ['sky', 'underground', 'undersea'], true)) {
                 continue;
             }
             $over = $this->levelOver[$id] ?? $this->levelTarget($id);
@@ -1822,7 +2155,7 @@ class AtlasCompiler
     private function addInterior(): void
     {
         $pending = array_values(array_filter(array_keys($this->places), fn (int $id): bool => ! isset($this->at[$id]) && isset($this->parent[$id])
-            && $this->layerOf($id) === $this->layerOf($this->parent[$id])));
+            && $this->layerOf($id) !== 'undersea' && $this->layerOf($id) === $this->layerOf($this->parent[$id])));
         for ($round = 0; $round < self::INTERIOR_ROUNDS && $pending !== []; $round++) {
             // inland water first, so a settlement set beside it can be moved off it
             usort($pending, fn (int $a, int $b): int => [! in_array($this->places[$a]['kind'], ['lake', 'sea'], true), $a] <=> [! in_array($this->places[$b]['kind'], ['lake', 'sea'], true), $b]);
@@ -1885,11 +2218,13 @@ class AtlasCompiler
         match (true) {
             $kind === 'settlement' => $this->addSettlement($id, $hostDef, $x, $y, ($point[4] ?? false) && ! $this->onLand($hostDef, $x, $y)),
             $kind === 'landmark' && $this->places[$parent]['kind'] === 'settlement' => $this->addLandmarkOf($id, $parent, $hostDef),
-            in_array($kind, ['lake', 'sea'], true) && $hostDef['role'] === 'continent' => $hostDef['inlandSeas'][] = ['id' => $slug, 'at' => [$x, $y], 'rx' => round($r * 1.1, 1), 'ry' => round($r * 0.9, 1), 'enclosed' => true],
+            in_array($kind, ['lake', 'sea'], true) && in_array($hostDef['role'], ['continent', 'island', 'cavern'], true) => $hostDef['inlandSeas'][] = ['id' => $slug, 'at' => [$x, $y], 'rx' => round($r * 1.1, 1), 'ry' => round($r * 0.9, 1), 'enclosed' => true],
             default => null,
         };
-        if (in_array($kind, ['lake', 'sea'], true) && $hostDef['role'] === 'continent') {
-            $this->keepCoreOnLand($hostDef, $x, $y, $r * 1.1, $r * 0.9);
+        if (in_array($kind, ['lake', 'sea'], true) && in_array($hostDef['role'], ['continent', 'island', 'cavern'], true)) {
+            if (isset($hostDef['core'])) {
+                $this->keepCoreOnLand($hostDef, $x, $y, $r * 1.1, $r * 0.9);
+            }
             $this->checks[] = [...$this->inlandSeaIdentity($id, $parent), 'type' => 'inlandSea', 'landmass' => $host, 'index' => count($hostDef['inlandSeas']) - 1];
         }
         if (in_array($kind, self::AREA_KINDS, true) && isset($hostDef['climate'])) {
@@ -1907,6 +2242,9 @@ class AtlasCompiler
     {
         if (! in_array($this->places[$id]['kind'], ['region', 'territory', 'mountain_range', 'hills'], true)) {
             return false;
+        }
+        if (! $this->places[$id]['legacy']) {
+            return $this->hasGeography($id, 'homeland', 'sovereign') || collect($this->factsOf('min_land_percent'))->contains('subject', $id);
         }
         $pattern = '/\b(?:ancestral (?:domain|territory|homeland)|homeland)\b/iu';
         if (preg_match($pattern, $this->places[$id]['quote'])) {
@@ -2101,6 +2439,21 @@ class AtlasCompiler
             $point = [$point[0] + $ux * 26, $point[1] + $uy * 26];
         }
 
+        // Averaging several references must not reverse a stated bearing to another town.
+        foreach ($this->factsOf('direction_from') as $fact) {
+            $other = $fact['object'];
+            if ($fact['subject'] !== $id || ! isset($this->at[$other]) || ($this->places[$other]['kind'] ?? null) !== 'settlement'
+                || $this->hostLandmass($other) !== $host) {
+                continue;
+            }
+            foreach (self::DIRECTIONS[$fact['value']] as $axis => $sign) {
+                $origin = $this->at[$other][$axis === 0 ? 'x' : 'y'];
+                if ($sign && ($point[$axis] - $origin) * $sign < 10) {
+                    $point[$axis] = $origin + 22 * $sign;
+                }
+            }
+        }
+
         return $this->clearOfInlandSeas($id, $host, $point);
     }
 
@@ -2172,6 +2525,12 @@ class AtlasCompiler
     {
         $side = $this->statedSide($id, (int) substr($group, 1)) ?? $this->relativeSide($id);
         $count = max(1, array_sum(array_column($this->landmasses[$group]['members'] ?? [], 'count')));
+        if (($this->landmasses[$group]['members'][0]['archetype'] ?? null) === 'high-main') {
+            [$dx, $dy] = self::DIRECTIONS[$side ?? 'centre'];
+            $span = $this->landmasses[$group]['members'][0]['size'] * 0.28;
+
+            return ['group' => $group, 'index' => 0, 'dx' => $dx * $span, 'dy' => $dy * $span];
+        }
 
         return match ($side) {
             null, 'centre' => ['group' => $group, 'index' => crc32('isle-'.$id) % $count],
@@ -2214,6 +2573,18 @@ class AtlasCompiler
         if ($this->places[$id]['kind'] === 'mountain_range' && isset($hostDef['anchor']['rx'])) {
             $hostDef['relief']['ridges'][] = ['path' => [[round($x - $r * 0.2, 1), round($y - $r * 0.6, 1)], [$x, $y], [round($x + $r * 0.2, 1), round($y + $r * 0.6, 1)]], 'width' => round(max(18, $r * 0.35)), 'height' => 0.85, 'scale' => 80];
         }
+        $extent = collect($this->facts)->filter(fn ($fact) => $fact['subject'] === $id
+            && in_array($fact['type'], ['min_land_percent', 'max_land_percent'], true)
+            && $this->slug($fact['object']) === $hostDef['id'])->pluck('number', 'type');
+        $forest = $this->places[$id]['kind'] === 'forest';
+        if ($hostDef['realm'] === 'surface' && ($this->places[$id]['kind'] === 'territory' || $extent->isNotEmpty() || $forest || $this->isAncestralRegion($id) || $this->hasGeography($id, 'sovereign'))) {
+            $this->geography['territories'][] = [
+                'id' => $this->slug($id), 'host' => $hostDef['id'], 'centre' => [$x, $y],
+                'min' => $extent['min_land_percent'] ?? null, 'max' => $extent['max_land_percent'] ?? null,
+                'radius' => $r, 'biome' => $biome, 'elongated' => $this->places[$id]['kind'] === 'mountain_range' || $this->hasGeography($id, 'elongated'),
+                'sovereign' => $this->hasGeography($id, 'sovereign') || $this->places[$id]['nature'] === 'political',
+            ];
+        }
         if ($biome === null) {
             return;
         }
@@ -2231,7 +2602,7 @@ class AtlasCompiler
     {
         foreach ($this->landmasses as $slug => $def) {
             $ids = collect($def['settlements'] ?? [])->filter(fn (array $s): bool => is_array($s['at']) && array_is_list($s['at']) && ($s['snap'] ?? null) !== 'none')->pluck('id')->all();
-            if ($ids !== [] && in_array($def['role'], ['continent', 'island'], true)) {
+            if ($ids !== [] && in_array($def['role'], ['continent', 'island', 'cavern'], true)) {
                 $this->checks[] = ['id' => 'settlements-'.$slug, 'type' => 'settlementOn', 'label' => 'Settlements of '.$this->landmassName($slug).' stand on it', 'rule' => 'Containment stated in the records', 'landmass' => $slug, 'settlements' => $ids];
             }
         }
@@ -2263,7 +2634,7 @@ class AtlasCompiler
      * that lies inside land is placed with the land's interior; what is left over once that is done
      * is labelled here too, so it is not lost.
      */
-    private function addOpenWater(bool $openOnly = false): void
+    private function addOpenWater(bool $openOnly = false, array $approved = []): void
     {
         foreach (array_keys($this->places) as $id) {
             if (! in_array($this->places[$id]['kind'], self::WATER, true) || isset($this->at[$id]) || $this->layerOf($id) !== 'surface'
@@ -2275,6 +2646,12 @@ class AtlasCompiler
             $coast = $affiliation['object'] ?? null;
             $direction = $this->worldDirection($id) ?? ($coast !== null ? $this->worldDirection($coast) : null);
             [$x, $y, $stated] = $this->waterPoint($id, $coast);
+            if (! $stated) {
+                $prior = collect($approved)->flatMap(fn ($land) => $land['labels'] ?? [])->firstWhere('entity', $this->slug($id));
+                if (isset($prior['at']['x'], $prior['at']['y'])) {
+                    [$x, $y] = [$prior['at']['x'], $prior['at']['y']];
+                }
+            }
             [$dx, $dy] = self::DIRECTIONS[$direction ?? 'centre'];
             $this->at[$id] = ['x' => $x, 'y' => $y, 'r' => 0, 'stated' => $stated];
             $host = $this->nearestLandmass($x, $y);
@@ -2312,6 +2689,27 @@ class AtlasCompiler
 
     private function waterPoint(int $id, ?int $coast): array
     {
+        // A charted crossing between named coasts locates otherwise unpositioned water.
+        if ($this->worldDirection($id) === null && ! collect($this->factsOf('direction_from'))->contains('subject', $id)) {
+            $above = collect($this->factsOf('above'))->where('object', $id)->pluck('subject');
+            $span = collect($this->factsOf('between'))->first(fn ($fact) => $above->contains($fact['subject'])
+                && isset($this->at[$fact['object']], $this->at[$fact['second_object']]));
+            if ($span) {
+                $a = $this->at[$span['object']];
+                $b = $this->at[$span['second_object']];
+
+                return $this->inFrame(($a['x'] + $b['x']) / 2, ($a['y'] + $b['y']) / 2, true);
+            }
+        }
+        $shore = collect($this->factsOf('offshore_of'))->where('subject', $id)->pluck('object')
+            ->sortBy(fn ($target) => $this->at[$target]['ry'] ?? INF)->first();
+        if ($shore && isset($this->at[$shore]['rx'])) {
+            $bearing = $this->directionBetween($id, $shore);
+            [$dx, $dy] = self::DIRECTIONS[$bearing];
+            $region = $this->at[$shore];
+
+            return $this->inFrame($region['x'] + $dx * ($region['rx'] + 32), $region['y'] + $dy * ($region['ry'] + 32), true);
+        }
         foreach ($this->facts as $fact) {
             if ($fact['subject'] !== $id) {
                 continue;
@@ -2388,6 +2786,15 @@ class AtlasCompiler
                     ...$this->locatedIdentity($id, $id, $direction), 'type' => 'located', 'subject' => $this->slug($id),
                     ...$this->locatedWindows($direction),
                 ];
+            }
+        }
+        $continents = array_filter($tops, fn ($id) => $this->landmasses[$this->slug($id)]['role'] === 'continent');
+        foreach ($continents as $id) {
+            $separate = array_filter($continents, fn ($other) => $other > $id && ! collect($this->bridges)->contains(fn ($bridge) => $bridge['self'] === $id && $bridge['other'] === $other)
+                && ($this->groupOf[$id] ?? $id) !== ($this->groupOf[$other] ?? $other));
+            if ($separate) {
+                $this->checks[] = ['id' => 'detached-'.$id, 'type' => 'detached', 'subject' => $this->slug($id), 'from' => array_values(array_map($this->slug(...), $separate)),
+                    'label' => $this->nameOf($id).' remains separated from '.implode(', ', array_map($this->nameOf(...), $separate)), 'rule' => 'Continental separation'];
             }
         }
         $this->addEquatorChecks();
@@ -2515,7 +2922,7 @@ class AtlasCompiler
                 'on_equator' => collect($this->groupParts[$subject] ?? [$subject])->map(fn (int $drawn): array => [$this->equatorIdentity($drawn, $subject), [$drawn]])->all(),
                 'inside' => $object !== null && $isPlace($subject, ['sea', 'lake']) && $isPlace($object, $landish) && $this->layerOf($subject) === $this->layerOf($object)
                     ? [[$this->inlandSeaIdentity($subject, $this->containerOf($subject) ?? $object), [$subject]]] : [],
-                'above', 'below' => $object !== null && isset($this->places[$object]) && in_array($this->layerOf($subject), ['sky', 'underground'], true)
+                'above', 'below' => $object !== null && isset($this->places[$object]) && in_array($this->layerOf($subject), ['sky', 'underground', 'undersea'], true)
                     ? [[$this->levelIdentity($subject, $object), [$subject, $object]]] : [],
                 'direction_from' => $object !== null && $isPlace($subject, ['settlement']) && $isPlace($object, ['settlement'])
                     ? collect($this->cardinals($fact['value']))->map(fn (string $direction): array => [$this->settlementRelativeIdentity($fact, $direction), [$subject, $object]])->all() : [],
@@ -2591,6 +2998,7 @@ class AtlasCompiler
             'seedWords' => ['coast', 'ridge', 'reach', 'vale', 'shoal', 'moor', 'fell', 'strand'],
             'layersOff' => [],
             'rules' => [
+                'geography' => $this->geography,
                 'SOURCE' => 'Compiled from the world\'s records. Positions without a stated direction are proposed.',
                 'CANONICAL_SEED' => $seed,
                 'realms' => collect($realmList)->mapWithKeys(fn (array $realm): array => [$realm['id'] => ['name' => $realm['name'], 'rules' => []]])->all(),
@@ -2617,7 +3025,7 @@ class AtlasCompiler
     {
         $entrances = [];
         foreach ($this->factsOf('connection') as $fact) {
-            if (! in_array($fact['value'], ['entrance', 'underground_passage', 'realm_crossing'], true) || ! isset($this->at[$fact['subject']], $this->at[$fact['object']])) {
+            if (! in_array($fact['value'], ['entrance', 'realm_crossing'], true) || ! isset($this->at[$fact['subject']], $this->at[$fact['object']])) {
                 continue;
             }
             $ends = collect([$fact['subject'], $fact['object']])->map(fn (int $id): ?array => $this->endOf($id))->filter()->values();
@@ -2713,9 +3121,9 @@ class AtlasCompiler
         foreach ($unplaced as $id) {
             $this->report['not_drawn'][$id] = ['entry' => $id, 'name' => $this->entryNames[$id] ?? "entry {$id}", 'reason' => 'Its records give it geography, but the reading did not identify it as a place.'];
         }
-        $routes = collect($this->factsOf('connection'))->whereIn('value', ['road', 'river', 'sea_route', 'sky_route']);
+        $routes = collect($this->factsOf('connection'))->whereIn('value', ['road', 'river', 'sea_route']);
         if ($routes->isNotEmpty()) {
-            $this->report['unsupported'][] = $routes->count().' stated roads, rivers and sea or sky routes are not drawn yet.';
+            $this->report['unsupported'][] = $routes->count().' stated roads, rivers and sea routes are not drawn yet.';
         }
     }
 
@@ -2738,6 +3146,11 @@ class AtlasCompiler
     }
 
     // ---------------------------------------------------------------- small lookups
+
+    private function hasGeography(int $id, string ...$traits): bool
+    {
+        return collect($this->factsOf('geography'))->contains(fn (array $fact) => $fact['subject'] === $id && in_array($fact['value'], $traits, true));
+    }
 
     private function factsOf(string $type): array
     {

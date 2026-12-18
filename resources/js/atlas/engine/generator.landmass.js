@@ -453,15 +453,26 @@
     const sd = seeds(state, def.region || def.id);
     const R = A9.Rand([state.seed, def.id, "coast", sd.coast]);
     const segs = new SegList();
-    const heading = R.range(0, Math.PI);
-    segs.cap(
-      a.x - Math.cos(heading) * cfg.reach[0],
-      a.y - Math.sin(heading) * cfg.reach[0],
-      a.r * cfg.radii[0],
-      a.x + Math.cos(heading) * cfg.reach[1],
-      a.y + Math.sin(heading) * cfg.reach[1],
-      a.r * cfg.radii[1],
-    );
+    if (def.role === "cavern") {
+      for (const {at: [cx, cy], r} of def.footprints) {
+        for (let arm = 0; arm < 6; arm++) {
+          const angle = arm * Math.PI / 3 + R.range(-0.35, 0.35);
+          const reach = r * R.range(0.46, 0.91);
+          segs.cap(cx, cy, r * 0.57, cx + Math.cos(angle) * reach,
+            cy + Math.sin(angle) * reach * 0.8, r * R.range(0.19, 0.4));
+        }
+      }
+    } else {
+      const heading = R.range(0, Math.PI);
+      segs.cap(
+        a.x - Math.cos(heading) * cfg.reach[0],
+        a.y - Math.sin(heading) * cfg.reach[0],
+        a.r * cfg.radii[0],
+        a.x + Math.cos(heading) * cfg.reach[1],
+        a.y + Math.sin(heading) * cfg.reach[1],
+        a.r * cfg.radii[1],
+      );
+    }
     const L = new Landmass({
       id: def.id,
       realm: def.realm,
@@ -484,9 +495,10 @@
       params: sd.p,
     });
     L.bbox = computeBBox(L, 20);
-    L.bake(3);
+    L.bake(def.role === "cavern" ? 7 : 3);
     L.Rt = R;
     L.ranges = [];
+    if (def.inlandSeas) carveInlandSeas(L, def.inlandSeas.map(sea => ({shore: 0.12, ...sea})));
     generator.climate.compile(L, def.climate);
     return L;
   }
@@ -877,6 +889,7 @@
       case "supercontinent":
       case "continent":
         return buildContinentRole(state, def);
+      case "cavern":
       case "island":
         return buildIslandRole(state, def);
       case "fragments":
@@ -893,6 +906,7 @@
     "supercontinent",
     "continent",
     "island",
+    "cavern",
     "fragments",
     "polar-band",
     "seam-continent",
@@ -902,6 +916,27 @@
     const defs = A9.anchors
       .inRealm(realm)
       .filter((def) => generator.SURFACE_ROLES.includes(def.role));
-    return generator.bakeRanges(defs.map((def) => buildSurfaceLandmass(state, def)));
+    const masses = defs.map((def) => buildSurfaceLandmass(state, def));
+    if (defs.some(def => def.role === "cavern")) {
+      // Overlapping depth projections must not fill another cavern's sea.
+      const seas = masses.flatMap(m => m.inlandSeas || []);
+      for (const mass of masses) {
+        const field = mass.F;
+        const def = A9.anchors.landmass(mass.id);
+        if (!def.footprints) continue;
+        mass.F = function (x, y, oct) {
+          for (const sea of seas) {
+            if (this.inlandSeas?.includes(sea)) continue;
+            if (Math.abs(x - sea.at[0]) < sea.rx * 1.2 && Math.abs(y - sea.at[1]) < sea.ry * 1.2 &&
+              Math.hypot((x - sea.at[0])/sea.rx, (y - sea.at[1])/sea.ry) < 1.18) return -999;
+          }
+          const strength = field.call(this, x, y, oct);
+          if (strength <= 0) return strength;
+          // Smaller chambers remain visible over broad lower-depth projections.
+          return strength * (def.uncharted ? 0.08 : 100 / def.anchor.r);
+        };
+      }
+    }
+    return generator.bakeRanges(masses);
   };
 })((window.A9 = window.A9 || {}));

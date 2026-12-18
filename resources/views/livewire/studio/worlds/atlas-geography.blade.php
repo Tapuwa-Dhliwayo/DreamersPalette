@@ -4,7 +4,21 @@
         @can('update', $world)
         <div class="studio-heading-actions">
             @if($map?->isBuiltFromWorld())
-            <flux:button size="sm" icon="arrow-path" variant="{{ $mapIsStale ? 'primary' : 'filled' }}" wire:click="rebuild({{ $map->revision }})" wire:confirm="Rebuild this map from the world's current geography? Places keep their ids, so your moved places, locks and paint still apply." :disabled="$reading || $report === null">Rebuild from the world</flux:button>
+            @if(($map->atlas_definition['kind'] ?? null) === 'multi-realm' && collect($map->atlas_definition['anchors']['landmasses'])->contains('realm', 'surface'))
+            <div class="flex flex-wrap items-center gap-2" x-data="{ baseline: {{ $map->atlas_definition['rules']['baseline']['revision'] ?? $map->revision }} }">
+                <label>Keep surface from
+                    <select class="rounded border bg-transparent p-1" x-model.number="baseline">
+                        @foreach($map->versions()->orderByDesc('revision')->pluck('revision') as $revision)
+                        <option value="{{ $revision }}">Revision {{ $revision }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <flux:button size="sm" icon="arrow-path" variant="primary" x-on:click="$wire.rebuild({{ $map->revision }}, baseline)" :disabled="$reading || $report === null">Update from canon</flux:button>
+                <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the approved land and water layout with new coastlines from current canon? The previous revision stays in history." :disabled="$reading || $report === null">Regenerate coastlines</flux:button>
+            </div>
+            @else
+            <flux:button size="sm" icon="arrow-path" wire:click="rebuild({{ $map->revision }})" :disabled="$reading || $report === null">Update from canon</flux:button>
+            @endif
             @else
             <flux:button size="sm" icon="globe-alt" variant="primary" wire:click="generate" :disabled="$reading || $report === null">Generate map from this world</flux:button>
             @endif

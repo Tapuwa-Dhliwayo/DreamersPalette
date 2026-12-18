@@ -56,7 +56,7 @@ class AtlasGeography extends Component
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
-    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, int $revision)
+    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, int $revision, ?int $baselineRevision = null, bool $regenerate = false)
     {
         Gate::authorize('update', $this->world);
         if ($reader->current($this->world)?->isActive()) {
@@ -66,16 +66,22 @@ class AtlasGeography extends Component
         }
         $map = $this->world->atlasMaps()->findOrFail($this->mapId);
         $seed = $map->atlas_definition['seed'] ?? Str::slug($this->world->name);
+        $baseline = null;
+        if (! $regenerate && ($map->atlas_definition['kind'] ?? null) === 'multi-realm'
+            && collect($map->atlas_definition['anchors']['landmasses'])->contains('realm', 'surface')) {
+            $baseline = $map->surfaceBaseline($baselineRevision ?? $map->atlas_definition['rules']['baseline']['revision'] ?? $revision);
+            $seed = $baseline['seed'];
+        }
         $compiled = match ($map->atlas_definition['kind'] ?? null) {
             'city' => $compiler->city($this->world, (int) $map->atlas_definition['city']['settlement'], $seed),
-            default => $compiler->compile($this->world, $seed),
+            default => $compiler->compile($this->world, $seed, baseline: $baseline),
         };
         if ($compiled === null || $compiled['definition'] === null) {
             $this->notice = 'There is nothing to draw: the records no longer describe this place.';
 
             return null;
         }
-        $map->rebuildFromWorld($compiled['definition'], $compiled['source'], $revision, auth()->id());
+        $map->rebuildFromWorld($compiled['definition'], $compiled['source'], $revision, auth()->id(), $baseline);
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }

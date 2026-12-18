@@ -11,7 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 class WorldMap extends Model
@@ -21,7 +23,7 @@ class WorldMap extends Model
     protected $table = 'studio_world_maps';
 
     /** Pins the generator build that drew the saved state, so a later engine release can be told apart. */
-    public const ATLAS_ENGINE = 'atlas-1';
+    public const ATLAS_ENGINE = 'atlas-2';
 
     protected $fillable = ['kind', 'title', 'image_path', 'width_px', 'height_px', 'width_units', 'unit', 'pins', 'journey', 'notes_md', 'atlas_definition', 'atlas_state', 'atlas_engine', 'atlas_source'];
 
@@ -68,17 +70,80 @@ class WorldMap extends Model
         return $map;
     }
 
+    /** A retained version owns the generator inputs. Cache its packed land mask once. */
+    public function surfaceBaseline(int $revision): array
+    {
+        $version = $this->versions()->where('revision', $revision)->firstOrFail();
+        $snapshot = $version->snapshot;
+        $definition = $snapshot['atlas_definition'] ?? [];
+        $land = collect($definition['anchors']['landmasses'] ?? [])->where('realm', 'surface')->keyBy('id');
+        if ($land->isEmpty() || ($definition['kind'] ?? null) !== 'multi-realm') {
+            throw ValidationException::withMessages(['conflict' => 'Choose a revision with a generated surface.']);
+        }
+
+        $disk = Storage::disk('local');
+        $signature = hash('sha256', json_encode([$definition, $snapshot['atlas_state']], JSON_THROW_ON_ERROR));
+        $path = "atlas-baselines/{$this->id}/{$version->id}-{$signature}.bin";
+        $mask = $disk->get($path);
+        if ($mask === null) {
+            $mask = $this->surfaceMask($definition, $snapshot['atlas_state']);
+            if (strlen($mask) !== 81920 || ! $disk->put($path, $mask)) {
+                throw new RuntimeException('Could not preserve the approved atlas surface.');
+            }
+        }
+
+        return ['revision' => $revision, 'land' => $land->all(), 'state' => $snapshot['atlas_state'],
+            'seed' => $definition['seed'], 'mask' => base64_encode($mask), 'hash' => hash('sha256', $mask)];
+    }
+
+    private function surfaceMask(array $definition, ?array $state): string
+    {
+        $process = new Process([config('studio.node_binary'), resource_path('atlas/surface.mjs')], base_path());
+        $process->setInput(json_encode(['atlas_definition' => $definition, 'atlas_state' => $state], JSON_THROW_ON_ERROR))->mustRun();
+
+        return $process->getOutput();
+    }
+
+    public function editorDefinition(): array
+    {
+        $definition = $this->atlas_definition;
+        $approval = $definition['rules']['baseline'] ?? null;
+        if ($approval !== null) {
+            try {
+                $baseline = $this->surfaceBaseline($approval['revision']);
+                if ($baseline['hash'] === $approval['hash']) {
+                    $definition['rules']['baseline']['mask'] = $baseline['mask'];
+                }
+            } catch (\Exception $exception) {
+                report($exception);
+            }
+        }
+
+        return $definition;
+    }
+
     /**
      * Replaces the definition with one compiled from the world as it is now. The saved state is kept:
      * places keep their ids, so an author's moved anchors, locks and paint still apply to them.
      * The image is cleared so the editor draws and saves the new map when it next opens.
      */
-    public function rebuildFromWorld(array $definition, string $source, int $expectedRevision, int $authorId): void
+    public function rebuildFromWorld(array $definition, string $source, int $expectedRevision, int $authorId, ?array $baseline = null): void
     {
         if (! $this->isBuiltFromWorld()) {
             throw new RuntimeException('Only a map built from the world can be rebuilt from it.');
         }
-        $this->revise(['atlas_definition' => $definition, 'atlas_source' => $source, 'image_path' => null], $expectedRevision, fn ($saved) => $saved->captureVersion($authorId));
+        $state = $this->atlas_state;
+        if ($baseline !== null) {
+            $approval = $this->atlas_definition['rules']['baseline'] ?? null;
+            if (($approval['revision'] ?? null) === $baseline['revision'] && $approval['hash'] !== $baseline['hash']) {
+                throw ValidationException::withMessages(['conflict' => 'The approved surface could not be verified. The current revision was kept.']);
+            }
+            $state ??= $baseline['state'];
+            if (hash('sha256', $this->surfaceMask($definition, $state)) !== $baseline['hash']) {
+                throw ValidationException::withMessages(['conflict' => 'This update would change approved land or water. Choose the current revision to retain later surface edits. The current revision was kept.']);
+            }
+        }
+        $this->revise(['atlas_definition' => $definition, 'atlas_engine' => self::ATLAS_ENGINE, 'atlas_state' => $state, 'atlas_source' => $source, 'image_path' => null], $expectedRevision, fn ($saved) => $saved->captureVersion($authorId));
     }
 
     public function isBuiltFromWorld(): bool

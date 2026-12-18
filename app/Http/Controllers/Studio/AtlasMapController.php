@@ -23,7 +23,7 @@ class AtlasMapController extends Controller
         return response()->view('atlas.editor', [
             'title' => $atlas->title,
             'boot' => [
-                'title' => $atlas->title, 'definition' => $atlas->atlas_definition, 'state' => $atlas->atlas_state, 'revision' => $atlas->revision, 'needsFirstSave' => ! $atlas->image_path,
+                'title' => $atlas->title, 'definition' => $atlas->editorDefinition(), 'state' => $atlas->atlas_state, 'revision' => $atlas->revision, 'needsFirstSave' => ! $atlas->image_path,
                 'saveUrl' => route('studio.world.map.atlas.save', [$world, $atlas->id]),
                 'backUrl' => route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]),
                 'links' => $this->links($world, $atlas->atlas_definition),

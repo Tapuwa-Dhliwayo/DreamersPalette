@@ -72,6 +72,11 @@
 
   // Where a settlement stands, or a labelled place is named, on the map: its resolved position, else its label point.
   const placePoint = (world, id) => {
+    const feature = world.sites?.find(f => f.id === id);
+    if (feature) {
+      const host = world.features.settlements.find(s => s.id === feature.host);
+      return host || { x: feature.at[0], y: feature.at[1] };
+    }
     const settlement = world.features.settlements.find((entry) => entry.id === id);
     if (settlement) {
       return { x: settlement.x, y: settlement.y };
@@ -561,8 +566,26 @@
       const centre = points.reduce((sum, p) => ({ x: sum.x + p.x / points.length, y: sum.y + p.y / points.length }), { x: 0, y: 0 });
       if (check.within !== undefined) {
         // the target is a settlement or a labelled place: within reach of its point, not within a footprint
-        const target = placePoint(world, check.landmass);
-        const distance = target && points.length ? Math.hypot(centre.x - target.x, centre.y - target.y) : Infinity;
+        const submerged = world.sites?.find(f => f.kind === 'submerged' && f.id === check.subject && f.host === check.landmass);
+        const label = submerged && A9.anchors.inRealm('surface').flatMap(def => def.labels || [])
+          .find(l => l.entity === check.landmass && l.at.type === 'open-water');
+        const target = label ? A9.gen.openWaterLabel(world.surface, label.at) : placePoint(world, check.landmass);
+        const matching = own?.footprints?.filter(f => f.host === check.landmass);
+        let distance = target && points.length ? Math.hypot(centre.x - target.x, centre.y - target.y) : Infinity;
+        if (target && matching?.length) {
+          const {grid, landmasses, index} = gridOf(world, own.id);
+          distance = Infinity;
+          for (const f of matching) {
+            const [x,y] = f.at;
+            for (let py = y-f.r; py <= y+f.r; py+=grid.px) {
+              for (let px = x-f.r; px <= x+f.r; px+=grid.px) {
+                const cell = A9.gen.sampleGrid(grid, px, py);
+                if (cell?.F > 0 && landmasses[index].F(px, py, 7) > 0)
+                  distance = Math.min(distance, Math.hypot(px-target.x, py-target.y));
+              }
+            }
+          }
+        }
         return {
           ok: distance <= check.within,
           detail: distance === Infinity
@@ -571,6 +594,20 @@
         };
       }
       const stat = statsOf(world, check.landmass);
+      const projected = own?.footprints?.filter(f => f.host === check.landmass);
+      if (projected?.length) {
+        const host = gridOf(world, check.landmass);
+        const cavern = gridOf(world, check.subject);
+        let overlap = 0;
+        for (let i = 0; i < host.grid.F.length; i++) {
+          if (host.grid.id[i] !== host.index || host.grid.F[i] <= 0 || cavern.grid.F[i] <= 0) continue;
+          const x = (i % host.grid.w + 0.5) * host.grid.px;
+          const y = (Math.floor(i / host.grid.w) + 0.5) * host.grid.px;
+          if (projected.some(p => Math.hypot(p.at[0]-x,p.at[1]-y) < p.r) &&
+              cavern.landmasses[cavern.index].F(x,y,7) > 0) overlap++;
+        }
+        return { ok: overlap > 0, detail: overlap + " generated cavern cells beneath this host" };
+      }
       return {
         ok:
           points.length > 0 &&
@@ -804,7 +841,7 @@
   };
 
   validator.run = function (world, state) {
-    return (A9.rules.canonChecks || []).map((check) => {
+    const checks = (A9.rules.canonChecks || []).map((check) => {
       const handler = CHECKS[check.type];
       if (!handler) {
         throw new Error("Unknown canon check type: " + check.type);
@@ -818,6 +855,70 @@
         rule: check.rule,
       };
     });
+    if (A9.rules.geography) checks.push(...geometryChecks(world));
+    return checks;
   };
+
+  function geometryChecks(world) {
+    const checks = [];
+    const add = (id, label, ok, detail) => checks.push({ id, label, ok, detail, rule: "Generated geography" });
+    const name = id => A9.rules.entities[id]?.name || id;
+    const { baseline, geography } = A9.rules;
+    const surface = world.surface;
+    if (baseline && !baseline.mask) {
+      add("baseline", "Approved land and water", false, "Cannot verify the saved surface for revision " + baseline.revision);
+    }
+    if (baseline?.mask && surface) {
+      const packed = atob(baseline.mask);
+      let changed = 0;
+      for (let i = 0; i < surface.grid.F.length; i++) {
+        const expected = (packed.charCodeAt(i >> 3) >> (i & 7)) & 1;
+        if (expected !== +(surface.grid.F[i] > 0)) changed++;
+      }
+      add("baseline", "Approved land and water", changed === 0 && packed.length * 8 === surface.grid.F.length,
+        changed + " cells differ from revision " + baseline.revision);
+    }
+    const regions = surface?.territory?.footprints || [];
+    const claimed = new Map();
+    for (const region of regions) {
+      for (const cell of region.cells) claimed.set(cell, (claimed.get(cell) || 0) + 1);
+    }
+    for (const region of regions) {
+      const share = 100 * region.cells.length / Math.max(1, region.total);
+      const fits = share >= (region.min ?? 0) && share <= (region.max ?? 100);
+      const exclusive = region.cells.every(i => claimed.get(i) === 1 && surface.grid.F[i] > 0 && surface.landmasses[surface.grid.id[i]]?.id === region.host);
+      const target = region.min != null || region.max != null
+        ? " · preferred " + (region.min ?? 0) + "–" + (region.max ?? 100) + "%" : " · proposed extent";
+      add("extent-" + region.id, name(region.id) + " territory", exclusive && fits && region.cells.length > 0,
+        share.toFixed(2) + "% of " + name(region.host) + " net land" + target + (exclusive ? "" : " · overlapping claims"));
+    }
+    for (const network of geography.networks) {
+      const { realm, id } = network;
+      const route = world.routes.find(r => r.id === id && r.realm === realm);
+      const { nodes, edges } = route || { nodes: {}, edges: [] };
+      const ids = new Set([...Object.keys(network.nodes), ...network.edges.flat()]);
+      const seen = new Set();
+      const queue = [edges[0]?.[0]];
+      while (queue.length) {
+        const node = queue.pop();
+        if (seen.has(node) || !nodes[node]) continue;
+        seen.add(node);
+        for (const [a, b] of edges) {
+          if (a === node) queue.push(b);
+          if (b === node) queue.push(a);
+        }
+      }
+      add("route-" + realm + id, name(id) + " · " + realm + " connections",
+        !!world[realm] && ids.size > 1 && edges.length === network.edges.length && seen.size === ids.size && [...ids].every(id => seen.has(id)),
+        seen.size + " of " + ids.size + " endpoints connected · schematic alignment");
+    }
+    for (const feature of world.sites) {
+      const realm = feature.kind === "embedded" ? "sky" : "surface";
+      add("environment-" + feature.id + "-" + feature.host, name(feature.id) + " · " + feature.kind,
+        feature.realm === realm && A9.rules.entities[feature.host]?.realm === realm && (realm !== "surface" || A9.gen.sampleGrid(surface.grid,...feature.at)?.F < 0),
+        "Hosted by " + name(feature.host));
+    }
+    return checks;
+  }
   A9.validator = validator;
 })((window.A9 = window.A9 || {}));

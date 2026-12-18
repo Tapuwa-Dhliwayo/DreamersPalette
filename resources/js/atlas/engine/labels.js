@@ -274,12 +274,13 @@
       if (l.spacing) {
         l.node.style.letterSpacing = (l.spacing * fs).toFixed(1) + "px";
       }
-      const wEst =
+      const padding = A9.rules.geography && l.realm !== "surface" ? 8 : 0;
+      const wEst = padding * 2 +
         text.length *
           fs *
           (l.cls.indexOf("lbl-continent") >= 0 || l.cls.indexOf("lbl-nation") >= 0 ? 0.72 : 0.5) +
         (l.spacing ? l.spacing * fs * text.length : 0);
-      const hEst = fs * 1.15;
+      const hEst = fs * 1.15 + padding;
       const cands = l.offsets || [[0, 0]];
       let placed = false;
       for (const off of cands) {

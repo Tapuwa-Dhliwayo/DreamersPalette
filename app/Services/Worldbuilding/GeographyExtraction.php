@@ -27,10 +27,10 @@ class GeographyExtraction
     private const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
     private const FACT_FIELDS = [
-        'object' => ['inside', 'direction_from', 'distance_from', 'adjacent_to', 'larger_than', 'offshore_of', 'above', 'below', 'connection', 'orbits', 'between'],
+        'object' => ['coastal_water', 'embedded_in', 'detached_from', 'min_land_percent', 'max_land_percent', 'inside', 'direction_from', 'distance_from', 'adjacent_to', 'larger_than', 'offshore_of', 'above', 'below', 'connection', 'orbits', 'between'],
         'second_object' => ['between'],
-        'value' => ['direction_in', 'direction_from', 'distance_from', 'size', 'terrain', 'climate', 'elevation', 'connection'],
-        'number' => ['orbital_order', 'orbital_period_days'],
+        'value' => ['geography', 'direction_in', 'direction_from', 'distance_from', 'size', 'terrain', 'climate', 'elevation', 'connection'],
+        'number' => ['min_land_percent', 'max_land_percent', 'orbital_order', 'orbital_period_days'],
     ];
 
     private const SYMMETRIC = ['adjacent_to', 'connection'];
@@ -39,7 +39,7 @@ class GeographyExtraction
 
     private const LONG_REPLY_TOKENS = 48000;
 
-    private const MAP_SOURCE_FORMAT = 10;
+    private const MAP_SOURCE_FORMAT = 12;
 
     public function isConfigured(): bool
     {
@@ -107,7 +107,7 @@ class GeographyExtraction
         ];
 
         $readings = $world->geographyRecords()->whereNotNull('extraction')->whereIn('record_key', $keys)->orderBy('record_key')->get();
-        $water = $readings->filter(fn (WorldGeographyRecord $reading): bool => in_array($reading->extraction['places'][0]['kind'] ?? null, ['ocean', 'sea'], true)
+        $water = $readings->filter(fn (WorldGeographyRecord $reading): bool => $reading->contract !== 'v6' && in_array($reading->extraction['places'][0]['kind'] ?? null, ['ocean', 'sea'], true)
         );
         $notes = $world->entries()->whereIn('id', $water->map(fn ($reading) => $reading->extraction['places'][0]['entry']))
             ->pluck('notes_md', 'id');
@@ -171,7 +171,7 @@ class GeographyExtraction
             $failed = [];
             ['outcomes' => $outcomes, 'retry_at' => $retryAt] = $this->readRecords($canon, $keys);
             foreach ($outcomes as $key => $outcome) {
-                $this->store($world, $stored->get($key), $key, $this->fingerprint($canon['records'][$key]), $outcome);
+                $this->store($world, $stored->get($key), $key, $canon['records'][$key], $outcome);
                 if ($outcome['error'] !== null) {
                     $failed[] = $key;
                 }
@@ -209,9 +209,9 @@ class GeographyExtraction
         }
     }
 
-    private function fingerprint(array $record): string
+    private function fingerprint(array $record, ?string $contract = null): string
     {
-        return hash('sha256', implode('|', [config('atlas.contract'), config('atlas.model'), config('atlas.provider'), json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]));
+        return hash('sha256', implode('|', [$contract ?? config('atlas.contract'), config('atlas.model'), config('atlas.provider'), json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]));
     }
 
     /** Returns any completed record outcomes and the time a rate-limited batch can resume. */
@@ -385,9 +385,12 @@ class GeographyExtraction
 
     private function hasItsFields(array $fact): bool
     {
+        if (in_array($fact['type'], ['min_land_percent', 'max_land_percent'], true) && ! ($fact['number'] > 0 && $fact['number'] <= 100)) {
+            return false;
+        }
         foreach (self::FACT_FIELDS as $field => $types) {
             $needed = in_array($fact['type'], $types, true) && ! ($field === 'object' && $fact['type'] === 'direction_in');
-            $optional = $field === 'object' && $fact['type'] === 'direction_in';
+            $optional = ($field === 'object' && $fact['type'] === 'direction_in') || ($field === 'second_object' && $fact['type'] === 'connection');
             if (! $optional && ($fact[$field] !== null) !== $needed) {
                 return false;
             }
@@ -449,15 +452,26 @@ class GeographyExtraction
         return $agreed;
     }
 
-    private function store(World $world, ?WorldGeographyRecord $record, string $key, string $fingerprint, array $outcome): void
+    private function store(World $world, ?WorldGeographyRecord $record, string $key, array $source, array $outcome): void
     {
         $record ??= $world->geographyRecords()->make(['record_key' => $key]);
+        $fingerprint = $this->fingerprint($source);
+        // A contract upgrade can lose agreement on a place's kind despite unchanged prose.
+        // Keep the previously agreed identity only when the original input still hashes identically.
+        $prior = $record->extraction['places'][0] ?? null;
+        $place = $outcome['extraction']['places'][0] ?? null;
+        $invalidLand = ($place['nature'] ?? null) === 'cosmological' && in_array($place['kind'], ['continent', 'supercontinent', 'island', 'archipelago'], true);
+        if ($outcome['error'] === null && $prior && (! $place || $invalidLand) && $record->contract !== config('atlas.contract')
+            && $record->fingerprint === $this->fingerprint($source, $record->contract)) {
+            $outcome['extraction']['places'] = [$prior];
+            $outcome['extraction']['identity_contract'] = $record->contract;
+        }
         // A failed reading keeps the last accepted one, so a model outage never empties a map.
         $record->fill($outcome['error'] === null
             ? ['fingerprint' => $fingerprint, 'status' => WorldGeographyRecord::READ, 'extraction' => $outcome['extraction'], 'error' => null, 'read_at' => now()]
             : ['fingerprint' => $record->fingerprint ?? $fingerprint, 'status' => WorldGeographyRecord::FAILED, 'error' => $outcome['error']]);
         $record->fill([
-            'contract' => config('atlas.contract'), 'model' => config('atlas.model'), 'passes' => (int) config('atlas.passes'),
+            'contract' => $outcome['error'] && $record->extraction ? $record->contract : config('atlas.contract'), 'model' => config('atlas.model'), 'passes' => (int) config('atlas.passes'),
             'cost' => (float) $record->cost + $outcome['cost'],
         ])->save();
         if ($outcome['error'] !== null) {

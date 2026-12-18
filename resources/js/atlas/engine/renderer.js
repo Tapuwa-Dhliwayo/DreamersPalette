@@ -926,9 +926,52 @@
     if (A9.kind().overlay) {
       A9.kind().overlay(world, L, el);
     }
+    if (A9.rules.geography) drawGeography(world);
     A9.labels.build(world, gScreen);
     isOverlayDirty = true;
   };
+  function drawGeography(world) {
+    const layer = realm => el("g", {"data-realm": realm, "pointer-events": "none"}, L.routes);
+    const surface = layer("surface");
+    for (const region of world.surface?.territory?.footprints || []) {
+      const line = el("path", { d: region.boundary, transform: "scale("+world.surface.grid.px+")",
+        fill:"none", stroke:region.biome === "forest" ? "#cbeea7" : "#f3cd93",
+        "stroke-width":0.72, opacity:0.82 }, surface);
+      el("title", {}, line).textContent = A9.rules.entities[region.id].name;
+    }
+    for (const network of world.routes) {
+      const g = layer(network.realm);
+      const sky = network.realm === "sky";
+      const colour = sky ? "#ffdb96" : "#cbb6e9";
+      const position = id => network.nodes[id];
+      for (const [a,b] of network.edges) {
+        const start = position(a), end = position(b);
+        if (!start || !end) continue;
+        const d = pathD([start,end]);
+        el("path", {d, fill:"none", stroke:"#151322", "stroke-width":sky ? 4 : 10, opacity:.7}, g);
+        el("path", {d, fill:"none", stroke:colour, "stroke-width":sky ? 2 : 3,
+          "stroke-dasharray":sky ? "10 6" : "5 7", "stroke-linecap":"round"}, g);
+      }
+      for (const key of Object.keys(network.nodes)) {
+        const [cx,cy] = position(key);
+        el("circle", {cx,cy,r:5,fill:"#211b2d",stroke:colour,"stroke-width":2},g);
+      }
+    }
+    for (const def of A9.anchors.landmasses) {
+      if (def.chartReference) {
+        const [cx,cy] = def.chartReference;
+        const g = layer("sky");
+        el("circle",{cx,cy,r:def.anchor.r+15,fill:"none",stroke:"#d8edf1","stroke-dasharray":"2 9","stroke-width":1.5},g);
+      }
+    }
+    for (const f of world.sites) {
+      const g = layer(f.realm);
+      const host = world.features.settlements.find(t => t.id === f.host);
+      const [x,y] = host ? [host.x,host.y] : f.at;
+      el("circle",{cx:x,cy:y,r:9,stroke:"#9ee6ea",fill:"none","stroke-width":2},g);
+    }
+  }
+
   function meanY(pts) {
     let s = 0;
     pts.forEach((p) => {

@@ -12,6 +12,7 @@ import "./generator.climate.js";
 import "./generator.landmass.js";
 import "./generator.islands.js";
 import "./generator.grid.js";
+import "./geography.js";
 import "./generator.world.js";
 import "./generator.planet.js";
 
