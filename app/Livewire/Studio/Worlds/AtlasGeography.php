@@ -32,12 +32,11 @@ class AtlasGeography extends Component
         $this->mapId = $mapId;
     }
 
-    public function generate(AtlasCompiler $compiler, AtlasReading $reader)
+    public function generate(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction)
     {
         Gate::authorize('update', $this->world);
-        if ($reader->current($this->world)?->isActive()) {
-            $this->notice = 'Wait for the current reading to finish or pause it before building a map.';
-
+        $this->notice = '';
+        if ($this->readingWarning($reader, $extraction) !== null) {
             return null;
         }
         $seed = Str::slug($this->world->name).'-'.random_int(1000, 9999);
@@ -56,12 +55,11 @@ class AtlasGeography extends Component
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
-    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, int $revision, ?int $baselineRevision = null, bool $regenerate = false)
+    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction, int $revision, ?int $baselineRevision = null, bool $regenerate = false)
     {
         Gate::authorize('update', $this->world);
-        if ($reader->current($this->world)?->isActive()) {
-            $this->notice = 'Wait for the current reading to finish or pause it before building a map.';
-
+        $this->notice = '';
+        if ($this->readingWarning($reader, $extraction) !== null) {
             return null;
         }
         $map = $this->world->atlasMaps()->findOrFail($this->mapId);
@@ -86,6 +84,22 @@ class AtlasGeography extends Component
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
+    private function readingWarning(AtlasReading $reader, GeographyExtraction $extraction): ?string
+    {
+        if ($reader->current($this->world)?->isActive()) {
+            return 'Reading world records. Map generation will be available once all readings are current.';
+        }
+
+        $pending = $extraction->progress($this->world)['pending'];
+        if ($pending === 0) {
+            return null;
+        }
+
+        $records = $pending === 1 ? '1 record is' : number_format($pending).' records are';
+
+        return 'Map generation paused. '.$records.' pending. Update from canon and Regenerate coastlines use saved readings, which may be outdated. Read the pending records first.';
+    }
+
     #[On('atlas-reading-updated')]
     public function refreshGeography(): void {}
 
@@ -101,7 +115,7 @@ class AtlasGeography extends Component
             : null;
 
         return view('livewire.studio.worlds.atlas-geography', [
-            'reading' => $reader->current($this->world)?->isActive() ?? false,
+            'readingWarning' => $this->readingWarning($reader, $extraction),
             'report' => $report,
             'map' => $map,
             'mapIsStale' => $map?->isBuiltFromWorld() && $map->atlas_source !== $source,

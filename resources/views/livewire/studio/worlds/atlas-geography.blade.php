@@ -13,23 +13,27 @@
                         @endforeach
                     </select>
                 </label>
-                <flux:button size="sm" icon="arrow-path" variant="primary" x-on:click="$wire.rebuild({{ $map->revision }}, baseline)" :disabled="$reading || $report === null">Update from canon</flux:button>
-                <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the approved land and water layout with new coastlines from current canon? The previous revision stays in history." :disabled="$reading || $report === null">Regenerate coastlines</flux:button>
+                <flux:button size="sm" icon="arrow-path" variant="primary" x-on:click="$wire.rebuild({{ $map->revision }}, baseline)" :disabled="$readingWarning !== null || $report === null">Update from canon</flux:button>
+                <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the approved land and water layout with new coastlines from current canon? The previous revision stays in history." :disabled="$readingWarning !== null || $report === null">Regenerate coastlines</flux:button>
+                <p class="compile-source-note w-full">Update from canon keeps the land and water from revision <span x-text="baseline"></span>. Choose the revision with the coastline you want to keep.</p>
             </div>
             @else
-            <flux:button size="sm" icon="arrow-path" wire:click="rebuild({{ $map->revision }})" :disabled="$reading || $report === null">Update from canon</flux:button>
+            <flux:button size="sm" icon="arrow-path" wire:click="rebuild({{ $map->revision }})" :disabled="$readingWarning !== null || $report === null">Update from canon</flux:button>
             @endif
             @else
-            <flux:button size="sm" icon="globe-alt" variant="primary" wire:click="generate" :disabled="$reading || $report === null">Generate map from this world</flux:button>
+            <flux:button size="sm" icon="globe-alt" variant="primary" wire:click="generate" :disabled="$readingWarning !== null || $report === null">Generate map from this world</flux:button>
             @endif
         </div>
         @endcan
     </div>
 
+    @if($readingWarning)
+        <p class="studio-alert" role="alert">{{ $readingWarning }}</p>
+    @endif
     <livewire:studio.worlds.atlas-reading-progress :world="$world" :key="'atlas-reading-'.$world->id" />
     @if($notice)<p class="studio-alert" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
-    @if($mapIsStale)<p class="studio-alert" role="status">Rebuild this map to use the current geography and layout rules.</p>@endif
+    @if($mapIsStale && !$readingWarning)<p class="studio-alert" role="status">Rebuild this map to use the current geography and layout rules.</p>@endif
     @foreach($cityNotes as $line)<p class="compile-source-note">{{ $line }}</p>@endforeach
 
 
