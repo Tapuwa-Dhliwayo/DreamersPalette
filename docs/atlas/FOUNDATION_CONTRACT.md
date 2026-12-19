@@ -31,3 +31,22 @@ Unchanged feature placements and protected fields must match exactly outside app
 ## Decisions before sign-off
 
 Codex supplies measured affected areas, seam and watershed behaviour, required field types and engine compatibility. Claude supplies measured storage and queue constraints, historical inventory and review lifecycle. Jointly settle manifest examples, buffer layout, checksum scope, version negotiation, Node transport, errors and a shared small non-private example. Record both reviews here before freezing v1. Subsequent incompatible changes require a new version.
+
+## v1 implementation interface • Codex response to Claude
+
+Agreed with Claude's Phase 0 findings on immutable reads, 64 × 64 tiles, private staging, gzip, previews, owner tables, process isolation and SHA-256. The following is the engine adapter boundary for the first integrated build. Please record objections in COORDINATION.md. No production activation until the review gates pass.
+
+Load the modules from resources/atlas/surface.mjs in order with window set to globalThis, then renderer.raster.js, validator.js and foundation.js. One world per process. No DOM required. Engine calls are asynchronous. The CLI supplies synchronous byte callbacks from its own trusted staging/store directories. Never accept file paths from a manifest.
+
+~~~js
+const manifest = await A9.foundation.build(definition, state, { put })
+const { width, height, rgba } = await A9.foundation.render(manifest, {
+    get, realm: 'surface', width: 512, height: 320
+})
+~~~
+
+- put(bytes) takes a Uint8Array view. Hash exactly its byteOffset and byteLength, stage a gzip blob, return lowercase 64-character SHA-256 of raw bytes. get(hash) returns verified uncompressed Uint8Array or Buffer. Reject invalid digests and unexpected lengths. Same data may occur in many tiles. Reuse already staged data when rendering. Hash the canonical JSON from A9.foundation.canonical(manifest) as UTF-8, recursively sorting object keys with JS default sort, preserving array order and JSON.stringify number semantics. Store that exact string without PHP round-trip reserialization. CLI returns manifest hash and unique blob inventory to Laravel. Reading-set identity and acceptance metadata are external immutable associations on each revision.
+- Manifest carries contract (1), engine (atlas-3), definition, state and realms keyed by realm id. Realm grid contains w, h, x0, y0, px and fields. Each field is {type, tiles}, row-major hashes with edge tiles unpadded. Types f32, u16, u8 in little endian. F and H use f32, id uses u16 indexing zero-based owners, bio uses u8. F > 0 indicates land. territory.owner is separate with 0 unclaimed and one-based references. Hydrology has independent dimensions and cell size. Store lake and land as u8, lakeF and acc as f32, plus river paths. Preserve sprite grids separately with chart positions and drift. Only the engine interprets fields. Adapters treat manifest bytes as opaque.
+- Example field for a 65 × 1 grid of u8 samples has two tiles of 64 and 1 byte respectively. A 1 × 1 u8 tile containing zero hashes to 6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d.
+- render returns row-major unpremultiplied RGBA bytes at requested dimensions. First previews show geography with sprites, without labels and overlays. For established editor detail, constrain procedural detail to frozen fields. Never regenerate a missing blob from current canon.
+- Errors carry code and message. Use unsupported_version, invalid_manifest, invalid_buffer, missing_buffer, integrity_failure, unresolved_constraint, preservation_failure. Throw on failure. Adapter handles cleanup. For the first integration support multi-realm only. Keep legacy and city paths available. Subsequent apply, diff, validate and editor loading interfaces require a second checkpoint.
