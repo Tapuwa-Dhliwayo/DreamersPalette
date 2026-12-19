@@ -20,6 +20,10 @@ class AtlasMapController extends Controller
     {
         Gate::authorize('update', $world);
         $atlas = $this->findAtlas($world, $map);
+        // An earlier frozen revision opens read only, from its own foundation.
+        $retained = $request->integer('revision') && $request->integer('revision') !== $atlas->revision
+            ? $atlas->versions()->where('revision', $request->integer('revision'))->whereNotNull('manifest')->firstOrFail()
+            : null;
 
         return response()->view('atlas.editor', [
             'title' => $atlas->title,
@@ -28,7 +32,8 @@ class AtlasMapController extends Controller
                 'saveUrl' => route('studio.world.map.atlas.save', [$world, $atlas->id]),
                 'backUrl' => route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]),
                 'links' => $this->links($world, $atlas->atlas_definition),
-                'foundation' => $this->foundation($world, $atlas),
+                'foundation' => $this->foundation($world, $atlas, $retained?->manifest ?? $atlas->currentManifest()),
+                'viewing' => $retained?->revision,
             ],
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -90,10 +95,8 @@ class AtlasMapController extends Controller
     }
 
     /** A revision with frozen geometry opens from its own verified bytes, read-only for now. */
-    private function foundation(World $world, WorldMap $atlas): ?array
+    private function foundation(World $world, WorldMap $atlas, ?string $manifest): ?array
     {
-        $manifest = $atlas->currentManifest();
-
         return $manifest === null ? null : [
             'manifest' => $manifest,
             'manifestUrl' => route('studio.world.map.foundation', [$world, $atlas->id, $manifest]),

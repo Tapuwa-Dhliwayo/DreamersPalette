@@ -68,6 +68,12 @@ class AtlasGeography extends Component
             return null;
         }
         $map = $this->world->atlasMaps()->findOrFail($this->mapId);
+        if (! $regenerate && $map->currentManifest() !== null) {
+            // Its land may have come from accepted additions that a rebuild would draw again from the definition.
+            $this->notice = 'This map grows through Check for new geography. Regenerate coastlines to redesign it from the records.';
+
+            return null;
+        }
         $seed = $map->atlas_definition['seed'] ?? Str::slug($this->world->name);
         $baseline = null;
         if (! $regenerate && ($map->atlas_definition['kind'] ?? null) === 'multi-realm'
@@ -128,6 +134,7 @@ class AtlasGeography extends Component
             'report' => $report,
             'map' => $map,
             'mapIsStale' => $map?->isBuiltFromWorld() && $map->atlas_source !== $source,
+            'frozen' => $map?->currentManifest() !== null,
             // A generated world with surface land can grow by proposals around its established geography.
             'foundationMap' => $map?->isBuiltFromWorld() && ($map->atlas_definition['kind'] ?? null) === 'multi-realm'
                 && collect($map->atlas_definition['anchors']['landmasses'] ?? [])->contains('realm', 'surface'),

@@ -121,7 +121,7 @@ class AtlasProposalReview extends Component
         return AtlasProposal::where('world_map_id', $this->mapId)->whereIn('status', $statuses)->latest('id')->first();
     }
 
-    public function render()
+    public function render(GeographyExtraction $extraction)
     {
         $map = $this->map();
         $proposal = $this->proposal();
@@ -142,6 +142,8 @@ class AtlasProposalReview extends Component
             'proposal' => $proposal,
             'job' => $job,
             'stale' => $proposal !== null && $proposal->parent_revision !== $map->revision,
+            'outdated' => $proposal !== null && $proposal->status !== AtlasProposalStatus::Preparing
+                && ! $proposal->readingSet->matches($extraction->currentReadings($this->world)),
             'keepsEverything' => $proposal !== null && $this->keepsEverything($proposal),
             'realms' => $realms,
             'realmNames' => collect($map->atlas_definition['realms'] ?? [])->pluck('name', 'id'),

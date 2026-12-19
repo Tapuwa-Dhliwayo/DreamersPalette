@@ -22,8 +22,13 @@
 
     @case(\App\Enums\AtlasProposalStatus::Empty)
         <div class="atlas-proposal-outcome">
-            <p>Nothing new to add. Every place the records describe is already on the map.</p>
-            @can('update', $world)<flux:button size="sm" variant="ghost" icon="x-mark" wire:click="dismiss">Close</flux:button>@endcan
+            <p>{{ $outdated ? 'Nothing new was found, but the records have changed since this check.' : 'Nothing new to add. Every place the records describe is already on the map.' }}</p>
+            @can('update', $world)
+            <div class="studio-heading-actions">
+                @if($outdated)<flux:button size="sm" icon="arrow-path" wire:click="check">Check again</flux:button>@endif
+                <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="dismiss">Close</flux:button>
+            </div>
+            @endcan
         </div>
         @break
 
@@ -57,6 +62,8 @@
 
             @if($stale)
             <p class="studio-alert" role="alert">The map changed after this check. Check again to place these against the current map.</p>
+            @elseif($outdated)
+            <p class="studio-alert" role="status">The records changed after this check. Adding now places what was read at the time; check again to include the changes.</p>
             @endif
 
             @if(count($realms) > 1)
@@ -124,6 +131,7 @@
                 <flux:button size="sm" icon="arrow-path" variant="primary" wire:click="check">Check again</flux:button>
                 @elseif($keepsEverything)
                 <flux:button size="sm" icon="plus" variant="primary" wire:click="accept" :disabled="$blockers->isNotEmpty()">{{ $changes->count() === 1 ? 'Add this place to the atlas' : 'Add these places to the atlas' }}</flux:button>
+                @if($outdated)<flux:button size="sm" icon="arrow-path" wire:click="check">Check again</flux:button>@endif
                 @else
                 <flux:button size="sm" icon="arrow-path" variant="primary" wire:click="recheck" :disabled="$kept === []">{{ count($kept) === 1 ? 'Check again with 1 place' : 'Check again with '.count($kept).' places' }}</flux:button>
                 @endif

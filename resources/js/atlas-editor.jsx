@@ -63,6 +63,7 @@ async function mountFrozen(boot) {
       links: boot.links,
       focusEntryId: Number(new URLSearchParams(window.location.search).get("entry")),
       frozen: true,
+      readOnlyLabel: boot.viewing ? `Revision ${boot.viewing} · read only` : "Established map · read only",
     });
   } catch (error) {
     detach();

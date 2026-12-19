@@ -15,6 +15,9 @@
             @can('update', $world)
             @if(! $map->trashed())
             <div class="studio-heading-actions">
+                @if($selected->manifest && $selected->revision !== $map->revision)
+                <flux:button size="sm" icon="eye" :href="route('studio.world.map.atlas', ['world' => $world, 'map' => $map->id, 'revision' => $selected->revision])">Open this revision</flux:button>
+                @endif
                 <flux:button size="sm" icon="bookmark" wire:click="nameMilestone">{{ $milestone ? 'Rename milestone' : 'Name milestone' }}</flux:button>
                 @if($selected->revision !== $map->revision)
                 <flux:button size="sm" icon="arrow-uturn-left" variant="primary" wire:click="restore({{ $map->revision }})" wire:confirm="Restore revision {{ $selected->revision }} as a new revision? The revisions after it stay in history.">Restore this map</flux:button>

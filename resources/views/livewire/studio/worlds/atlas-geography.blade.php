@@ -19,6 +19,12 @@
     @can('update', $world)
     <details class="atlas-rebuild" wire:ignore.self>
         <summary>Rebuild the whole map</summary>
+        @if($frozen)
+        <div class="atlas-rebuild-controls">
+            <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the established land and water with new coastlines from current canon? The current revision stays in history." :disabled="$readingWarning !== null || $report === null">Regenerate coastlines</flux:button>
+            <p class="compile-source-note w-full">Draws the whole map again from the records. Places added since the map was established are placed afresh.</p>
+        </div>
+        @else
         <div class="atlas-rebuild-controls" x-data="{ baseline: {{ $map->atlas_definition['rules']['baseline']['revision'] ?? $map->revision }} }">
             <label>Keep surface from
                     <select class="rounded border bg-transparent p-1" x-model.number="baseline">
@@ -31,6 +37,7 @@
                 <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the approved land and water layout with new coastlines from current canon? The previous revision stays in history." :disabled="$readingWarning !== null || $report === null">Regenerate coastlines</flux:button>
                 <p class="compile-source-note w-full">Update from canon keeps the land and water from revision <span x-text="baseline"></span>. Choose the revision with the coastline you want to keep.</p>
             </div>
+        @endif
     </details>
     @endcan
     @endif

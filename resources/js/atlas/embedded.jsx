@@ -14,7 +14,7 @@ import App from "./App.jsx";
 // One atlas per document. DreamersPalette owns the map, its access and its revisions.
 export function mountAtlas(
   root,
-  { definition, state, revision, save = null, backUrl, links = null, focusEntryId = 0, needsFirstSave = state === null, frozen = false },
+  { definition, state, revision, save = null, backUrl, links = null, focusEntryId = 0, needsFirstSave = state === null, frozen = false, readOnlyLabel = "" },
 ) {
   if (atlas.definition) {
     throw new Error("Dispose of the open atlas before mounting another map in this document.");
@@ -50,6 +50,7 @@ export function mountAtlas(
   // entry links and relationships belong to the host, not to the saved definition
   atlas.links = links;
   atlas.frozen = frozen;
+  atlas.readOnlyLabel = readOnlyLabel;
 
   // Restoring a frozen world reopens it from the manifest, so each build leaves the views
   // uneditable again: the engine offers no brush on a view that is not editable.
@@ -131,5 +132,6 @@ export function mountAtlas(
     openWorld(null);
     atlas.links = null;
     atlas.frozen = false;
+    atlas.readOnlyLabel = "";
   };
 }
