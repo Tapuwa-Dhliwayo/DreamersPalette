@@ -869,7 +869,9 @@
     const { baseline, geography } = A9.rules;
     const surface = world.surface;
     if (baseline && !baseline.mask) {
-      add("baseline", "Approved land and water", false, "Cannot verify the saved surface for revision " + baseline.revision);
+      const matches = !!world.savedSurfaceHash && world.savedSurfaceHash === baseline.hash;
+      add("baseline", "Approved land and water", matches,
+        (matches ? "Matches the saved surface for revision " : "Cannot verify the saved surface for revision ") + baseline.revision);
     }
     if (baseline?.mask && surface) {
       const packed = atob(baseline.mask);
