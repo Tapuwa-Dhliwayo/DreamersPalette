@@ -508,7 +508,7 @@
     const n = w * (rowEnd - rowStart);
     const F = new Float32Array(n),
       Hh = new Float32Array(n),
-      id = new Uint8Array(n),
+      id = new Uint16Array(n),
       bio = new Uint8Array(n);
     const edits = ctx.edits && ctx.edits.any ? ctx.edits : null;
     const cores = ctx.cores || [];
@@ -536,7 +536,7 @@
       for (let i = 0; i < w; i++) {
         const x = x0 + (i + 0.5) * px;
         let best = -999,
-          bi = 255;
+          bi = -1;
         for (let c = 0; c < cand.length; c++) {
           const L = lms[cand[c]],
             bb = L.bbox;
@@ -560,14 +560,14 @@
           const d = Math.hypot(x - cr[1], y - cr[2]);
           if (d < cr[3]) {
             best = Math.max(best, 6 + 30 * (1 - d / cr[3]));
-            if (bi === 255) {
+            if (bi < 0) {
               bi = cr[4];
             }
           }
         }
         const k = (j - rowStart) * w + i;
         F[k] = best;
-        id[k] = best > 0 ? (bi === 255 ? fallback : bi) : 255;
+        id[k] = best > 0 ? (bi < 0 ? fallback : bi) : 255;
         // elevation & biome: full resolution near coasts; on a coarse lattice inland (filled in below)
         if (best > 0 && (cs === 1 || best < coastBand || (i % cs === 0 && j % cs === 0))) {
           const L = lms[id[k]];
@@ -651,7 +651,7 @@
     const F = new Float32Array(n),
       Hh = new Float32Array(n),
       bio = new Uint8Array(n),
-      id = new Uint8Array(n);
+      id = new Uint16Array(n);
     const oct = 6;
     for (let j = 0; j < h; j++) {
       const y = y0 + (j + 0.5) * px;
@@ -744,7 +744,7 @@
     const n = w * h;
     const hh = new Float32Array(n),
       land = new Uint8Array(n),
-      lid = new Uint8Array(n);
+      lid = new Uint16Array(n);
     for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         let s = 0,

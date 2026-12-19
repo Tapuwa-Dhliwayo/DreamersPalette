@@ -76,7 +76,7 @@ export function installGridWorkers(generator, definition, workerCount) {
       h: size.h,
       F: new Float32Array(n),
       H: new Float32Array(n),
-      id: new Uint8Array(n),
+      id: new Uint16Array(n),
       bio: new Uint8Array(n),
     };
     let rowsDone = 0;

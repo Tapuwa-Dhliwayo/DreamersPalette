@@ -233,8 +233,8 @@
       Hh = grid.H,
       bio = grid.bio;
     const pal = raster.palettes[opts.palette || "gold"];
-    const land = new ImageData(w, h),
-      water = new ImageData(w, h);
+    const image = () => opts.pixelsOnly ? { data: new Uint8ClampedArray(w * h * 4) } : new ImageData(w, h);
+    const land = image(), water = image();
     const L8 = land.data,
       W8 = water.data;
     const depth = opts.depthW;
@@ -460,6 +460,7 @@
         t0 = performance.now();
       }
     }
+    if (opts.pixelsOnly) return { land: L8, water: W8 };
     const lc = document.createElement("canvas");
     lc.width = w;
     lc.height = h;
