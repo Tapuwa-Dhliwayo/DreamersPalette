@@ -1,9 +1,11 @@
 import './sandbox';
+import editorialPreview from './editorial-preview';
 import { showIncident } from './services/incidentNotice';
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import { getGrammarSuggestions, getThesaurusSuggestions, getDefinitions, getSpellingSuggestions } from './services/writingAssistantService';
 import relationshipNetwork from './relationshipNetwork';
 
+Alpine.data('editorialPreview', editorialPreview);
 Alpine.data('relationshipNetwork', relationshipNetwork);
 
 const authorFocusKey = 'dp-author-focus';
@@ -106,6 +108,20 @@ Alpine.data('manuscriptEditor', (initial) => ({
             localStorage.setItem(this.recoveryKey(), JSON.stringify({ title: this.title, content_md: this.content,
                 summary_md: this.summary, revision: this.revision, writer_id: this.writerId, pending_request_uuid: this.pendingSave?.request_uuid || null, saved_at: new Date().toISOString() }));
         } catch { this.error = 'Device recovery could not be stored. Save to the server or download your local copy before leaving.'; }
+    },
+    async editorial(url, excerpt = false) {
+        const chapter = this.chapterId;
+        const text = this.content;
+        const target = new URL(url);
+        if (excerpt) {
+            if (!this.selection || text.slice(this.selectionStart, this.selectionStart + this.selection.length) !== this.selection) return;
+            target.searchParams.set('start', Array.from(text.slice(0, this.selectionStart)).length);
+            target.searchParams.set('length', Array.from(this.selection).length);
+        }
+        if (!(await this.flush()) || this.chapterId !== chapter || this.content !== text) return;
+        target.searchParams.set('chapter', chapter);
+        target.searchParams.set('revision', this.revision);
+        window.location.assign(target);
     },
     async flush(drain = true) {
         do {

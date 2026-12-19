@@ -344,6 +344,13 @@ class AccountAccess
         });
     }
 
+    public function canReviewManuscript(User $user, Manuscript $book): bool
+    {
+        return $user->hasVerifiedEmail() && $user->can('account.external-access')
+            && $book->author_id === $user->id && $user->can('view', $book) && $user->can('update', $book)
+            && $user->externalGrants()->where('resource_type', 'manuscript')->where('resource_id', $book->id)->exists();
+    }
+
     private function manuscript(User $user, int $id): array
     {
         [$manuscript] = $this->resolve($user, 'manuscript', Manuscript::class, $id);

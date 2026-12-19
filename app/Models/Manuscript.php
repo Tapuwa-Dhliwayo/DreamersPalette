@@ -20,6 +20,7 @@ class Manuscript extends Model
     protected function casts(): array
     {
         return [
+            'editorial_settings' => 'array',
             'author_id' => 'integer',
             'world_id' => 'integer',
             'working_draft_number' => 'integer',

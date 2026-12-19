@@ -13,6 +13,7 @@ use App\Livewire\Studio\AssistantConnections;
 use App\Livewire\Studio\Incidents;
 use App\Livewire\Studio\Manuscripts\Compile;
 use App\Livewire\Studio\Manuscripts\Details;
+use App\Livewire\Studio\Manuscripts\Editorial;
 use App\Livewire\Studio\Manuscripts\Index;
 use App\Livewire\Studio\Manuscripts\Publishing;
 use App\Livewire\Studio\Manuscripts\RestoreDraft;
@@ -40,7 +41,7 @@ Route::prefix('studio')->name('studio.')->middleware([PreventAuthenticationCachi
     Route::get('/reviews', App\Livewire\Studio\Reviews\Index::class)->middleware('can:reviews.view')->name('reviews');
     Route::get('/reviews/{grant}', App\Livewire\Studio\Reviews\Workspace::class)->whereNumber('grant')->middleware('can:reviews.view')->name('review');
     Route::get('/incidents', Incidents::class)->middleware('can:incidents.manage')->name('incidents');
-    Route::get('/assistant-connections', AssistantConnections::class)->middleware(PermissionMiddleware::class.':worlds.update|poems.update')->name('assistant-connections');
+    Route::get('/assistant-connections', AssistantConnections::class)->middleware(PermissionMiddleware::class.':worlds.update|poems.update|manuscripts.update')->name('assistant-connections');
     Route::get('/worlds/{world}/sandbox', Sandbox::class)->whereNumber('world')->middleware('can:worlds.update')->name('world.sandbox');
     Route::get('/worlds', App\Livewire\Studio\Worlds\Index::class)->middleware('can:worlds.view')->name('worlds');
     Route::get('/worlds/{world}/calendars', Calendars::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.calendars');
@@ -57,6 +58,7 @@ Route::prefix('studio')->name('studio.')->middleware([PreventAuthenticationCachi
     Route::get('/manuscripts/{manuscript}/review-access', ReviewAccess::class)->middleware('can:manuscripts.view')->whereNumber('manuscript')->name('manuscript.review-access');
     Route::get('/manuscripts/{manuscript}/publishing', Publishing::class)->middleware('can:manuscripts.view')->whereNumber('manuscript')->name('manuscript.publishing');
     Route::get('/manuscripts/{manuscript}/drafts/{draft}/maps/{map}/image', DraftMapImageController::class)->middleware('can:manuscripts.view')->whereNumber(['manuscript', 'draft', 'map'])->name('draft.map.image');
+    Route::get('/manuscripts/{manuscript}/editorial', Editorial::class)->middleware('can:manuscripts.update')->whereNumber('manuscript')->name('manuscript.editorial');
     Route::get('/manuscripts/{manuscript}/details', Details::class)->middleware('can:manuscripts.view')->whereNumber('manuscript')->name('manuscript.details');
     Route::get('/manuscripts/{manuscript}/drafts/{draft}/restore', RestoreDraft::class)->middleware('can:manuscripts.view')->whereNumber(['manuscript', 'draft'])->name('draft.restore');
     Route::get('/manuscripts/{manuscript}/compile', Compile::class)->middleware('can:manuscripts.view')->whereNumber('manuscript')->name('compile');

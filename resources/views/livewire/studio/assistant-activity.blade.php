@@ -7,13 +7,21 @@
         <h2>Assistant activity</h2>
         <p>Responses continue when you leave. Updates are saved here.</p>
         <div class="studio-activity-status" role="status" aria-live="polite">{{ $activeCount }} working · {{ $unreadCount }} need review</div>
-        @forelse($activity as $activityTurn)
+        @foreach($batches as $batch)
+            <article wire:key="editorial-activity-{{ $batch->batch }}">
+                <a href="{{ route('studio.manuscript.editorial',['manuscript'=>$batch->manuscript_id,'pass'=>$batch->id]) }}">{{ $batch->title }} · Editorial pass</a>
+                <strong>{{ $batch->working ? 'Processing chapters' : ($batch->ready == $batch->chapters ? 'Preview ready' : 'Needs attention') }}</strong>
+                <p>{{ $batch->ready }} of {{ $batch->chapters }} previews ready</p>
+                @unless($batch->working)<button type="button" wire:click="acknowledgeBatch({{ $batch->id }})">Mark reviewed</button>@endunless
+            </article>
+        @endforeach
+        @foreach($activity as $activityTurn)
             <article wire:key="activity-{{ $activityTurn->id }}">
                 <a href="{{ $activityTurn->activityUrl() }}">{{ $activityTurn->activityTitle() }}</a>
                 <strong>{{ ['queued'=>'Question saved','running'=>'Working in background','completed'=>'Answer ready','paused'=>'Question pending · continue reading','failed'=>'Needs attention','cancelled'=>'Stopped'][$activityTurn->status] ?? $activityTurn->status }}</strong>
                 <p>{{ match($activityTurn->status) { 'completed' => 'Your response is saved in the conversation.', 'paused' => 'Your question is still pending. Open the session to continue from saved reading.', 'failed' => $activityTurn->error, 'cancelled' => 'Your question and completed reading remain saved.', default => $activityTurn->progress } }}</p>
                 @if(!$activityTurn->isActive())<button type="button" wire:click="acknowledge({{ $activityTurn->id }})">Mark reviewed</button>@endif
             </article>
-        @empty<p>No outstanding assistant activity.</p>@endforelse
+        @endforeach
     </section>
 </div>

@@ -291,11 +291,8 @@ class AssistantProviders
         }
     }
 
-    private function api(AssistantConnection $connection, string $prompt, Closure $append, Closure $cancelled, AssistantRequest $usage): void
+    public static function apiRequest(AssistantConnection $connection, int $timeout): array
     {
-        if (! $connection->credential) {
-            throw new RuntimeException('Save an API key for this connection first.');
-        }
         $anthropic = $connection->provider === 'anthropic';
         $endpoint = match ($connection->provider) {
             'openrouter' => 'https://openrouter.ai/api/v1/chat/completions',
@@ -303,8 +300,20 @@ class AssistantProviders
             'anthropic' => 'https://api.anthropic.com/v1/messages',
             default => throw new RuntimeException('Unsupported provider.'),
         };
-        $request = Http::connectTimeout(15)->timeout(config('worldbuilding.timeout'))->withOptions(['stream' => true]);
+        $request = Http::connectTimeout(15)->timeout($timeout);
         $request = $anthropic ? $request->withHeaders(self::anthropicHeaders($connection->credential)) : $request->withToken($connection->credential);
+
+        return [$endpoint, $request];
+    }
+
+    private function api(AssistantConnection $connection, string $prompt, Closure $append, Closure $cancelled, AssistantRequest $usage): void
+    {
+        if (! $connection->credential) {
+            throw new RuntimeException('Save an API key for this connection first.');
+        }
+        $anthropic = $connection->provider === 'anthropic';
+        [$endpoint, $request] = self::apiRequest($connection, config('worldbuilding.timeout'));
+        $request = $request->withOptions(['stream' => true]);
         $payload = ['model' => $connection->model, 'stream' => true, 'messages' => [['role' => 'user', 'content' => $prompt]]];
         $payload[$connection->provider === 'openai' ? 'max_completion_tokens' : 'max_tokens'] = config('worldbuilding.max_output_tokens');
         if (! $anthropic) {

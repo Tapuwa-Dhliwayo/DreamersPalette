@@ -17,7 +17,7 @@ class ManuscriptChapter extends Model
 
     protected function casts(): array
     {
-        return ['manuscript_id' => 'integer', 'revision' => 'integer', 'position' => 'integer'];
+        return ['editorial_settings' => 'array', 'manuscript_id' => 'integer', 'revision' => 'integer', 'position' => 'integer'];
     }
 
     protected static function booted(): void

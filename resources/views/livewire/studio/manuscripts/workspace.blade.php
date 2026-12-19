@@ -5,6 +5,7 @@
         role="group" aria-label="Selected text actions" @pointerdown.prevent>
         @if($canBrowseWorld)<button type="button" @click="referenceBrowser(true)" :disabled="!selection || Array.from(selection).length > 2000"><flux:icon.link variant="micro" /> Link to world</button>@endif
         <button type="button" @click="openAssist()" :disabled="!selection || selection.length > 1000" title="Writing assistance (Alt + Enter)"><flux:icon.language variant="micro" /> Assist</button>
+        @can('update', $manuscript)<button type="button" @mousedown.prevent @click="editorial(@js(route('studio.manuscript.editorial', $manuscript)), true)" :disabled="!canWrite || !chapterId" title="Edit selection" aria-label="Edit selection"><flux:icon.document-magnifying-glass variant="micro" /><span class="studio-toolbar-label">Edit selection</span></button>@endcan
         <span class="selection-tools-divider" aria-hidden="true"></span>
         <button type="button" @click="wrap('**')" aria-label="Bold selected text" title="Bold"><strong>B</strong></button>
         <button type="button" @click="wrap('*')" aria-label="Italicise selected text" title="Italic"><em>I</em></button>
@@ -83,7 +84,7 @@
                 @endif
             </aside>
             <main id="studio-main" class="studio-writing">
-                <div class="writing-toolbar" role="toolbar" aria-label="Writing tools">
+                <div class="writing-toolbar flex-wrap" role="toolbar" aria-label="Writing tools">
                     <button type="button" class="studio-chapters-toggle" @click="chaptersOpen = !chaptersOpen" :aria-expanded="chaptersOpen" aria-controls="studio-chapter-list"><flux:icon.bars-3 variant="micro" /> Chapters</button>
                     <template x-if="canWrite && mode !== 'preview'">
                         <button type="button" class="studio-focus-toggle" aria-label="Focus" title="Focus"
@@ -103,6 +104,7 @@
                     <div class="writing-tools-right">
                         @if($canBrowseWorld)<button type="button" @click="referenceBrowser()" aria-label="Encyclopedia"><flux:icon.book-open variant="micro" /><span class="studio-toolbar-label">Encyclopedia</span></button>@endif
                         <button type="button" class="writing-assist" @mousedown.prevent @click="openAssist()" :disabled="!selection || !canWrite" title="Writing assistance (Alt + Enter)" aria-label="Assist"><flux:icon.language variant="micro" /><span class="studio-toolbar-label">Assist</span></button>
+                        @can('update', $manuscript)<button type="button" @mousedown.prevent @click="editorial(@js(route('studio.manuscript.editorial', $manuscript)), false)" :disabled="!canWrite || !chapterId" title="Editorial pass" aria-label="Editorial pass"><flux:icon.document-magnifying-glass variant="micro" /><span class="studio-toolbar-label">Editorial pass</span></button>@endcan
                         <flux:dropdown position="bottom" align="end">
                             <button type="button" class="writing-view" aria-label="View"><flux:icon.eye variant="micro" /><span class="studio-toolbar-label" x-text="({ write: 'Edit', preview: 'Preview', split: 'Side by side' })[mode]"></span><flux:icon.chevron-down variant="micro" /></button>
                             <flux:menu>

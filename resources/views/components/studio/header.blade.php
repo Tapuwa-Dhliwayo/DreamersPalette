@@ -37,7 +37,7 @@
                 <div class="app-world-search-field"><livewire:studio.world-search :world="$world" :manuscript="$manuscript" /><button type="button" class="app-world-search-close" aria-label="Close search" @click="sheet = false"><flux:icon.x-mark variant="micro" /></button></div>
             </div>
         @endcan
-        @canany(['worlds.update', 'poems.update'])<livewire:studio.assistant-activity />@endcanany
+        @canany(['worlds.update', 'poems.update', 'manuscripts.update'])<livewire:studio.assistant-activity />@endcanany
     </div>
     <flux:dropdown class="app-user-menu" position="bottom" align="end">
         <button type="button" class="app-user" aria-label="Account menu">{{ $user->profile?->display_name ?: $user->name }}<flux:icon.chevron-down variant="micro" /></button>

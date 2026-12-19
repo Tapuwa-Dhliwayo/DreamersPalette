@@ -37,7 +37,7 @@ class AssistantConnections extends Component
 
     public function mount(): void
     {
-        abort_unless(auth()->user()->canAny(['worlds.update', 'poems.update']), 403);
+        abort_unless(auth()->user()->canAny(['worlds.update', 'poems.update', 'manuscripts.update']), 403);
     }
 
     public function edit(?int $id = null): void
