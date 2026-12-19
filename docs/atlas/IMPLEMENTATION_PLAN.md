@@ -57,3 +57,5 @@ Claude owns storage of reading outcomes. Codex must provide a single agreed hand
 ## Product defaults for review
 
 Keep existing resolution per map with versioned dimensions. Preserve accepted land, water, elevation, ownership, placements, region boundaries, routes, edits and established rivers and biomes. Permit label reflow. Pin or store any derived geography needed for faithful restoration. A saved image is visual evidence only. Mark unsupported historical reconstructions as approximate. Keep archived land by default, allow map-only geography, and allow one primary atlas without deleting other maps. Treat revision 19 as a comparison reference only until Tapuwa explicitly establishes a version. Keep each phase independently reviewable. No automatic rollout.
+
+See [initial engine measurements](ENGINE_FINDINGS.md) for the storage and watershed experiments.
