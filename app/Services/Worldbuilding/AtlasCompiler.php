@@ -124,11 +124,16 @@ class AtlasCompiler
         $this->layOutTopLevel($tops);
         if ($baseline !== null) {
             $this->restorePositions($tops, $baseline['land']);
+        } else {
+            $this->fitFinalAnchors($tops);
         }
         foreach ($tops as $id) {
             $this->addLandmass($id);
         }
         $this->addContinentalRegions($tops, $baseline['land'] ?? []);
+        if ($baseline === null) {
+            $this->clearContinentalExtensions($tops);
+        }
         $this->addGroups();
         // open water first, so what lies in it can be set by it
         $this->addOpenWater(openOnly: true, approved: $baseline['land'] ?? []);
@@ -379,7 +384,7 @@ class AtlasCompiler
         $this->landmasses = array_replace($land, $this->landmasses);
     }
 
-    private function addLandmass(int $id): void
+    private function addLandmass(int $id, bool $reposition = false): void
     {
         $at = $this->at[$id];
         $slug = $this->slug($id);
@@ -407,7 +412,9 @@ class AtlasCompiler
             $def['fallback'] = true;
         }
         $this->landmasses[$slug] = $def;
-        $this->entity($id, $realm);
+        if (! $reposition) {
+            $this->entity($id, $realm);
+        }
     }
 
     private function continentAnchor(int $id): array
@@ -443,14 +450,42 @@ class AtlasCompiler
                     $extensions[$label['entity']] = $extension;
                 }
             }
+            // Some readings describe the physical divisions by bearing and contents
+            // but omit an extent. Only propose a shape for peer divisions on new land.
+            $divisions = $old ? [] : $this->proposedDivisions($host);
             $regions = $this->children($host, fn (int $child): bool => $this->layerOf($child) === 'surface'
                 && $this->places[$child]['kind'] === 'region'
-                && (isset($extensions[$this->slug($child)]) || $this->hasGeography($child, 'continental_extension', 'polar_extension') || ($this->places[$child]['legacy'] && preg_match('/\b(?:geographic(?:al)?|continental) region\b/iu', $this->places[$child]['quote']) === 1))
+                && (isset($divisions[$child]) || isset($extensions[$this->slug($child)]) || $this->hasGeography($child, 'continental_extension', 'polar_extension') || ($this->places[$child]['legacy'] && preg_match('/\b(?:geographic(?:al)?|continental) region\b/iu', $this->places[$child]['quote']) === 1))
                 && in_array($this->statedSide($child, $host), ['north', 'south', 'east', 'west'], true));
             foreach ($regions as $region) {
                 $this->addContinentalRegion($region, $host, $hostSlug, $extensions[$this->slug($region)] ?? null);
+                if (isset($divisions[$region]) && ! $this->hasGeography($region, 'continental_extension', 'polar_extension')) {
+                    $this->entities[$this->slug($region)]['proposedNote'] .= ' Its extent is proposed from neighbouring physical divisions and their contents.';
+                }
             }
         }
+    }
+
+    private function proposedDivisions(int $host): array
+    {
+        $peers = [];
+        foreach ($this->children($host) as $id) {
+            $place = $this->places[$id];
+            if ($place['kind'] !== 'region' || $place['nature'] !== 'physical' || $this->layerOf($id) !== 'surface'
+                || $this->factValue($id, 'size') !== null || $this->isAncestralRegion($id)
+                || $this->children($id, fn ($child) => $this->layerOf($child) === 'surface') === []) {
+                continue;
+            }
+            $side = $this->statedSide($id, $host);
+            if (in_array($side, ['north', 'south', 'east', 'west'], true)) {
+                $peers[$side][] = $id;
+            }
+        }
+        if (count($peers) < 2) {
+            return [];
+        }
+
+        return collect($peers)->filter(fn ($ids) => count($ids) === 1)->flatten()->flip()->all();
     }
 
     private function addContinentalRegion(int $id, int $host, string $hostSlug, ?array $extension): void
@@ -1155,14 +1190,34 @@ class AtlasCompiler
                 return $this->inFrame(($a['x'] + $b['x']) / 2, ($a['y'] + $b['y']) / 2, true);
             }
         }
-        $shore = collect($this->factsOf('offshore_of'))->where('subject', $id)->pluck('object')
-            ->sortBy(fn ($target) => $this->at[$target]['ry'] ?? INF)->first();
+        $bearings = collect($this->factsOf('direction_from'))->where('subject', $id)
+            ->filter(fn ($fact) => isset($this->at[$fact['object']]))->pluck('value', 'object');
+        $shore = collect([...$this->factsOf('offshore_of'), ...$this->factsOf('coastal_water')])
+            ->where('subject', $id)->pluck('object')->unique()
+            ->filter(fn ($target) => $bearings->has($target) && isset($this->at[$target]['rx']))
+            ->sortBy(fn ($target) => $this->at[$target]['ry'])->first();
         if ($shore && isset($this->at[$shore]['rx'])) {
             $bearing = $this->directionBetween($id, $shore);
             [$dx, $dy] = self::DIRECTIONS[$bearing];
             $region = $this->at[$shore];
 
             return $this->inFrame($region['x'] + $dx * ($region['rx'] + 32), $region['y'] + $dy * ($region['ry'] + 32), true);
+        }
+        // Opposing bearings describe a channel between named shores. A group
+        // centroid can be far inland, so use the actual facing constituents.
+        foreach ([['east', 'west'], ['south', 'north']] as [$forward, $back]) {
+            $a = $bearings->search($forward);
+            $b = $bearings->search($back);
+            if ($a === false || $b === false) {
+                continue;
+            }
+            $first = $this->at[$a];
+            $second = $this->at[$b];
+            [$dx, $dy] = self::DIRECTIONS[$forward];
+            $difference = $first['r'] - $second['r'];
+
+            return $this->inFrame(($first['x'] + $second['x'] + $dx * $difference * 1.1) / 2,
+                ($first['y'] + $second['y'] + $dy * $difference * 0.85) / 2, true);
         }
         foreach ($this->facts as $fact) {
             if ($fact['subject'] !== $id) {

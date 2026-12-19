@@ -241,6 +241,7 @@ trait PlacesOtherRealms
                     }
                 }
             }
+            $network['members'] = array_values(array_unique(array_merge(...array_values($network['edges']))));
             $network['edges'] = array_values($network['edges']);
             $this->geography['networks'][] = $network;
         }

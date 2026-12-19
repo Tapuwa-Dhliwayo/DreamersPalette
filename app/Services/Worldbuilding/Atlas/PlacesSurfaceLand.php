@@ -150,6 +150,83 @@ trait PlacesSurfaceLand
             ->unique(fn (array $bridge): string => $bridge['self'].'-'.$bridge['other'])->all();
     }
 
+    /** Later latitude and relative alignment steps can undo the initial fit.
+     * Keep connected parts together when fitting each final envelope.
+     */
+    private function fitFinalAnchors(array $tops): void
+    {
+        $groups = collect($tops)->groupBy(fn ($id) => $this->groupOf[$id] ?? $id);
+        foreach ($groups as $parts) {
+            $dx = $dy = 0;
+            foreach ($parts as $id) {
+                $at = $this->at[$id];
+                $mx = 1.45 * $at['r'] + self::MARGIN;
+                $my = 1.15 * $at['r'] + self::MARGIN;
+                $dx += max($mx, min(self::W - $mx, $at['x'] + $dx)) - ($at['x'] + $dx);
+                $dy += max($my, min(self::H - $my, $at['y'] + $dy)) - ($at['y'] + $dy);
+            }
+            foreach ($parts as $id) {
+                $this->at[$id]['x'] = round($this->at[$id]['x'] + $dx, 1);
+                $this->at[$id]['y'] = round($this->at[$id]['y'] + $dy, 1);
+            }
+        }
+    }
+
+    /** A projecting coast can occupy water that was free in the first layout.
+     * Slide independent neighbours only. The grouped mainland stays intact.
+     */
+    private function clearContinentalExtensions(array $tops): void
+    {
+        $coasts = [];
+        foreach ($tops as $id) {
+            $def = $this->landmasses[$this->slug($id)];
+            if ($def['role'] !== 'continent') {
+                continue;
+            }
+            $anchor = $def['anchor'];
+            $coasts[$id][] = [$anchor['x'], $anchor['y'], $anchor['rx'], $anchor['ry']];
+            foreach ($def['terrainRegions'] ?? [] as $part) {
+                $coasts[$id][] = [$anchor['x'] + $part['offset'][0], $anchor['y'] + $part['offset'][1], $part['rx'], $part['ry']];
+            }
+        }
+
+        foreach ($coasts as $id => $shapes) {
+            if (count($shapes) > 1 || $this->isPortion($id) || collect($this->bridges)->contains('self', $id)) {
+                continue;
+            }
+            [$cx, $cy, $rx, $ry] = $shapes[0];
+            $others = $coasts;
+            unset($others[$id]);
+            $obstacles = array_merge(...array_values($others));
+            $r = $this->at[$id]['r'];
+            $mx = $r * 1.45 + self::MARGIN;
+            $my = $r * 1.15 + self::MARGIN;
+            $equator = in_array($id, $this->equatorial, true);
+            for ($step = 0; $step < 500; $step++) {
+                $angle = $step * 2.399963;
+                $distance = 24 * sqrt($step);
+                $x = round($cx + $distance * cos($angle), 1);
+                $y = $equator ? $cy : round($cy + $distance * sin($angle), 1);
+                if ($x < $mx - 0.1 || $x > self::W - $mx + 0.1 || $y < $my - 0.1 || $y > self::H - $my + 0.1) {
+                    continue;
+                }
+                foreach ($obstacles as [$ox, $oy, $width, $height]) {
+                    if (hypot(($x - $ox) / ($rx + $width + 60), ($y - $oy) / ($ry + $height + 60)) < 1) {
+                        continue 2;
+                    }
+                }
+                if ($step > 0) {
+                    $this->at[$id]['x'] = $x;
+                    $this->at[$id]['y'] = $y;
+                    $coasts[$id][0] = [$x, $y, $rx, $ry];
+                    $this->addLandmass($id, reposition: true);
+                }
+
+                break;
+            }
+        }
+    }
+
     /** A western or eastern frontier can use the free latitude on its side of the map. */
     private function varyFrontierLatitude(array $placed, array $radii, array $links): array
     {

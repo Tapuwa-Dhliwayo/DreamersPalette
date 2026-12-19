@@ -42,6 +42,7 @@ trait ReadsGeography
                 $this->report['issues'][] = [...$issue, 'record' => $reading->record_key, 'names' => collect($issue['entries'])->map(fn ($id) => $names[$id] ?? null)->filter()->values()->all()];
             }
         }
+        $this->adoptNamedRoutes();
         ksort($this->places);
         // A political place containing a separate capital describes its jurisdiction.
         foreach ($this->factsOf('inside') as $fact) {
@@ -56,6 +57,28 @@ trait ReadsGeography
         $this->readLandDirectionsFromQuotes();
         $this->readEquatorFromQuotes();
         $this->facts = collect($this->facts)->sortBy(fn (array $fact): string => implode('|', [$fact['type'], $fact['subject'], $fact['object'], $fact['second_object'], $fact['value'], $fact['number'], $fact['record']]))->values()->all();
+    }
+
+    /** A route record can name itself as the common endpoint without listing a place. */
+    private function adoptNamedRoutes(): void
+    {
+        $routes = collect($this->facts)->where('type', 'connection')->where('value', 'sky_route')->groupBy('record');
+        foreach ($routes as $record => $links) {
+            if (! str_starts_with($record, 'entry:')) {
+                continue;
+            }
+            $id = (int) substr($record, 6);
+            if (isset($this->places[$id]) || ! isset($this->entryNames[$id])) {
+                continue;
+            }
+            $ends = $links->filter(fn ($link) => in_array($id, [$link['subject'], $link['object']], true))
+                ->flatMap(fn ($link) => [$link['subject'], $link['object']])->unique()->reject(fn ($end) => $end === $id);
+            if ($ends->count() >= 2) {
+                $this->places[$id] = ['entry' => $id, 'name' => $this->entryNames[$id], 'kind' => 'sky_area',
+                    'nature' => 'physical', 'layer' => 'sky', 'legacy' => false, 'settlement' => null,
+                    'record' => $record, 'quote' => $links->first()['quote']];
+            }
+        }
     }
 
     private function supportsBiomeFact(array $fact): bool
