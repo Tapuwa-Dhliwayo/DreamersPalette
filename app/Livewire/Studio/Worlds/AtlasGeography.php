@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Studio\Worlds;
 
+use App\Models\AtlasReadingSet;
 use App\Models\World;
 use App\Models\WorldMap;
 use App\Services\Worldbuilding\AtlasCompiler;
@@ -40,16 +41,18 @@ class AtlasGeography extends Component
             return null;
         }
         $seed = Str::slug($this->world->name).'-'.random_int(1000, 9999);
-        $compiled = $compiler->compile($this->world, $seed);
+        $readings = $extraction->currentReadings($this->world);
+        $compiled = $compiler->compile($this->world, $seed, $readings);
         if ($compiled['definition'] === null) {
             $this->notice = 'There is nothing to draw yet: no continent or island has been read from the records.';
 
             return null;
         }
-        $map = DB::transaction(function () use ($compiled): WorldMap {
+        $readingSet = AtlasReadingSet::capture($this->world, $readings);
+        $map = DB::transaction(function () use ($compiled, $readingSet): WorldMap {
             World::whereKey($this->world->id)->lockForUpdate()->firstOrFail();
 
-            return WorldMap::buildFromWorld($this->world, $this->world->name.' atlas', $compiled['definition'], $compiled['source'], auth()->id());
+            return WorldMap::buildFromWorld($this->world, $this->world->name.' atlas', $compiled['definition'], $compiled['source'], auth()->id(), $readingSet);
         });
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
@@ -70,16 +73,18 @@ class AtlasGeography extends Component
             $baseline = $map->surfaceBaseline($baselineRevision ?? $map->atlas_definition['rules']['baseline']['revision'] ?? $revision);
             $seed = $baseline['seed'];
         }
+        $readings = $extraction->currentReadings($this->world);
         $compiled = match ($map->atlas_definition['kind'] ?? null) {
-            'city' => $compiler->city($this->world, (int) $map->atlas_definition['city']['settlement'], $seed),
-            default => $compiler->compile($this->world, $seed, baseline: $baseline),
+            'city' => $compiler->city($this->world, (int) $map->atlas_definition['city']['settlement'], $seed, $readings),
+            default => $compiler->compile($this->world, $seed, $readings, $baseline),
         };
         if ($compiled === null || $compiled['definition'] === null) {
             $this->notice = 'There is nothing to draw: the records no longer describe this place.';
 
             return null;
         }
-        $map->rebuildFromWorld($compiled['definition'], $compiled['source'], $revision, auth()->id(), $baseline);
+        $readingSet = AtlasReadingSet::capture($this->world, $readings);
+        $map->rebuildFromWorld($compiled['definition'], $compiled['source'], $revision, auth()->id(), $baseline, $readingSet);
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }

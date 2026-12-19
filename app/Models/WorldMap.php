@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AtlasTemplate;
 use App\Enums\MapKind;
+use App\Enums\MapVersionKind;
 use App\Models\Concerns\ArchivesStudioRecords;
 use App\Models\Concerns\RevisesWorldRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -41,7 +42,7 @@ class WorldMap extends Model
             'kind' => MapKind::Atlas, 'title' => $title, 'pins' => [], 'journey' => [],
             'atlas_definition' => $template->definition($title, $seed), 'atlas_engine' => self::ATLAS_ENGINE,
         ]);
-        $map->captureVersion($authorId);
+        $map->captureVersion($authorId, MapVersionKind::Build);
 
         return $map;
     }
@@ -53,19 +54,19 @@ class WorldMap extends Model
             'kind' => MapKind::Atlas, 'title' => $title, 'pins' => [], 'journey' => [],
             'atlas_definition' => $definition, 'atlas_state' => $state, 'atlas_engine' => self::ATLAS_ENGINE,
         ]);
-        $map->captureVersion($authorId);
+        $map->captureVersion($authorId, MapVersionKind::Build);
 
         return $map;
     }
 
     /** A map compiled from the world's own records; `$source` is the geography fingerprint it was built from. */
-    public static function buildFromWorld(World $world, string $title, array $definition, string $source, int $authorId): self
+    public static function buildFromWorld(World $world, string $title, array $definition, string $source, int $authorId, ?AtlasReadingSet $readingSet = null): self
     {
         $map = $world->maps()->create([
             'kind' => MapKind::Atlas, 'title' => $title, 'pins' => [], 'journey' => [],
             'atlas_definition' => $definition, 'atlas_source' => $source, 'atlas_engine' => self::ATLAS_ENGINE,
         ]);
-        $map->captureVersion($authorId);
+        $map->captureVersion($authorId, MapVersionKind::Build, $readingSet);
 
         return $map;
     }
@@ -127,7 +128,7 @@ class WorldMap extends Model
      * places keep their ids, so an author's moved anchors, locks and paint still apply to them.
      * The image is cleared so the editor draws and saves the new map when it next opens.
      */
-    public function rebuildFromWorld(array $definition, string $source, int $expectedRevision, int $authorId, ?array $baseline = null): void
+    public function rebuildFromWorld(array $definition, string $source, int $expectedRevision, int $authorId, ?array $baseline = null, ?AtlasReadingSet $readingSet = null): void
     {
         if (! $this->isBuiltFromWorld()) {
             throw new RuntimeException('Only a map built from the world can be rebuilt from it.');
@@ -143,7 +144,7 @@ class WorldMap extends Model
                 throw ValidationException::withMessages(['conflict' => 'This update would change approved land or water. Choose the current revision to retain later surface edits. The current revision was kept.']);
             }
         }
-        $this->revise(['atlas_definition' => $definition, 'atlas_engine' => self::ATLAS_ENGINE, 'atlas_state' => $state, 'atlas_source' => $source, 'image_path' => null], $expectedRevision, fn ($saved) => $saved->captureVersion($authorId));
+        $this->revise(['atlas_definition' => $definition, 'atlas_engine' => self::ATLAS_ENGINE, 'atlas_state' => $state, 'atlas_source' => $source, 'image_path' => null], $expectedRevision, fn ($saved) => $saved->captureVersion($authorId, MapVersionKind::Build, $readingSet));
     }
 
     public function isBuiltFromWorld(): bool
@@ -177,7 +178,7 @@ class WorldMap extends Model
             $this->revise([
                 'atlas_state' => is_string($state) ? json_decode($state, true, 512, JSON_THROW_ON_ERROR) : $state,
                 'atlas_engine' => self::ATLAS_ENGINE, 'image_path' => $path, 'width_px' => $width, 'height_px' => $height,
-            ], $expectedRevision, fn ($saved) => $saved->captureVersion($authorId));
+            ], $expectedRevision, fn ($saved) => $saved->captureVersion($authorId, MapVersionKind::Edit));
         } catch (Throwable $exception) {
             // Earlier images are never removed: older versions still point at them.
             Storage::disk('local')->delete([$path, self::layoutPath($path)]);
@@ -208,15 +209,18 @@ class WorldMap extends Model
         return $this->hasMany(MapVersion::class)->orderByDesc('revision');
     }
 
-    public function captureVersion(int $author): void
+    public function captureVersion(int $author, ?MapVersionKind $kind = null, ?AtlasReadingSet $readingSet = null): void
     {
         $this->refresh();
-        $this->versions()->create(['revision' => $this->revision, 'snapshot' => $this->only($this->getFillable()), 'created_by' => $author, 'created_at' => now()]);
+        $this->versions()->create([
+            'revision' => $this->revision, 'kind' => $kind, 'reading_set_id' => $readingSet?->id,
+            'snapshot' => $this->only($this->getFillable()), 'created_by' => $author, 'created_at' => now(),
+        ]);
     }
 
     protected function afterArchiveChange(int $authorId): void
     {
-        $this->captureVersion($authorId);
+        $this->captureVersion($authorId, MapVersionKind::Archive);
     }
 
     public function journeyLegs(): array
