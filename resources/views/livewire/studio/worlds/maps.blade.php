@@ -26,10 +26,12 @@
             
 @endcan
 </div></div>
+            @if(! $map->isAtlas())
             <flux:select label="Version" wire:model.live="version"><option value="">Current version {{ $map->revision }}</option>@foreach($map->versions as $saved)<option value="{{ $saved->id }}">Version {{ $saved->revision }} · {{ $saved->created_at->asDateTime() }}</option>
             
 @endforeach
 </flux:select>
+            @endif
             @if($version)<p class="studio-alert">Reading a retained version. Editing opens the current map.</p>
             
 @endif
@@ -70,6 +72,9 @@
 </section>
             @endif
             <x-studio.markdown :text="$viewMap->notes_md ?? ''" />
+            @if($map->isAtlas())
+            <livewire:studio.worlds.atlas-history :world="$world" :map-id="$map->id" :key="'atlas-history-'.$map->id" />
+            @endif
             
 @else
 @if($atlasView)<x-studio.empty-state icon="globe-alt" title="Atlas" as="h1">Read the world's records, then generate a map of its geography. A planet, system, city or multi-realm map can also start from a template.<x-slot:action>@can('update', $world)<flux:button icon="globe-alt" wire:click="newAtlas">Map from a template</flux:button>@endcan</x-slot:action></x-studio.empty-state>@else<x-studio.empty-state icon="map" title="Maps" as="h1">Add an image map to place locations and trace a journey, or generate a planet, system, city or multi-realm map from a template.<x-slot:action>@can('update', $world)<flux:dropdown position="bottom" align="start"><flux:button icon="plus" icon:trailing="chevron-down" variant="primary">New map</flux:button><flux:menu><flux:menu.item icon="photo" wire:click="edit">Image map</flux:menu.item><flux:menu.item icon="globe-alt" wire:click="newAtlas">Generated map</flux:menu.item></flux:menu></flux:dropdown>@endcan</x-slot:action></x-studio.empty-state>@endif

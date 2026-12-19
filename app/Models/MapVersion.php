@@ -18,7 +18,7 @@ class MapVersion extends Model
 
     protected function casts(): array
     {
-        return ['snapshot' => 'array', 'revision' => 'integer', 'kind' => MapVersionKind::class, 'reading_set_id' => 'integer', 'created_at' => 'immutable_datetime'];
+        return ['snapshot' => 'array', 'revision' => 'integer', 'kind' => MapVersionKind::class, 'reading_set_id' => 'integer', 'restored_revision' => 'integer', 'created_at' => 'immutable_datetime'];
     }
 
     public function map(): BelongsTo
@@ -34,6 +34,18 @@ class MapVersion extends Model
     public function readingSet(): BelongsTo
     {
         return $this->belongsTo(AtlasReadingSet::class, 'reading_set_id');
+    }
+
+    /** What created this revision, as the history names it. */
+    public function origin(): string
+    {
+        return match ($this->kind) {
+            MapVersionKind::Build => 'Built from the records',
+            MapVersionKind::Edit => 'Saved in the editor',
+            MapVersionKind::Archive => 'Archive changed',
+            MapVersionKind::Restore => 'Restored from revision '.$this->restored_revision,
+            null => 'Saved',
+        };
     }
 
     /** Saved before revisions recorded what made them; anything rendered for it now is a replay. */

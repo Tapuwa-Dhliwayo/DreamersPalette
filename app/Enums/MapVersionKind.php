@@ -8,4 +8,5 @@ enum MapVersionKind: string
     case Build = 'build';
     case Edit = 'edit';
     case Archive = 'archive';
+    case Restore = 'restore';
 }

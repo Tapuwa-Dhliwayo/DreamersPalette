@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -265,6 +266,10 @@ class Maps extends Component
         }
         $this->notice = $archive ? 'Archived' : 'Restored';
     }
+
+    /** A restore in the history replaced the current atlas image. */
+    #[On('atlas-map-changed')]
+    public function refreshMap(): void {}
 
     public function render()
     {

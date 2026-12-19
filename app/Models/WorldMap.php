@@ -214,11 +214,25 @@ class WorldMap extends Model
         return $this->hasMany(MapVersion::class)->orderByDesc('revision');
     }
 
-    public function captureVersion(int $author, ?MapVersionKind $kind = null, ?AtlasReadingSet $readingSet = null): void
+    /**
+     * Returns an atlas to what a retained revision drew, as a new revision. Later revisions stay
+     * in history. Titles, pins and notes are the author's current writing and are kept.
+     */
+    public function restoreVersion(MapVersion $version, int $expectedRevision, int $authorId): void
+    {
+        if (! $this->isAtlas() || $version->world_map_id !== $this->id || ($version->snapshot['kind'] ?? null) !== MapKind::Atlas->value) {
+            throw new RuntimeException('Only a revision of this atlas can be restored.');
+        }
+        $fields = collect(['atlas_definition', 'atlas_state', 'atlas_source', 'atlas_engine', 'image_path', 'width_px', 'height_px'])
+            ->mapWithKeys(fn (string $field): array => [$field => $version->snapshot[$field] ?? null])->all();
+        $this->revise($fields, $expectedRevision, fn ($saved) => $saved->captureVersion($authorId, MapVersionKind::Restore, restoredRevision: $version->revision));
+    }
+
+    public function captureVersion(int $author, ?MapVersionKind $kind = null, ?AtlasReadingSet $readingSet = null, ?int $restoredRevision = null): void
     {
         $this->refresh();
         $this->versions()->create([
-            'revision' => $this->revision, 'kind' => $kind, 'reading_set_id' => $readingSet?->id,
+            'revision' => $this->revision, 'kind' => $kind, 'reading_set_id' => $readingSet?->id, 'restored_revision' => $restoredRevision,
             'snapshot' => $this->only($this->getFillable()), 'created_by' => $author, 'created_at' => now(),
         ]);
     }
