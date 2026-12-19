@@ -30,7 +30,7 @@ trait PlacesOtherRealms
             if ($layer === 'underground' && $this->places[$id]['kind'] !== 'settlement') {
                 $r = match ($this->factValue($id, 'size')) {
                     'tiny' => 26.0, 'small' => 52.0, 'large' => 144.0, 'vast' => 180.0,
-                    default => max(60.0, min(142.0, ($this->at[$over]['r'] ?? 150) * 0.8)),
+                    default => max(60.0, min(142.0, ($over === null ? 150 : ($this->at[$over]['r'] ?? 150)) * 0.8)),
                 };
             }
             $skyRadius = $this->skyFootprint($id);
