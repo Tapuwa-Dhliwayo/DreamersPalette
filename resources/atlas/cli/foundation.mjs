@@ -104,26 +104,6 @@ function readManifest(store, staging, hash) {
   return JSON.parse(text.toString("utf8"));
 }
 
-/** PHP loses empty objects; restore them the way surface.mjs and atlas-editor.jsx do. */
-function normaliseState(state) {
-  if (!state) {
-    return null;
-  }
-  for (const key of ["gen", "params", "locks", "anchorsOverride", "layers", "edits"]) {
-    if (Array.isArray(state[key])) {
-      state[key] = {};
-    }
-  }
-  for (const section of [state.gen, state.params, state.anchorsOverride]) {
-    for (const [id, entry] of Object.entries(section || {})) {
-      if (Array.isArray(entry)) {
-        section[id] = {};
-      }
-    }
-  }
-  return state;
-}
-
 function png(width, height, rgba) {
   const stride = width * 4;
   const raw = Buffer.alloc((stride + 1) * height);
@@ -166,8 +146,7 @@ async function build({ store, staging }, request, blobs) {
   if (!request.definition || typeof request.definition !== "object") {
     throw new AdapterError("invalid_request", "build needs a definition.");
   }
-  A9.openWorld(request.definition);
-  const manifest = await A9.foundation.build(request.definition, normaliseState(request.state), { put: blobs.put });
+  const manifest = await A9.foundation.build(request.definition, request.state ?? null, { put: blobs.put });
   const text = A9.foundation.canonical(manifest);
   const hash = sha256(Buffer.from(text, "utf8"));
   if (!existsSync(sharded(join(store, "manifests"), hash, "json"))) {
@@ -184,7 +163,6 @@ async function render({ store, staging }, request, blobs) {
     throw new AdapterError("invalid_request", "render needs a realm and whole-pixel dimensions.");
   }
   const manifest = readManifest(store, staging, request.manifest);
-  A9.openWorld(manifest.definition);
   const image = await A9.foundation.render(manifest, { get: blobs.get, realm, width, height });
   if (image.width !== width || image.height !== height || image.rgba.length !== width * height * 4) {
     throw new AdapterError("invalid_buffer", "The engine returned an image of the wrong size.");
