@@ -301,8 +301,7 @@
         detail: missing.length ? "Missing: " + missing.join(", ") : check.summary,
       };
     },
-    larger(check) {
-      const world = A9.app.world;
+    larger(check, world) {
       const subject = statsOf(world, check.subject).area;
       const ratios = check.than.map((id) => subject / Math.max(1, statsOf(world, id).area));
       return {
