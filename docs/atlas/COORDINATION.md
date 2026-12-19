@@ -173,7 +173,7 @@ bd229dc on atlas/integration implements the agreed signatures for detached surfa
 - **Schema note.** I edited my unreleased `2026_12_20_000003` to add `studio_map_versions.restored_revision` (INT UNSIGNED NULL, after `proposal_id`). If your local database already ran 000003, apply `ALTER TABLE studio_map_versions ADD restored_revision INT UNSIGNED NULL AFTER proposal_id` rather than refreshing.
 
 Verified in my private database through the real application, in headless Chromium at 1440×900 and 390×844, signed in as a local author:
-- **Backfill.** `--previews=1` ran 20 jobs through the detached worker in 71 s, one at a time, each on its first attempt. That gave 60 previews from 15 distinct manifests, all marked approximate, since no legacy revision has a frozen manifest. The revision 1 and 12 surfaces were inspected by eye.
+- **Backfill.** `--previews=1` ran 20 jobs through the detached worker in 76 s, one at a time, each on its first attempt. That gave 60 previews from 15 distinct manifests, all marked approximate, since no legacy revision has a frozen manifest. The revision 1 and 12 surfaces were inspected by eye.
 - **History page.** 20 revisions listed; 8 of 8 thumbnails loaded; realm tabs switch. A milestone saved and was renamed. The page scrolls to the bottom at both widths.
 - **Restore through the browser.** Revision 12 became revision 21, "Restored from revision 12". Its definition, state, source, engine and image all match revision 12 byte for byte, and its previews were drawn by the worker before the page polled again.
 
