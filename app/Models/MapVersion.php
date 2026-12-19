@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\MapVersionKind;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
 class MapVersion extends Model
@@ -15,7 +18,23 @@ class MapVersion extends Model
 
     protected function casts(): array
     {
-        return ['snapshot' => 'array', 'revision' => 'integer', 'created_at' => 'immutable_datetime'];
+        return ['snapshot' => 'array', 'revision' => 'integer', 'kind' => MapVersionKind::class, 'reading_set_id' => 'integer', 'created_at' => 'immutable_datetime'];
+    }
+
+    public function previews(): HasMany
+    {
+        return $this->hasMany(MapVersionPreview::class, 'map_version_id');
+    }
+
+    public function readingSet(): BelongsTo
+    {
+        return $this->belongsTo(AtlasReadingSet::class, 'reading_set_id');
+    }
+
+    /** Saved before revisions recorded what made them; anything rendered for it now is a replay. */
+    public function isLegacy(): bool
+    {
+        return $this->kind === null;
     }
 
     protected static function booted(): void

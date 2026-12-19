@@ -3,6 +3,7 @@
 namespace App\Livewire\Studio\Worlds;
 
 use App\Enums\AtlasTemplate;
+use App\Enums\MapVersionKind;
 use App\Livewire\Concerns\OffersUndoArchive;
 use App\Livewire\Forms\Worlds\AtlasMapForm;
 use App\Livewire\Forms\Worlds\MapForm;
@@ -230,10 +231,10 @@ class Maps extends Component
                     $fields = Arr::except($fields, ['width_px', 'height_px']);
                 }
                 if ($map) {
-                    $map->revise($fields, $this->form->revision, fn ($saved) => $saved->captureVersion(auth()->id()));
+                    $map->revise($fields, $this->form->revision, fn ($saved) => $saved->captureVersion(auth()->id(), MapVersionKind::Edit));
                 } else {
                     $map = $this->world->maps()->create($fields);
-                    $map->captureVersion(auth()->id());
+                    $map->captureVersion(auth()->id(), MapVersionKind::Edit);
                 }
                 $this->selected = $map->id;
             });
