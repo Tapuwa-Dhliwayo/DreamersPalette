@@ -140,8 +140,7 @@
       const { grid, hyd, landmasses, territory } = world[id];
       const realm = realms[id] = {
         owners: landmasses.map(l => l.id),
-        grid: storeGrid(grid, terrain, put),
-        hyd: { ...storeGrid(hyd, drainage, put), rivers: hyd.rivers },
+        ...freezeTerrain(grid, hyd, put),
         islands: world.islands.filter(o => o.realm === id).map(o => storeIsland(o, put)),
       };
       if (territory) {
@@ -331,6 +330,13 @@
     return restore(attachment.manifest, attachment.options);
   }
 
-  A9.foundation = { build, render, canonical, loadRealm, restore, detail, attach, openAttached,
+  function freezeTerrain(grid, hyd, put) {
+    return {
+      grid: storeGrid(grid, terrain, put),
+      hyd: { ...storeGrid(hyd, drainage, put), rivers: hyd.rivers },
+    };
+  }
+
+  A9.foundation = { freezeTerrain, build, render, canonical, loadRealm, restore, detail, attach, openAttached,
     attached: () => !!attachment };
 })((window.A9 = window.A9 || {}));

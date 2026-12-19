@@ -106,43 +106,9 @@ class GeographyExtraction
             ...$world->relationships()->reorder()->pluck('id')->map(fn (int $id): string => "relationship:{$id}"),
         ];
 
-        $readings = $world->geographyRecords()->whereNotNull('extraction')->whereIn('record_key', $keys)->orderBy('record_key')->get();
-        $water = $readings->filter(fn (WorldGeographyRecord $reading): bool => $reading->contract !== 'v6' && in_array($reading->extraction['places'][0]['kind'] ?? null, ['ocean', 'sea'], true)
-        );
-        $notes = $world->entries()->whereIn('id', $water->map(fn ($reading) => $reading->extraction['places'][0]['entry']))
-            ->pluck('notes_md', 'id');
-        $entryIds = $names->groupBy(fn (string $name): string => mb_strtolower($name), preserveKeys: true)
-            ->filter(fn ($matches): bool => $matches->count() === 1)
-            ->map(fn ($matches): int => $matches->keys()->first())->all();
-        foreach ($water as $reading) {
-            $id = $reading->extraction['places'][0]['entry'];
-            $fact = $this->explicitWaterLocation($id, $names[$id], $world->name, ltrim($notes[$id] ?? ''), $entryIds);
-            if ($fact !== null) {
-                $reading->extraction = [...$reading->extraction, 'facts' => [...$reading->extraction['facts'], $fact]];
-            }
-        }
-
-        return $readings;
-    }
-
-    /** Use a direct statement or a named coastline in the author's current water entry. */
-    private function explicitWaterLocation(int $id, string $name, string $world, string $notes, array $entryIds): ?array
-    {
-        $direction = '(north(?:east|west)?|south(?:east|west)?|east|west)';
-        $subject = '(?:the\s+)?'.preg_quote($name, '/');
-        $setting = preg_quote($world, '/');
-        $fact = ['subject' => $id, 'object' => null, 'second_object' => null, 'value' => null, 'number' => null];
-        if (preg_match('/^'.$subject.'\s+(?:lies|is)\s+'.$direction.'\s+of\s+'.$setting.'[’\']s\s+(?:principal\s+)?continents\b/iu', $notes, $match)) {
-            return [...$fact, 'type' => 'direction_in', 'value' => strtolower($match[1]), 'quote' => $match[0]];
-        }
-        if (preg_match('/^([^\r\n]+?)[’\']s\s+(?:[\p{L}-]+\s+){0,3}(?:environment|coast|shore|waters)\b/iu', $notes, $match)) {
-            $host = $entryIds[mb_strtolower($match[1])] ?? null;
-            if ($host !== null && $host !== $id) {
-                return [...$fact, 'type' => 'coastal_water', 'object' => $host, 'quote' => $match[0]];
-            }
-        }
-
-        return null;
+        // A reading set must be reproducible after the author edits a record.
+        // Stale readings already block builds until the reader refreshes them.
+        return $world->geographyRecords()->whereNotNull('extraction')->whereIn('record_key', $keys)->orderBy('record_key')->get();
     }
 
     /** Version generated maps independently of the extraction contract and include the accepted readings. */
@@ -205,7 +171,7 @@ class GeographyExtraction
     {
         $gone = $stored->keys()->diff(array_keys($canon['records']));
         if ($gone->isNotEmpty()) {
-            $world->geographyRecords()->whereIn('record_key', $gone)->delete();
+            $world->geographyRecords()->whereIn('record_key', $gone)->lazyById()->each->retire();
         }
     }
 
@@ -473,7 +439,7 @@ class GeographyExtraction
         $record->fill([
             'contract' => $outcome['error'] && $record->extraction ? $record->contract : config('atlas.contract'), 'model' => config('atlas.model'), 'passes' => (int) config('atlas.passes'),
             'cost' => (float) $record->cost + $outcome['cost'],
-        ])->save();
+        ])->saveReading($outcome['cost']);
         if ($outcome['error'] !== null) {
             Log::warning('Atlas geography reading failed.', ['world_id' => $world->id, 'record' => $key, 'error' => $outcome['error']]);
         }

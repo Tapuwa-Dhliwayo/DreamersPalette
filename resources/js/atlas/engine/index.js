@@ -19,6 +19,7 @@ import "./generator.city.js";
 import "./simulation.js";
 import "./renderer.raster.js";
 import "./foundation.js";
+import "./foundation.changes.js";
 import "./labels.js";
 import "./labels.world.js";
 import "./renderer.js";

@@ -123,7 +123,7 @@ class AtlasCompiler
         }
         $this->layOutTopLevel($tops);
         if ($baseline !== null) {
-            $this->restorePositions($tops, $baseline['land']);
+            $this->restorePositions($tops, $baseline['land'], isset($baseline['proposal']));
         } else {
             $this->fitFinalAnchors($tops);
         }
@@ -156,7 +156,7 @@ class AtlasCompiler
         $this->addUndrawnChecks();
 
         $definition = $this->definition($world, $seed);
-        if ($baseline !== null) {
+        if ($baseline !== null && ! isset($baseline['proposal'])) {
             $definition['rules']['baseline'] = ['revision' => $baseline['revision'], 'hash' => $baseline['hash']];
         }
 
@@ -345,13 +345,48 @@ class AtlasCompiler
 
     // ---------------------------------------------------------------- landmass definitions
 
-    private function restorePositions(array $tops, array $land): void
+    /**
+     * This draft provides placements only. The engine copies selected additions
+     * into the established manifest. Never save the draft as a replacement map.
+     */
+    public function proposeAdditions(World $world, Collection $readings, array $establishedDefinition): array
+    {
+        $land = collect($establishedDefinition['anchors']['landmasses'])->where('realm', 'surface')->keyBy('id')->all();
+        $draft = $this->compile($world, $establishedDefinition['seed'], $readings, ['land' => $land, 'proposal' => true]);
+        $known = $establishedDefinition['rules']['entities'];
+        $additions = [];
+        foreach ($draft['definition']['anchors']['landmasses'] ?? [] as $mass) {
+            if ($mass['realm'] !== 'surface' || ! in_array($mass['role'], ['continent', 'island'], true)) {
+                continue;
+            }
+            if ($mass['role'] === 'island' && ! isset($known[$mass['id']])) {
+                $additions[] = $mass['id'];
+            }
+            foreach ($mass['settlements'] ?? [] as $site) {
+                if (! isset($known[$site['id']])) {
+                    $additions[] = $site['id'];
+                }
+            }
+        }
+
+        return [...$draft, 'additions' => array_values(array_unique($additions))];
+    }
+
+    private function restorePositions(array $tops, array $land, bool $proposal): void
     {
         $ids = array_map($this->slug(...), $tops);
-        if (array_diff(array_keys($land), $ids) || array_diff($ids, array_keys($land))) {
+        $new = array_diff($ids, array_keys($land));
+        if (array_diff(array_keys($land), $ids) || ($new && ! $proposal)) {
             throw ValidationException::withMessages(['conflict' => 'The set of surface landmasses changed. Review the readings or regenerate coastlines.']);
         }
         foreach ($tops as $id) {
+            if (! isset($land[$this->slug($id)])) {
+                if ($this->places[$id]['kind'] !== 'island') {
+                    throw ValidationException::withMessages(['conflict' => 'Adding a new continent requires a layout review.']);
+                }
+
+                continue;
+            }
             $def = $land[$this->slug($id)];
             $anchor = $def['anchor'] ?? [];
             $points = collect($def['members'] ?? [])->pluck('layout.at')->filter();
