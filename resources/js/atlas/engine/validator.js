@@ -214,6 +214,7 @@
       h = grid.h,
       F = grid.F,
       owner = grid.id;
+    const reached = new Set();
     const seen = new Uint8Array(w * h);
     const stack = [];
     for (let k = 0; k < w * h; k++) {
@@ -225,7 +226,7 @@
     while (stack.length) {
       const c = stack.pop();
       if (owner[c] !== index && targets.includes(owner[c])) {
-        return true;
+        reached.add(owner[c]);
       }
       const i = c % w;
       const neighbours = [i < w - 1 ? c + 1 : -1, i > 0 ? c - 1 : -1, c + w < w * h ? c + w : -1, c - w >= 0 ? c - w : -1];
@@ -236,7 +237,7 @@
         }
       }
     }
-    return false;
+    return reached;
   }
 
   function waterReachesEdge(grid, x, y, wrapY) {
@@ -712,8 +713,10 @@
       const targets = check.from.map((id) => gridOf(world, id).index);
       const reached = landReaches(subject.grid, subject.index, targets);
       return {
-        ok: !reached,
-        detail: check.subject + (reached ? " is joined to " : " has open water all round from ") + check.from.join(" and "),
+        ok: reached.size === 0,
+        detail: check.subject + (reached.size
+          ? " is joined to " + check.from.filter((_, i) => reached.has(targets[i])).join(" and ")
+          : " has open water all round from " + check.from.join(" and ")),
       };
     },
     inlandSea(check, world) {
@@ -878,6 +881,14 @@
       add("baseline", "Approved land and water", changed === 0 && packed.length * 8 === surface.grid.F.length,
         changed + " cells differ from revision " + baseline.revision);
     }
+    if (surface && !A9.realms.isWrapped("surface")) {
+      const { w, h, F } = surface.grid;
+      let contacts = 0;
+      for (let x = 0; x < w; x++) contacts += +(F[x] > 0) + +(F[(h - 1) * w + x] > 0);
+      for (let y = 1; y < h - 1; y++) contacts += +(F[y * w] > 0) + +(F[(y + 1) * w - 1] > 0);
+      add("frame-surface", "Surface land fits inside the map", contacts === 0,
+        contacts + " land cells touch the edge of the map");
+    }
     const regions = surface?.territory?.footprints || [];
     const claimed = new Map();
     for (const region of regions) {
@@ -896,21 +907,35 @@
       const { realm, id } = network;
       const route = world.routes.find(r => r.id === id && r.realm === realm);
       const { nodes, edges } = route || { nodes: {}, edges: [] };
-      const ids = new Set([...Object.keys(network.nodes), ...network.edges.flat()]);
-      const seen = new Set();
-      const queue = [edges[0]?.[0]];
-      while (queue.length) {
-        const node = queue.pop();
-        if (seen.has(node) || !nodes[node]) continue;
-        seen.add(node);
-        for (const [a, b] of edges) {
-          if (a === node) queue.push(b);
-          if (b === node) queue.push(a);
-        }
+      const ids = new Set([...(network.members || []), ...Object.keys(network.nodes), ...network.edges.flat()]);
+      const branches = new Map([...ids].map(key => [key, []]));
+      for (const [a, b] of edges) {
+        if (!nodes[a] || !nodes[b]) continue;
+        branches.get(a)?.push(b);
+        branches.get(b)?.push(a);
       }
+      const seen = new Set();
+      const groups = [];
+      for (const start of ids) {
+        if (seen.has(start) || !nodes[start]) continue;
+        const queue = [start];
+        const connected = [];
+        while (queue.length) {
+          const key = queue.pop();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          connected.push(name(key));
+          queue.push(...(branches.get(key) || []));
+        }
+        groups.push(connected.join(", "));
+      }
+      const missing = [...ids].filter(key => !nodes[key]).map(name);
+      const details = [groups.length + " connected components", ...groups];
+      if (missing.length) details.push("Unplaced endpoints: " + missing.join(", "));
       add("route-" + realm + id, name(id) + " · " + realm + " connections",
-        !!world[realm] && ids.size > 1 && edges.length === network.edges.length && seen.size === ids.size && [...ids].every(id => seen.has(id)),
-        seen.size + " of " + ids.size + " endpoints connected · schematic alignment");
+        !!world[realm] && ids.size > 1 && edges.length === network.edges.length &&
+        groups.length === 1 && !missing.length && seen.size === ids.size,
+        details.join(" · ") + " · schematic alignment");
     }
     for (const feature of world.sites) {
       const realm = feature.kind === "embedded" ? "sky" : "surface";
