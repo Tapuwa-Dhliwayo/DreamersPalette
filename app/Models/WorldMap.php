@@ -204,6 +204,11 @@ class WorldMap extends Model
         return Str::beforeLast($imagePath, '.').'.layout.json';
     }
 
+    public function currentVersion(): ?MapVersion
+    {
+        return $this->versions()->where('revision', $this->revision)->first();
+    }
+
     public function versions(): HasMany
     {
         return $this->hasMany(MapVersion::class)->orderByDesc('revision');

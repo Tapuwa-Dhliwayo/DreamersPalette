@@ -72,5 +72,6 @@ Artisan::command('dreamers:incidents {operation=list : list, notify, resolve, or
 Schedule::command('dreamers:incidents notify')->everyMinute()->withoutOverlapping();
 
 Schedule::command('studio:atlas-read --recover')->everyMinute()->withoutOverlapping();
+Schedule::command('studio:atlas-job --recover')->everyMinute()->withoutOverlapping();
 
 Schedule::call(fn () => AnalyseEditorialSection::recover())->name('editorial-recovery')->everyMinute()->withoutOverlapping(5);

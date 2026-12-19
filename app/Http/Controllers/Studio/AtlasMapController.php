@@ -7,6 +7,7 @@ use App\Http\Requests\Studio\SaveAtlasMapRequest;
 use App\Models\World;
 use App\Models\WorldMap;
 use App\Models\WorldRelationship;
+use App\Services\Worldbuilding\AtlasJobs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class AtlasMapController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function save(SaveAtlasMapRequest $request, World $world, int $map): JsonResponse
+    public function save(SaveAtlasMapRequest $request, World $world, int $map, AtlasJobs $jobs): JsonResponse
     {
         $revision = DB::transaction(function () use ($request, $world, $map): int {
             // Same lock order as the Maps screen: world first, then the map.
@@ -43,6 +44,11 @@ class AtlasMapController extends Controller
 
             return $atlas->saveAtlas($request->state(), $request->integer('revision'), $request->file('preview'), $request->user()->id, $request->layout());
         });
+
+        $saved = $this->findAtlas($world, $map)->currentVersion();
+        if ($saved) {
+            $jobs->previewVersion($saved, $request->user()->id);
+        }
 
         return response()->json(['revision' => $revision])->header('Cache-Control', 'private, no-store');
     }

@@ -6,6 +6,7 @@ use App\Models\AtlasReadingSet;
 use App\Models\World;
 use App\Models\WorldMap;
 use App\Services\Worldbuilding\AtlasCompiler;
+use App\Services\Worldbuilding\AtlasJobs;
 use App\Services\Worldbuilding\AtlasReading;
 use App\Services\Worldbuilding\GeographyExtraction;
 use Illuminate\Support\Facades\Cache;
@@ -33,7 +34,7 @@ class AtlasGeography extends Component
         $this->mapId = $mapId;
     }
 
-    public function generate(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction)
+    public function generate(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction, AtlasJobs $jobs)
     {
         Gate::authorize('update', $this->world);
         $this->notice = '';
@@ -54,11 +55,12 @@ class AtlasGeography extends Component
 
             return WorldMap::buildFromWorld($this->world, $this->world->name.' atlas', $compiled['definition'], $compiled['source'], auth()->id(), $readingSet);
         });
+        $jobs->previewVersion($map->currentVersion(), auth()->id());
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
-    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction, int $revision, ?int $baselineRevision = null, bool $regenerate = false)
+    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction, AtlasJobs $jobs, int $revision, ?int $baselineRevision = null, bool $regenerate = false)
     {
         Gate::authorize('update', $this->world);
         $this->notice = '';
@@ -85,6 +87,7 @@ class AtlasGeography extends Component
         }
         $readingSet = AtlasReadingSet::capture($this->world, $readings);
         $map->rebuildFromWorld($compiled['definition'], $compiled['source'], $revision, auth()->id(), $baseline, $readingSet);
+        $jobs->previewVersion($map->refresh()->currentVersion(), auth()->id());
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }

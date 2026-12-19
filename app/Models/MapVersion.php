@@ -21,6 +21,11 @@ class MapVersion extends Model
         return ['snapshot' => 'array', 'revision' => 'integer', 'kind' => MapVersionKind::class, 'reading_set_id' => 'integer', 'created_at' => 'immutable_datetime'];
     }
 
+    public function map(): BelongsTo
+    {
+        return $this->belongsTo(WorldMap::class, 'world_map_id')->withTrashed();
+    }
+
     public function previews(): HasMany
     {
         return $this->hasMany(MapVersionPreview::class, 'map_version_id');
