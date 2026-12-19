@@ -134,9 +134,22 @@
     const surface = foundation.loadRealm(next, "surface", get);
     draft.anchors.landmasses.push(...islands);
     for (const key of additions) draft.rules.entities[key] = structuredClone(definition.rules.entities[key]);
-    for (const check of definition.rules.canonChecks || []) {
-      if (!additions.includes(check.subject) && !additions.includes(check.of)) continue;
-      if (!draft.rules.canonChecks.some(c => c.id === check.id)) draft.rules.canonChecks.push(structuredClone(check));
+    for (const rule of definition.rules.canonChecks || []) {
+      const check = structuredClone(rule);
+      if (check.type === "settlementOn") {
+        check.settlements = check.settlements.filter(id => additions.includes(id));
+        if (!check.settlements.length) continue;
+        // Keep established checks intact even if later readings omit an old site.
+        check.id = "sites-" + check.landmass + "-" + check.settlements.join("-");
+      }
+      const references = Object.values(check).flat();
+      if (!references.some(id => additions.includes(id))) continue;
+      const missing = references.filter(id => typeof id === "string" &&
+        Object.hasOwn(definition.rules.entities, id) && !Object.hasOwn(draft.rules.entities, id));
+      if (missing.length) conflict("Select the related features first", missing);
+      const previous = draft.rules.canonChecks.find(c => c.id === check.id);
+      if (previous && !equal(previous, check)) conflict("Review changes to an existing canon check", additions);
+      if (!previous) draft.rules.canonChecks.push(check);
     }
     if (islands.length) {
       A9.openWorld(structuredClone(draft));

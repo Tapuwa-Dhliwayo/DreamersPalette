@@ -1,8 +1,8 @@
-# Atlas foundation contract • v1 discussion draft
+# Atlas foundation contract • v1 engine interface
 
 [Work allocation and checkpoints](IMPLEMENTATION_PLAN.md)
 
-Status on 2026/12/19 • Pending both agents’ review. This document defines responsibilities and the evidence required to settle the format. Do not implement dependent migrations or assume a binary format yet.
+2026/12/20 • The first storage and engine interface is in local integration. The acceptance gates below still apply before release. See [handoffs](COORDINATION.md) for application work in progress.
 
 ## Boundary
 
@@ -50,3 +50,17 @@ const { width, height, rgba } = await A9.foundation.render(manifest, {
 - Example field for a 65 × 1 grid of u8 samples has two tiles of 64 and 1 byte respectively. A 1 × 1 u8 tile containing zero hashes to 6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d.
 - render returns row-major unpremultiplied RGBA bytes at requested dimensions. First previews show geography with sprites, without labels and overlays. For established editor detail, constrain procedural detail to frozen fields. Never regenerate a missing blob from current canon.
 - Errors carry code and message. Use unsupported_version, invalid_manifest, invalid_buffer, missing_buffer, integrity_failure, unresolved_constraint, preservation_failure. Throw on failure. Adapter handles cleanup. For the first integration support multi-realm only. Keep legacy and city paths available. Subsequent apply, diff, validate and editor loading interfaces require a second checkpoint.
+
+## First incremental operation
+
+Load foundation.changes.js after foundation.js. In a trusted job, compile immutable readings with AtlasCompiler::proposeAdditions against the established definition. Store the complete reading set and the proposed keys separately. Keep the parent until the author accepts a verified candidate. Use the manifest as the source for the new definition and state.
+
+~~~js
+const candidate = await A9.foundation.apply(base, { definition, additions }, { get, put })
+const review = await A9.foundation.diff(base, candidate, { get })
+const checks = await A9.foundation.validate(base, candidate, { get, allowed: additions })
+~~~
+
+Only the server selects the draft and resolves allowed keys from the author’s choices. The draft is a placement input. Saving it directly would replace established features. Stage candidate bytes where get can read them. Validate before publication, reject blockers and present notices separately. Verify both the immutable draft identity and current parent again at acceptance. A missing buffer fails closed.
+
+This slice covers detached surface islands and land or coast settlements. Diff describes additions and counts unchanged entities per realm. It cannot review an arbitrary pair of historical maps or describe watershed changes. Validation replays from the candidate's proposed features and checks all persisted bytes against that reconstruction. This enforces scope but cannot authenticate canon. Only server-side provenance can establish that a proposed location actually came from the reviewed draft. Keep unsupported changes pending.
