@@ -114,6 +114,14 @@ class AtlasGeography extends Component
         return 'Map generation paused. '.$records.' pending. Update from canon and Regenerate coastlines use saved readings, which may be outdated. Read the pending records first.';
     }
 
+    /** Records archived since the map drew them. Their places stay on the map until the author decides otherwise. */
+    private function archivedOnMap(?WorldMap $map): array
+    {
+        $ids = collect($map?->atlas_definition['rules']['entities'] ?? [])->pluck('entryId')->filter()->map(fn ($id) => (int) $id)->unique();
+
+        return $ids->isEmpty() ? [] : $this->world->entries()->onlyTrashed()->whereIn('id', $ids)->orderBy('name')->pluck('name', 'id')->all();
+    }
+
     #[On('atlas-reading-updated')]
     #[On('atlas-map-changed')]
     public function refreshGeography(): void {}
@@ -135,6 +143,7 @@ class AtlasGeography extends Component
             'map' => $map,
             'mapIsStale' => $map?->isBuiltFromWorld() && $map->atlas_source !== $source,
             'frozen' => $map?->currentManifest() !== null,
+            'archivedOnMap' => $this->archivedOnMap($map),
             // A generated world with surface land can grow by proposals around its established geography.
             'foundationMap' => $map?->isBuiltFromWorld() && ($map->atlas_definition['kind'] ?? null) === 'multi-realm'
                 && collect($map->atlas_definition['anchors']['landmasses'] ?? [])->contains('realm', 'surface'),

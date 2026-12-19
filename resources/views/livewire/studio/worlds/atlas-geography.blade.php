@@ -49,6 +49,12 @@
     @if($notice)<p class="studio-alert" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
     @if($mapIsStale && !$readingWarning)<p class="studio-alert" role="status">{{ $foundationMap ? 'The records have changed since this map was drawn. Check for new geography to place what is new.' : 'Rebuild this map to use the current geography and layout rules.' }}</p>@endif
+    @if($archivedOnMap)
+    <details class="atlas-report-list" wire:ignore.self>
+        <summary>Archived in the records but still on the map ({{ count($archivedOnMap) }})</summary>
+        <ul>@foreach($archivedOnMap as $name)<li>{{ $name }}</li>@endforeach</ul>
+    </details>
+    @endif
     @foreach($cityNotes as $line)<p class="compile-source-note">{{ $line }}</p>@endforeach
 
 
