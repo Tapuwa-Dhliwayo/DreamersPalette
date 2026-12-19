@@ -10,7 +10,8 @@ use RuntimeException;
  */
 class AtlasFoundationFailed extends RuntimeException
 {
-    public function __construct(public readonly string $reason, string $message)
+    /** `$features` are the feature keys the engine named, when it named any. */
+    public function __construct(public readonly string $reason, string $message, public readonly array $features = [])
     {
         parent::__construct($message);
     }

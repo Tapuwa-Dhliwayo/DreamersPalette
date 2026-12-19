@@ -4,22 +4,9 @@
         @can('update', $world)
         <div class="studio-heading-actions">
             @if($map?->isBuiltFromWorld())
-            @if(($map->atlas_definition['kind'] ?? null) === 'multi-realm' && collect($map->atlas_definition['anchors']['landmasses'])->contains('realm', 'surface'))
-            <div class="flex flex-wrap items-center gap-2" x-data="{ baseline: {{ $map->atlas_definition['rules']['baseline']['revision'] ?? $map->revision }} }">
-                <label>Keep surface from
-                    <select class="rounded border bg-transparent p-1" x-model.number="baseline">
-                        @foreach($map->versions()->orderByDesc('revision')->pluck('revision') as $revision)
-                        <option value="{{ $revision }}">Revision {{ $revision }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <flux:button size="sm" icon="arrow-path" variant="primary" x-on:click="$wire.rebuild({{ $map->revision }}, baseline)" :disabled="$readingWarning !== null || $report === null">Update from canon</flux:button>
-                <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the approved land and water layout with new coastlines from current canon? The previous revision stays in history." :disabled="$readingWarning !== null || $report === null">Regenerate coastlines</flux:button>
-                <p class="compile-source-note w-full">Update from canon keeps the land and water from revision <span x-text="baseline"></span>. Choose the revision with the coastline you want to keep.</p>
-            </div>
-            @else
+            @unless($foundationMap)
             <flux:button size="sm" icon="arrow-path" wire:click="rebuild({{ $map->revision }})" :disabled="$readingWarning !== null || $report === null">Update from canon</flux:button>
-            @endif
+            @endunless
             @else
             <flux:button size="sm" icon="globe-alt" variant="primary" wire:click="generate" :disabled="$readingWarning !== null || $report === null">Generate map from this world</flux:button>
             @endif
@@ -27,13 +14,34 @@
         @endcan
     </div>
 
+    @if($foundationMap)
+    <livewire:studio.worlds.atlas-proposal-review :world="$world" :map-id="$map->id" :key="'atlas-proposal-'.$map->id" />
+    @can('update', $world)
+    <details class="atlas-rebuild" wire:ignore.self>
+        <summary>Rebuild the whole map</summary>
+        <div class="atlas-rebuild-controls" x-data="{ baseline: {{ $map->atlas_definition['rules']['baseline']['revision'] ?? $map->revision }} }">
+            <label>Keep surface from
+                    <select class="rounded border bg-transparent p-1" x-model.number="baseline">
+                        @foreach($map->versions()->orderByDesc('revision')->pluck('revision') as $revision)
+                        <option value="{{ $revision }}">Revision {{ $revision }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <flux:button size="sm" icon="arrow-path" x-on:click="confirm('Rebuild the whole map from the records? Land and water are kept from the revision you chose; everything else is drawn again. The current revision stays in history.') && $wire.rebuild({{ $map->revision }}, baseline)" :disabled="$readingWarning !== null || $report === null">Update from canon</flux:button>
+                <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the approved land and water layout with new coastlines from current canon? The previous revision stays in history." :disabled="$readingWarning !== null || $report === null">Regenerate coastlines</flux:button>
+                <p class="compile-source-note w-full">Update from canon keeps the land and water from revision <span x-text="baseline"></span>. Choose the revision with the coastline you want to keep.</p>
+            </div>
+    </details>
+    @endcan
+    @endif
+
     @if($readingWarning)
         <p class="studio-alert" role="alert">{{ $readingWarning }}</p>
     @endif
     <livewire:studio.worlds.atlas-reading-progress :world="$world" :key="'atlas-reading-'.$world->id" />
     @if($notice)<p class="studio-alert" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
-    @if($mapIsStale && !$readingWarning)<p class="studio-alert" role="status">Rebuild this map to use the current geography and layout rules.</p>@endif
+    @if($mapIsStale && !$readingWarning)<p class="studio-alert" role="status">{{ $foundationMap ? 'The records have changed since this map was drawn. Check for new geography to place what is new.' : 'Rebuild this map to use the current geography and layout rules.' }}</p>@endif
     @foreach($cityNotes as $line)<p class="compile-source-note">{{ $line }}</p>@endforeach
 
 

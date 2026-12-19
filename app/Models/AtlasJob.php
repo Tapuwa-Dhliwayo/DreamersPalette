@@ -17,7 +17,7 @@ class AtlasJob extends Model
     {
         return [
             'kind' => AtlasJobKind::class, 'status' => AtlasJobStatus::class, 'input' => 'array', 'result' => 'array',
-            'progress' => 'integer', 'attempts' => 'integer', 'lease_until' => 'datetime', 'started_at' => 'datetime', 'finished_at' => 'datetime',
+            'proposal_id' => 'integer', 'progress' => 'integer', 'attempts' => 'integer', 'lease_until' => 'datetime', 'started_at' => 'datetime', 'finished_at' => 'datetime',
         ];
     }
 

@@ -953,3 +953,8 @@
     animation: none;
   }
 }
+
+.read-only-chip {
+  cursor: default;
+  opacity: 0.85;
+}

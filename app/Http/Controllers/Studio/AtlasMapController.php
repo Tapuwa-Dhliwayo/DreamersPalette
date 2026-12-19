@@ -28,6 +28,7 @@ class AtlasMapController extends Controller
                 'saveUrl' => route('studio.world.map.atlas.save', [$world, $atlas->id]),
                 'backUrl' => route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]),
                 'links' => $this->links($world, $atlas->atlas_definition),
+                'foundation' => $this->foundation($world, $atlas),
             ],
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -85,6 +86,18 @@ class AtlasMapController extends Controller
                 'source' => $side($relationship->source_key, $relationship->source_name),
                 'target' => $side($relationship->target_key, $relationship->target_name),
             ])->values(),
+        ];
+    }
+
+    /** A revision with frozen geometry opens from its own verified bytes, read-only for now. */
+    private function foundation(World $world, WorldMap $atlas): ?array
+    {
+        $manifest = $atlas->currentManifest();
+
+        return $manifest === null ? null : [
+            'manifest' => $manifest,
+            'manifestUrl' => route('studio.world.map.foundation', [$world, $atlas->id, $manifest]),
+            'blobsUrl' => route('studio.world.map.foundation.blobs', [$world, $atlas->id, $manifest]),
         ];
     }
 

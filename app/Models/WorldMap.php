@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\AtlasProposalStatus;
 use App\Enums\AtlasTemplate;
 use App\Enums\MapKind;
 use App\Enums\MapVersionKind;
 use App\Models\Concerns\ArchivesStudioRecords;
 use App\Models\Concerns\RevisesWorldRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -204,6 +206,11 @@ class WorldMap extends Model
         return Str::beforeLast($imagePath, '.').'.layout.json';
     }
 
+    public function world(): BelongsTo
+    {
+        return $this->belongsTo(World::class);
+    }
+
     public function currentVersion(): ?MapVersion
     {
         return $this->versions()->where('revision', $this->revision)->first();
@@ -225,14 +232,42 @@ class WorldMap extends Model
         }
         $fields = collect(['atlas_definition', 'atlas_state', 'atlas_source', 'atlas_engine', 'image_path', 'width_px', 'height_px'])
             ->mapWithKeys(fn (string $field): array => [$field => $version->snapshot[$field] ?? null])->all();
-        $this->revise($fields, $expectedRevision, fn ($saved) => $saved->captureVersion($authorId, MapVersionKind::Restore, restoredRevision: $version->revision));
+        // A frozen revision restores to the same frozen foundation; a legacy one stays legacy.
+        $this->revise($fields, $expectedRevision, fn ($saved) => $saved->captureVersion($authorId, MapVersionKind::Restore, restoredRevision: $version->revision, manifest: $version->manifest));
     }
 
-    public function captureVersion(int $author, ?MapVersionKind $kind = null, ?AtlasReadingSet $readingSet = null, ?int $restoredRevision = null): void
+    /**
+     * Makes an accepted proposal the atlas: the candidate foundation's own definition and state,
+     * with the foundation's surface render as the map's picture. The proposal is decided in the
+     * same transaction, so a map change and an undecided proposal cannot disagree.
+     */
+    public function acceptProposal(AtlasProposal $proposal, array $manifest, string $imagePath, int $authorId): void
+    {
+        if (! $proposal->canBeAccepted($this)) {
+            throw ValidationException::withMessages(['conflict' => 'The map changed after these places were checked. Check for new geography again.']);
+        }
+        [$width, $height] = getimagesize(Storage::disk('local')->path($imagePath));
+        $this->revise([
+            'atlas_definition' => $manifest['definition'], 'atlas_state' => $manifest['state'], 'atlas_source' => $proposal->source,
+            'atlas_engine' => self::ATLAS_ENGINE, 'image_path' => $imagePath, 'width_px' => $width, 'height_px' => $height,
+        ], $proposal->parent_revision, function ($saved) use ($proposal, $authorId): void {
+            $saved->captureVersion($authorId, MapVersionKind::Addition, $proposal->readingSet, manifest: $proposal->candidate_manifest, proposalId: $proposal->id);
+            $proposal->decide(AtlasProposalStatus::Accepted, $authorId);
+        });
+    }
+
+    /** The frozen foundation the current revision is drawn from, if it has one. */
+    public function currentManifest(): ?string
+    {
+        return $this->currentVersion()?->manifest;
+    }
+
+    public function captureVersion(int $author, ?MapVersionKind $kind = null, ?AtlasReadingSet $readingSet = null, ?int $restoredRevision = null, ?string $manifest = null, ?int $proposalId = null): void
     {
         $this->refresh();
         $this->versions()->create([
             'revision' => $this->revision, 'kind' => $kind, 'reading_set_id' => $readingSet?->id, 'restored_revision' => $restoredRevision,
+            'manifest' => $manifest, 'proposal_id' => $proposalId,
             'snapshot' => $this->only($this->getFillable()), 'created_by' => $author, 'created_at' => now(),
         ]);
     }

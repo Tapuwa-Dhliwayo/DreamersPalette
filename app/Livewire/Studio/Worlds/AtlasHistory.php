@@ -11,6 +11,7 @@ use App\Models\World;
 use App\Models\WorldMap;
 use App\Services\Worldbuilding\AtlasJobs;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /** An atlas's revisions with their previews: look back, name milestones and restore. */
@@ -37,6 +38,13 @@ class AtlasHistory extends Component
         Gate::authorize('view', $world);
         $this->world = $world;
         $this->mapId = $mapId;
+    }
+
+    /** Another part of the page changed the atlas; show its new revision. */
+    #[On('atlas-map-changed')]
+    public function showCurrent(): void
+    {
+        $this->revision = null;
     }
 
     public function select(int $revision): void

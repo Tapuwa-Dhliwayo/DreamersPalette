@@ -4,13 +4,19 @@ namespace App\Services\Worldbuilding;
 
 use App\Enums\AtlasJobKind;
 use App\Enums\AtlasJobStatus;
+use App\Enums\AtlasProposalStatus;
 use App\Models\AtlasJob;
+use App\Models\AtlasProposal;
+use App\Models\AtlasReadingSet;
 use App\Models\MapVersion;
 use App\Models\MapVersionPreview;
+use App\Models\WorldMap;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Throwable;
 
@@ -29,7 +35,37 @@ class AtlasJobs
     /** The realm previews every revision gets, in pixels. */
     private const PREVIEW = [512, 320];
 
-    public function __construct(private AtlasGeometry $geometry) {}
+    /** A review image, and an accepted proposal's map picture: one pixel per surface cell. */
+    public const REVIEW = [1024, 640];
+
+    public function __construct(private AtlasGeometry $geometry, private AtlasCompiler $compiler) {}
+
+    /**
+     * Asks the engine to place what the records describe that the map does not show yet. The
+     * readings are captured now, so the proposal is made from exactly what was read at the time.
+     * `$selected` narrows it to the keys the author kept from an earlier proposal.
+     */
+    public function proposeAdditions(WorldMap $map, Collection $readings, int $authorId, ?array $selected = null): AtlasProposal
+    {
+        $readingSet = AtlasReadingSet::capture($map->world, $readings);
+        $proposal = DB::transaction(function () use ($map, $readingSet, $authorId, $selected): AtlasProposal {
+            AtlasProposal::where('world_map_id', $map->id)->whereIn('status', $this->openStatuses())
+                ->update(['status' => AtlasProposalStatus::Superseded]);
+            $proposal = AtlasProposal::create([
+                'world_id' => $map->world_id, 'world_map_id' => $map->id, 'parent_revision' => $map->revision,
+                'reading_set_id' => $readingSet->id, 'status' => AtlasProposalStatus::Preparing, 'selected' => $selected, 'created_by' => $authorId,
+            ]);
+            AtlasJob::create([
+                'world_id' => $map->world_id, 'world_map_id' => $map->id, 'proposal_id' => $proposal->id, 'kind' => AtlasJobKind::Propose,
+                'status' => AtlasJobStatus::Queued, 'input' => [], 'created_by' => $authorId,
+            ]);
+
+            return $proposal;
+        });
+        $this->launchUnlessWorking($proposal->id);
+
+        return $proposal;
+    }
 
     /** Queues previews for a revision of a generated world map, unless it has them or is already queued. */
     public function previewVersion(MapVersion $version, int $authorId): ?AtlasJob
@@ -46,11 +82,21 @@ class AtlasJobs
             'world_id' => $version->map->world_id, 'world_map_id' => $version->world_map_id, 'kind' => AtlasJobKind::Preview,
             'status' => AtlasJobStatus::Queued, 'input' => ['version_id' => $version->id], 'created_by' => $authorId,
         ]);
-        if (! AtlasJob::where('status', AtlasJobStatus::Running)->where('lease_until', '>', now())->exists()) {
-            $this->launch($job->id);
-        }
+        $this->launchUnlessWorking($job->id);
 
         return $job;
+    }
+
+    private function launchUnlessWorking(int $jobId): void
+    {
+        if (! AtlasJob::where('status', AtlasJobStatus::Running)->where('lease_until', '>', now())->exists()) {
+            $this->launch($jobId);
+        }
+    }
+
+    private function openStatuses(): array
+    {
+        return array_filter(AtlasProposalStatus::cases(), fn (AtlasProposalStatus $status) => $status->isOpen());
     }
 
     /** Runs the given job if it is still waiting, then every other waiting job, one at a time. */
@@ -98,14 +144,110 @@ class AtlasJobs
         try {
             $result = match ($job->kind) {
                 AtlasJobKind::Preview => $this->preview($job, $token),
+                AtlasJobKind::Propose => $this->propose($job, $token),
             };
             $this->finish($job, $token, AtlasJobStatus::Succeeded, result: $result);
         } catch (AtlasFoundationFailed $failure) {
             // The engine declined this map (an unsupported format, for instance): an outcome, not an outage.
             $this->finish($job, $token, AtlasJobStatus::Failed, error: "{$failure->reason}: {$failure->getMessage()}");
+            $this->failProposal($job, 'The map engine could not open this map to place new geography.');
         } catch (Throwable $error) {
             $this->finish($job, $token, AtlasJobStatus::Failed, error: 'The atlas engine stopped unexpectedly.');
+            $this->failProposal($job, 'Placing new geography stopped unexpectedly. Try again.');
             Log::error('Atlas job failed.', ['job_id' => $id, 'kind' => $job->kind->value, 'map_id' => $job->world_map_id, 'exception' => $error]);
+        }
+    }
+
+    /**
+     * Places new geography around the parent revision's foundation, reviews and checks it, and
+     * draws the before and after pictures. What cannot be placed is an outcome for the author.
+     */
+    private function propose(AtlasJob $job, string $token): array
+    {
+        $proposal = AtlasProposal::with('map', 'readingSet')->findOrFail($job->proposal_id);
+        if ($proposal->status !== AtlasProposalStatus::Preparing) {
+            return ['skipped' => $proposal->status->value];
+        }
+        $map = $proposal->map;
+        if ($map === null || $map->revision !== $proposal->parent_revision) {
+            $proposal->update(['status' => AtlasProposalStatus::Superseded]);
+
+            return ['skipped' => 'superseded'];
+        }
+        $parent = $map->versions()->where('revision', $proposal->parent_revision)->firstOrFail();
+        $this->progress($job, $token, 'base', 10);
+        $base = $parent->manifest ?? $this->geometry->build($parent->snapshot['atlas_definition'], $parent->snapshot['atlas_state'] ?? null);
+        $proposal->forceFill(['base_manifest' => $base])->save();
+
+        $this->progress($job, $token, 'read', 25);
+        try {
+            $draft = $this->compiler->proposeAdditions($map->world, $proposal->readingSet->records(), $parent->snapshot['atlas_definition']);
+        } catch (ValidationException $conflict) {
+            return $this->unresolved($proposal, collect($conflict->errors())->flatten()->first() ?? $conflict->getMessage());
+        }
+        $additions = $proposal->selected === null ? $draft['additions'] : array_values(array_intersect($draft['additions'], $proposal->selected));
+        if ($additions === []) {
+            $proposal->forceFill(['status' => AtlasProposalStatus::Empty, 'source' => $draft['source']])->save();
+
+            return ['additions' => []];
+        }
+
+        $this->progress($job, $token, 'place', 45);
+        try {
+            $candidate = $this->geometry->propose($base, $draft['definition'], $additions);
+        } catch (AtlasFoundationFailed $failure) {
+            if ($failure->reason !== 'unresolved_constraint') {
+                throw $failure;
+            }
+
+            return $this->unresolved($proposal, $failure->getMessage(), $failure->features, $additions);
+        }
+
+        $this->progress($job, $token, 'draw', 75);
+        foreach ($this->reviewRealms($candidate['review']) as $realm) {
+            $this->geometry->preview($base, $realm, ...self::REVIEW);
+            $this->geometry->preview($candidate['manifest'], $realm, ...self::REVIEW);
+        }
+        $proposal->forceFill([
+            'status' => AtlasProposalStatus::Ready, 'source' => $draft['source'], 'additions' => $additions,
+            'candidate_manifest' => $candidate['manifest'], 'review' => $this->readable($candidate['manifest'], $candidate['review']),
+            'checks' => $candidate['checks'],
+        ])->save();
+
+        return ['manifest' => $candidate['manifest'], 'additions' => $additions];
+    }
+
+    /** Adds what review needs to show a change without opening the foundation: host names and chart frames. */
+    private function readable(string $manifest, array $review): array
+    {
+        $candidate = json_decode($this->geometry->manifestText($manifest), true, flags: JSON_THROW_ON_ERROR);
+        $entities = $candidate['definition']['rules']['entities'];
+        $review['changes'] = array_map(fn (array $change): array => [
+            ...$change, 'host_name' => $entities[$change['after']['host'] ?? '']['name'] ?? null,
+        ], $review['changes']);
+        $review['frames'] = array_map(fn (array $realm): array => [$realm['grid']['w'] * $realm['grid']['px'], $realm['grid']['h'] * $realm['grid']['px']], $candidate['realms']);
+
+        return $review;
+    }
+
+    /** The surface, then every other realm the change touches. */
+    public function reviewRealms(array $review): array
+    {
+        return collect(['surface'])->merge(collect($review['changes'])->pluck('realm'))->unique()->values()->all();
+    }
+
+    private function unresolved(AtlasProposal $proposal, string $problem, array $features = [], ?array $additions = null): array
+    {
+        $proposal->forceFill(['status' => AtlasProposalStatus::Unresolved, 'problem' => $problem, 'problem_features' => $features, 'additions' => $additions])->save();
+
+        return ['unresolved' => $problem];
+    }
+
+    private function failProposal(AtlasJob $job, string $problem): void
+    {
+        if ($job->proposal_id !== null) {
+            AtlasProposal::whereKey($job->proposal_id)->where('status', AtlasProposalStatus::Preparing)
+                ->update(['status' => AtlasProposalStatus::Failed, 'problem' => $problem]);
         }
     }
 
@@ -113,7 +255,10 @@ class AtlasJobs
     public function recover(): void
     {
         AtlasJob::where('status', AtlasJobStatus::Running)->where('lease_until', '<=', now())->where('attempts', '>=', self::MAX_ATTEMPTS)
-            ->update(['status' => AtlasJobStatus::Failed, 'worker_token' => null, 'error' => 'The atlas engine stopped before finishing, three times.', 'finished_at' => now()]);
+            ->eachById(function (AtlasJob $job): void {
+                $job->forceFill(['status' => AtlasJobStatus::Failed, 'worker_token' => null, 'error' => 'The atlas engine stopped before finishing, three times.', 'finished_at' => now()])->save();
+                $this->failProposal($job, 'Placing new geography stopped before it finished. Try again.');
+            });
         $working = AtlasJob::where('status', AtlasJobStatus::Running)->where('lease_until', '>', now())->exists();
         $next = $this->waiting()->value('id');
         if (! $working && $next !== null) {
@@ -125,7 +270,8 @@ class AtlasJobs
     {
         $version = MapVersion::findOrFail($job->input['version_id']);
         $this->progress($job, $token, 'build', 10);
-        $manifest = $this->geometry->build($version->snapshot['atlas_definition'], $version->snapshot['atlas_state'] ?? null);
+        // A frozen revision is drawn from its own foundation; a legacy one is rebuilt by today's engine.
+        $manifest = $version->manifest ?? $this->geometry->build($version->snapshot['atlas_definition'], $version->snapshot['atlas_state'] ?? null);
         $realms = array_keys(json_decode($this->geometry->manifestText($manifest), true, flags: JSON_THROW_ON_ERROR)['realms']);
         [$width, $height] = self::PREVIEW;
         foreach ($realms as $index => $realm) {

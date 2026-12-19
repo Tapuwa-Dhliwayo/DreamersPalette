@@ -15,6 +15,7 @@ import {
   Waves,
   Zap,
 } from "lucide-react";
+import { atlas } from "../../engine/index.js";
 import { useAtlas } from "../../hooks/useAtlas.js";
 import { useWorld } from "../../hooks/useWorld.js";
 
@@ -48,7 +49,8 @@ export default function ToolRail({ openPanel, onTogglePanel, onClosePanel }) {
   const world = useWorld();
   const canEdit = app.canEdit();
   const panels = [
-    { id: "generate", label: "Generate", icon: Dices },
+    // established geography is not regenerated from here
+    !atlas.frozen && { id: "generate", label: "Generate", icon: Dices },
     { id: "layers", label: "Layers", icon: Layers },
     (world.calendar || world.sky) && { id: "sky", label: "Sky", icon: Moon },
     world.events && world.events.length > 0 && { id: "events", label: "Events", icon: Zap },

@@ -62,7 +62,13 @@ export default function TopBar({ backUrl, onSave }) {
           </button>
         </div>
         {world.features.canonChecks && <CanonStatus />}
-        {onSave && <SaveMap onSave={onSave} />}
+        {onSave ? (
+          <SaveMap onSave={onSave} />
+        ) : (
+          <span className="chip-btn read-only-chip" title="Add new places from the Atlas page. Nothing already on this map moves.">
+            Established map · read only
+          </span>
+        )}
         <ExportMenu />
       </div>
     </header>

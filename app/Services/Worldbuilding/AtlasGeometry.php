@@ -20,25 +20,76 @@ class AtlasGeometry
 {
     private const ROOT = 'atlas-geometry';
 
-    private const TIMEOUT_SECONDS = 120;
+    /** A proposal restores and validates two worlds; Anubis's budget for that is under a minute. */
+    private const TIMEOUT_SECONDS = 180;
 
     /** Builds a foundation from a definition and editor state and returns its manifest hash. */
     public function build(array $definition, ?array $state): string
     {
         return $this->staged(function (string $staging) use ($definition, $state): string {
             $result = $this->run('build', $staging, ['definition' => $definition, 'state' => $state]);
-            foreach ($result['blobs'] as $blob) {
-                if ($blob['staged']) {
-                    $this->keep("{$staging}/{$blob['hash']}.gz", $this->blobPath($blob['hash']), $blob['hash'], compressed: true);
-                }
-            }
-            $manifest = "{$staging}/{$result['manifest']}.json";
-            if (is_file($manifest)) {
-                $this->keep($manifest, $this->manifestPath($result['manifest']), $result['manifest'], compressed: false);
-            }
+            $this->keepStaged($staging, $result);
 
             return $result['manifest'];
         });
+    }
+
+    /** Keeps what an engine run staged: its new blobs, then its manifest. */
+    private function keepStaged(string $staging, array $result): void
+    {
+        foreach ($result['blobs'] as $blob) {
+            if ($blob['staged']) {
+                $this->keep("{$staging}/{$blob['hash']}.gz", $this->blobPath($blob['hash']), $blob['hash'], compressed: true);
+            }
+        }
+        $manifest = "{$staging}/{$result['manifest']}.json";
+        if (is_file($manifest)) {
+            $this->keep($manifest, $this->manifestPath($result['manifest']), $result['manifest'], compressed: false);
+        }
+    }
+
+    /**
+     * Applies selected additions from a draft definition to a stored foundation, then reviews
+     * and checks the candidate. The candidate is kept whether or not it passes: it is what the
+     * author reviews, and its blobs are shared with the base wherever nothing changed.
+     *
+     * @return array{manifest: string, review: array, checks: array}
+     */
+    public function propose(string $base, array $definition, array $additions): array
+    {
+        return $this->staged(function (string $staging) use ($base, $definition, $additions): array {
+            $result = $this->run('propose', $staging, ['base' => $base, 'definition' => $definition, 'additions' => array_values($additions)]);
+            $this->keepStaged($staging, $result);
+
+            return ['manifest' => $result['manifest'], 'review' => $result['review'], 'checks' => $result['checks']];
+        });
+    }
+
+    /** Every blob a stored foundation refers to, in a stable order. */
+    public function blobsOf(string $manifest): array
+    {
+        $realms = json_decode($this->manifestText($manifest), true, flags: JSON_THROW_ON_ERROR)['realms'];
+        $hashes = [];
+        array_walk_recursive($realms, function ($value) use (&$hashes): void {
+            if (is_string($value) && preg_match('/^[0-9a-f]{64}$/', $value)) {
+                $hashes[$value] = true;
+            }
+        });
+        $hashes = array_keys($hashes);
+        sort($hashes);
+
+        return $hashes;
+    }
+
+    /** The stored gzip bytes of a blob, exactly as kept. The reader verifies the digest after decompressing. */
+    public function blobFile(string $hash): string
+    {
+        $path = $this->disk()->path($this->blobPath($hash));
+        if (! is_file($path)) {
+            throw new AtlasFoundationFailed('missing_buffer', "Blob {$hash} is not in the store.");
+        }
+
+        return $path;
     }
 
     /** Renders one realm of a stored foundation and returns the preview's path on the private disk. */
@@ -79,7 +130,7 @@ class AtlasGeometry
 
         $reply = json_decode(trim($process->getOutput()), true);
         if (isset($reply['error'])) {
-            throw new AtlasFoundationFailed($reply['error']['code'], $reply['error']['message']);
+            throw new AtlasFoundationFailed($reply['error']['code'], $reply['error']['message'], $reply['error']['features'] ?? []);
         }
         if (! $process->isSuccessful() || ! is_array($reply)) {
             throw new RuntimeException("The atlas engine could not {$command} a foundation: ".trim($process->getErrorOutput()));

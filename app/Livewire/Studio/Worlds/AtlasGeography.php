@@ -109,6 +109,7 @@ class AtlasGeography extends Component
     }
 
     #[On('atlas-reading-updated')]
+    #[On('atlas-map-changed')]
     public function refreshGeography(): void {}
 
     public function render(GeographyExtraction $extraction, AtlasCompiler $compiler, AtlasReading $reader)
@@ -127,6 +128,9 @@ class AtlasGeography extends Component
             'report' => $report,
             'map' => $map,
             'mapIsStale' => $map?->isBuiltFromWorld() && $map->atlas_source !== $source,
+            // A generated world with surface land can grow by proposals around its established geography.
+            'foundationMap' => $map?->isBuiltFromWorld() && ($map->atlas_definition['kind'] ?? null) === 'multi-realm'
+                && collect($map->atlas_definition['anchors']['landmasses'] ?? [])->contains('realm', 'surface'),
             'cityNotes' => $settlement !== null ? ($compiler->city($this->world, (int) $settlement, 'notes', $readings)['notes'] ?? []) : [],
         ]);
     }
