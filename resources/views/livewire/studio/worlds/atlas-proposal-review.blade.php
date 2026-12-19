@@ -133,7 +133,7 @@
                 <flux:button size="sm" icon="plus" variant="primary" wire:click="accept" :disabled="$blockers->isNotEmpty()">{{ $changes->count() === 1 ? 'Add this place to the atlas' : 'Add these places to the atlas' }}</flux:button>
                 @if($outdated)<flux:button size="sm" icon="arrow-path" wire:click="check">Check again</flux:button>@endif
                 @else
-                <flux:button size="sm" icon="arrow-path" variant="primary" wire:click="recheck" :disabled="$kept === []">{{ count($kept) === 1 ? 'Check again with 1 place' : 'Check again with '.count($kept).' places' }}</flux:button>
+                <flux:button size="sm" icon="arrow-path" variant="primary" wire:click="recheck" :disabled="$kept === []">{{ match (count($kept)) { 0 => 'Keep at least one place', 1 => 'Check again with 1 place', default => 'Check again with '.count($kept).' places' } }}</flux:button>
                 @endif
                 <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="dismiss">Not now</flux:button>
             </div>
