@@ -657,7 +657,7 @@
   raster.renderSprite = async function (L, res, palette, opts) {
     opts = opts || {};
     const px = 1 / res;
-    const g = generator.computeLocalGrid(L, px, opts.pad || 0);
+    const g = L.frozenGrid || generator.computeLocalGrid(L, px, opts.pad || 0);
     const mask = new Uint8Array(g.w * g.h);
     for (let k = 0; k < mask.length; k++) {
       mask[k] = g.F[k] > 0 ? 1 : 0;
@@ -757,7 +757,9 @@
     const w = Math.max(2, Math.ceil((x1 - x0) / px)),
       h = Math.max(2, Math.ceil((y1 - y0) / px));
     const oct = Math.min(12, 7 + Math.log2(Math.max(1, 1 / generator.RES / px)));
-    const grid = await generator.computeGrid(R.ctx, x0, y0, px, w, h, oct, {
+    const grid = world.frozen
+      ? A9.foundation.detail(R.grid, { x0, y0, px, w, h })
+      : await generator.computeGrid(R.ctx, x0, y0, px, w, h, oct, {
       cancelled: cancelled,
       coarse: res > 1.6 ? 2 : 1,
       coastBand: 5,

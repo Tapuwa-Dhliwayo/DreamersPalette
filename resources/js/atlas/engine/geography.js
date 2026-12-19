@@ -74,6 +74,10 @@
     let active = regions;
     while (active.length) active = active.filter(region => region.advance());
     const footprints = regions.map(region => region.footprint);
+    return boundaries(footprints, owner, grid);
+  }
+
+  function boundaries(footprints, owner, { w, px }) {
     for (const region of footprints) {
       for (const i of region.cells) {
         const x = i % w, y = Math.floor(i / w);
@@ -122,5 +126,5 @@
     });
   }
 
-  A9.geography = { allocate, placeFeatures };
+  A9.geography = { allocate, boundaries, placeFeatures };
 })((window.A9 = window.A9 || {}));

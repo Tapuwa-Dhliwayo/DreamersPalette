@@ -605,9 +605,11 @@
       const def = A9.anchors.landmass(region);
       return def ? def.realm : "both";
     },
-    buildWorld: (state, onProgress, cancelled) => A9.gen.buildWorld(state, onProgress, cancelled),
+    buildWorld: (state, onProgress, cancelled) => A9.foundation?.attached()
+      ? A9.foundation.openAttached()
+      : A9.gen.buildWorld(state, onProgress, cancelled),
     rebuildRealm: (state, world, realm, onProgress, cancelled) =>
-      A9.gen.rebuildRealm(state, world, realm, onProgress, cancelled),
+      world.frozen ? A9.foundation.openAttached() : A9.gen.rebuildRealm(state, world, realm, onProgress, cancelled),
     labels: (world, api) => A9.worldLabels(world, api),
     overlay: (world) => A9.render.buildWorldOverlay(world),
     pick,

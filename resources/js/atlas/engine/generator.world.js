@@ -518,8 +518,12 @@
       );
     });
 
-    A9.anchors.landmasses.forEach((def) => f.settlements.push(...settlementsOf(world, def)));
-    respectSettlementBearings(world, f.settlements);
+    if (world.establishedSettlements) {
+      f.settlements = structuredClone(world.establishedSettlements);
+    } else {
+      A9.anchors.landmasses.forEach((def) => f.settlements.push(...settlementsOf(world, def)));
+      respectSettlementBearings(world, f.settlements);
+    }
 
     f.entrances = (A9.anchors.entrances || []).map((spec) => ({
       id: spec.id,
@@ -632,6 +636,11 @@
     if (A9.rules.geography) A9.geography.placeFeatures(world);
   }
 
+  generator.finishWorld = function (state, world) {
+    depthFields(world);
+    mediumAndFeatures(state, world);
+  };
+
   generator.buildWorld = async function (state, onProgress, cancelled) {
     const t0 = performance.now();
     const world = { seed: state.seed, built: Date.now() };
@@ -659,8 +668,7 @@
     world.islands = generator.buildIslands(state);
     world.aerials = generator.buildAerials(state);
     onProgress && onProgress("sprites", 0);
-    depthFields(world);
-    mediumAndFeatures(state, world);
+    generator.finishWorld(state, world);
     world.timing = performance.now() - t0;
     return world;
   };
