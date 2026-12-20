@@ -68,9 +68,9 @@ class AtlasGeography extends Component
             return null;
         }
         $map = $this->world->atlasMaps()->findOrFail($this->mapId);
-        if (! $regenerate && $map->currentManifest() !== null) {
+        if ($map->currentManifest() !== null) {
             // Its land may have come from accepted additions that a rebuild would draw again from the definition.
-            $this->notice = 'This map grows through Check for new geography. Regenerate coastlines to redesign it from the records.';
+            $this->notice = 'This map is established: it grows through Check for new geography. Draw another layout to redesign it.';
 
             return null;
         }
@@ -144,9 +144,7 @@ class AtlasGeography extends Component
             'mapIsStale' => $map?->isBuiltFromWorld() && $map->atlas_source !== $source,
             'frozen' => $map?->currentManifest() !== null,
             'archivedOnMap' => $this->archivedOnMap($map),
-            // A generated world with surface land can grow by proposals around its established geography.
-            'foundationMap' => $map?->isBuiltFromWorld() && ($map->atlas_definition['kind'] ?? null) === 'multi-realm'
-                && collect($map->atlas_definition['anchors']['landmasses'] ?? [])->contains('realm', 'surface'),
+            'foundationMap' => $map?->canBeEstablished() ?? false,
             'cityNotes' => $settlement !== null ? ($compiler->city($this->world, (int) $settlement, 'notes', $readings)['notes'] ?? []) : [],
         ]);
     }

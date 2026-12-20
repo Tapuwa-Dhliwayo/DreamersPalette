@@ -11,6 +11,7 @@ use App\Models\World;
 use App\Models\WorldMap;
 use App\Services\Worldbuilding\AtlasJobs;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -87,6 +88,18 @@ class AtlasHistory extends Component
         $this->dispatch('atlas-map-changed');
     }
 
+    /** Freezes the selected revision as the established map, in the background; the Atlas page follows the job. */
+    public function establish(int $expectedRevision, AtlasJobs $jobs): void
+    {
+        Gate::authorize('update', $this->world);
+        $map = $this->world->maps()->findOrFail($this->mapId);
+        if ($map->revision !== $expectedRevision) {
+            throw ValidationException::withMessages(['conflict' => 'The map changed in another window. Look at it again before establishing a revision.']);
+        }
+        $job = $jobs->establish($map, $this->version($map, $this->selectedRevision()), auth()->id());
+        $this->dispatch('atlas-establishing', job: $job->id);
+    }
+
     private function selectedRevision(): int
     {
         return $this->revision ?? $this->map()->revision;
@@ -127,6 +140,8 @@ class AtlasHistory extends Component
             'previews' => $previews,
             'realms' => $realms,
             'milestones' => $this->milestones(),
+            'established' => $map->currentManifest() !== null,
+            'foundationMap' => $map->canBeEstablished(),
             'drawing' => AtlasJob::where('world_map_id', $this->mapId)->whereIn('status', [AtlasJobStatus::Queued, AtlasJobStatus::Running])->exists(),
         ]);
     }

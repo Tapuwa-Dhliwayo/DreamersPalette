@@ -15,31 +15,27 @@
     </div>
 
     @if($foundationMap)
+    <livewire:studio.worlds.atlas-layouts :world="$world" :map-id="$map->id" :key="'atlas-layouts-'.$map->id" />
+    @if($frozen)
     <livewire:studio.worlds.atlas-proposal-review :world="$world" :map-id="$map->id" :key="'atlas-proposal-'.$map->id" />
+    @else
     @can('update', $world)
     <details class="atlas-rebuild" wire:ignore.self>
-        <summary>Rebuild the whole map</summary>
-        @if($frozen)
-        <div class="atlas-rebuild-controls">
-            <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the established land and water with new coastlines from current canon? The current revision stays in history." :disabled="$readingWarning !== null || $report === null">Regenerate coastlines</flux:button>
-            <p class="compile-source-note w-full">Draws the whole map again from the records. Places added since the map was established are placed afresh.</p>
-        </div>
-        @else
+        <summary>Update this map from the records</summary>
         <div class="atlas-rebuild-controls" x-data="{ baseline: {{ $map->atlas_definition['rules']['baseline']['revision'] ?? $map->revision }} }">
-            <label>Keep surface from
-                    <select class="rounded border bg-transparent p-1" x-model.number="baseline">
-                        @foreach($map->versions()->orderByDesc('revision')->pluck('revision') as $revision)
-                        <option value="{{ $revision }}">Revision {{ $revision }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <flux:button size="sm" icon="arrow-path" x-on:click="confirm('Rebuild the whole map from the records? Land and water are kept from the revision you chose; everything else is drawn again. The current revision stays in history.') && $wire.rebuild({{ $map->revision }}, baseline)" :disabled="$readingWarning !== null || $report === null">Update from canon</flux:button>
-                <flux:button size="sm" wire:click="rebuild({{ $map->revision }}, null, true)" wire:confirm="Replace the approved land and water layout with new coastlines from current canon? The previous revision stays in history." :disabled="$readingWarning !== null || $report === null">Regenerate coastlines</flux:button>
-                <p class="compile-source-note w-full">Update from canon keeps the land and water from revision <span x-text="baseline"></span>. Choose the revision with the coastline you want to keep.</p>
-            </div>
-        @endif
+            <label>Keep land and water from
+                <select class="rounded border bg-transparent p-1" x-model.number="baseline">
+                    @foreach($map->versions()->orderByDesc('revision')->pluck('revision') as $revision)
+                    <option value="{{ $revision }}">Revision {{ $revision }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <flux:button size="sm" icon="arrow-path" x-on:click="confirm('Redraw this map from the records? Land and water are kept from the revision you chose; everything else is drawn again. The current revision stays in history.') && $wire.rebuild({{ $map->revision }}, baseline)" :disabled="$readingWarning !== null || $report === null">Update from canon</flux:button>
+            <p class="compile-source-note w-full">For a map that is not established yet. Once established, new records are added around it instead.</p>
+        </div>
     </details>
     @endcan
+    @endif
     @endif
 
     @if($readingWarning)
@@ -48,7 +44,7 @@
     <livewire:studio.worlds.atlas-reading-progress :world="$world" :key="'atlas-reading-'.$world->id" />
     @if($notice)<p class="studio-alert" role="status">{{ $notice }}</p>@endif
     @error('conflict')<p class="studio-alert" role="alert">{{ $message }}</p>@enderror
-    @if($mapIsStale && !$readingWarning)<p class="studio-alert" role="status">{{ $foundationMap ? 'The records have changed since this map was drawn. Check for new geography to place what is new.' : 'Rebuild this map to use the current geography and layout rules.' }}</p>@endif
+    @if($mapIsStale && !$readingWarning)<p class="studio-alert" role="status">{{ match (true) { $foundationMap && $frozen => 'The records have changed since this map was drawn. Check for new geography to place what is new.', $foundationMap => 'The records have changed since this map was drawn. Establish it to add what is new around it.', default => 'Rebuild this map to use the current geography and layout rules.' } }}</p>@endif
     @if($archivedOnMap)
     <details class="atlas-report-list" wire:ignore.self>
         <summary>Archived in the records but still on the map ({{ count($archivedOnMap) }})</summary>

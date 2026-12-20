@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AtlasLayoutStatus;
 use App\Enums\AtlasProposalStatus;
 use App\Enums\AtlasTemplate;
 use App\Enums\MapKind;
@@ -154,6 +155,13 @@ class WorldMap extends Model
         return $this->isAtlas() && $this->atlas_source !== null;
     }
 
+    /** A generated world with surface land: it can be established and grow around what is established. */
+    public function canBeEstablished(): bool
+    {
+        return $this->isBuiltFromWorld() && ($this->atlas_definition['kind'] ?? null) === 'multi-realm'
+            && collect($this->atlas_definition['anchors']['landmasses'] ?? [])->contains('realm', 'surface');
+    }
+
     public function isAtlas(): bool
     {
         return $this->kind === MapKind::Atlas;
@@ -246,14 +254,48 @@ class WorldMap extends Model
         if (! $proposal->canBeAccepted($this)) {
             throw ValidationException::withMessages(['conflict' => 'The map changed after these places were checked. Check for new geography again.']);
         }
-        [$width, $height] = getimagesize(Storage::disk('local')->path($imagePath));
-        $this->revise([
-            'atlas_definition' => $manifest['definition'], 'atlas_state' => $manifest['state'], 'atlas_source' => $proposal->source,
-            'atlas_engine' => self::ATLAS_ENGINE, 'image_path' => $imagePath, 'width_px' => $width, 'height_px' => $height,
-        ], $proposal->parent_revision, function ($saved) use ($proposal, $authorId): void {
+        $this->revise($this->foundationFields($manifest, $proposal->source, $imagePath), $proposal->parent_revision, function ($saved) use ($proposal, $authorId): void {
             $saved->captureVersion($authorId, MapVersionKind::Addition, $proposal->readingSet, manifest: $proposal->candidate_manifest, proposalId: $proposal->id);
             $proposal->decide(AtlasProposalStatus::Accepted, $authorId);
         });
+    }
+
+    /**
+     * Makes a revision drawn before foundations existed the established atlas: its geography as
+     * today's engine draws it, frozen, so new records are placed around it. The revision may be
+     * the current one or an earlier one; either way the result is a new revision.
+     */
+    public function establishVersion(MapVersion $version, string $manifestHash, array $manifest, string $imagePath, int $expectedRevision, int $authorId): void
+    {
+        if ($version->world_map_id !== $this->id || $version->manifest !== null) {
+            throw new RuntimeException('Only a revision of this atlas without its own foundation can be established.');
+        }
+        $this->revise($this->foundationFields($manifest, $version->snapshot['atlas_source'] ?? null, $imagePath), $expectedRevision, fn ($saved) => $saved->captureVersion(
+            $authorId, MapVersionKind::Establish, $version->readingSet, restoredRevision: $version->revision, manifest: $manifestHash,
+        ));
+    }
+
+    /** Replaces the established atlas with a layout drawn beside it. The replaced map stays in history. */
+    public function chooseLayout(AtlasLayout $layout, array $manifest, string $imagePath, int $expectedRevision, int $authorId): void
+    {
+        if ($layout->world_map_id !== $this->id || ! $layout->isReady()) {
+            throw ValidationException::withMessages(['conflict' => 'This layout is no longer available.']);
+        }
+        $this->revise($this->foundationFields($manifest, $layout->source, $imagePath), $expectedRevision, function ($saved) use ($layout, $authorId): void {
+            $saved->captureVersion($authorId, MapVersionKind::Layout, $layout->readingSet, manifest: $layout->manifest);
+            $layout->forceFill(['status' => AtlasLayoutStatus::Chosen, 'chosen_revision' => $saved->revision])->save();
+        });
+    }
+
+    /** The atlas fields of a frozen foundation, with its surface render as the map's picture. */
+    private function foundationFields(array $manifest, ?string $source, string $imagePath): array
+    {
+        [$width, $height] = getimagesize(Storage::disk('local')->path($imagePath));
+
+        return [
+            'atlas_definition' => $manifest['definition'], 'atlas_state' => $manifest['state'], 'atlas_source' => $source,
+            'atlas_engine' => self::ATLAS_ENGINE, 'image_path' => $imagePath, 'width_px' => $width, 'height_px' => $height,
+        ];
     }
 
     /** The frozen foundation the current revision is drawn from, if it has one. */
