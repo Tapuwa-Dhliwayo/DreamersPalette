@@ -14,7 +14,7 @@ const sections = [
     { value: "grammar", label: "Grammar" }
 ]
 
-export default function WritingAssistant({ open, selection, onClose, onReplace, onReplaceRange }) {
+export default function WritingAssistant({ open, selection, onClose, onReplaceRange }) {
     const [activeSection, setActiveSection] = useState("spelling")
     const [lookups, setLookups] = useState({
         spelling: { status: "idle", data: [] },
@@ -127,7 +127,11 @@ export default function WritingAssistant({ open, selection, onClose, onReplace, 
                             type="button"
                             size="sm"
                             variant="subtle"
-                            onClick={() => onReplace(suggestion.replacement)}
+                            onClick={() => {
+                                const word = selection.text.trim()
+                                const start = selection.start + selection.text.indexOf(word)
+                                onReplaceRange(start, start + word.length, suggestion.label, word)
+                            }}
                         >
                             {suggestion.label}
                         </Button>
@@ -189,16 +193,16 @@ export default function WritingAssistant({ open, selection, onClose, onReplace, 
 
                 {activeSection === "thesaurus" && (
                     <div className="space-y-5">
-                        {lookups.thesaurus.status !== "success" && renderStatus(lookups.thesaurus, "No related language found.")}
+                        {lookups.thesaurus.status !== "success" && renderStatus(lookups.thesaurus, "No related words found. Select one word to look it up.")}
                         {lookups.thesaurus.status === "success" && (
                             <>
                                 {renderSuggestionGroup("Synonyms", lookups.thesaurus.data.synonyms)}
                                 {renderSuggestionGroup("Antonyms", lookups.thesaurus.data.antonyms)}
-                                {renderSuggestionGroup("Related words & phrases", lookups.thesaurus.data.related)}
+                                {renderSuggestionGroup("Related words", lookups.thesaurus.data.related)}
                                 {lookups.thesaurus.data.synonyms.length === 0
                                     && lookups.thesaurus.data.antonyms.length === 0
                                     && lookups.thesaurus.data.related.length === 0
-                                    && <p className="text-sm text-neutral-600">No related language found.</p>}
+                                    && <p className="text-sm text-neutral-600">No related words found. Select one word to look it up.</p>}
                             </>
                         )}
                     </div>
@@ -244,10 +248,11 @@ export default function WritingAssistant({ open, selection, onClose, onReplace, 
                                                 onClick={() => onReplaceRange(
                                                     selection.sentenceStart + suggestion.offset,
                                                     selection.sentenceStart + suggestion.offset + suggestion.length,
-                                                    replacement.replacement
+                                                    replacement.replacement,
+                                                    suggestion.original
                                                 )}
                                             >
-                                                Replace with “{replacement.label}”
+                                                {replacement.label === " " ? "Use one space" : `Replace with “${replacement.label}”`}
                                             </Button>
                                         ))}
                                     </div>

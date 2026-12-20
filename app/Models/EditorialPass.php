@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\EditorialAnalysis;
+use App\Services\MechanicalCorrection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -58,7 +59,7 @@ class EditorialPass extends Model
                 ! in_array($pass->status, ['running', 'waiting'], true)) {
                 throw ValidationException::withMessages(['pass' => 'This section is closed or has already been received.']);
             }
-            $matched = count(array_unique(array_column($changes, 'paragraph_id')));
+            $matched = count($changes);
             $pass->rejected += max(0, count($proposals) - $matched);
             $pass->findings = collect([...$pass->findings, ...$changes])->sortBy('start')->values()->all();
             $pass->completed++;
@@ -113,11 +114,40 @@ class EditorialPass extends Model
         }
     }
 
+    // Keep old applications intact for undo. Never present unverified legacy
+    // replacement text as a new choice, even on a previously opened pass.
+    public function reviewFindings(): array
+    {
+        $findings = $this->findings;
+        foreach ($findings as $index => $finding) {
+            if ($finding['kind'] === 'concern' || in_array($index, $this->accepted ?? [], true)
+                || MechanicalCorrection::verified($this->source, $finding)) {
+                continue;
+            }
+            $findings[$index]['kind'] = 'concern';
+            $findings[$index]['replacement'] = '';
+            $findings[$index]['reason'] = 'This older suggestion needs a manual edit. Review the original wording in your book.';
+        }
+
+        return $findings;
+    }
+
+    private function requireMechanicalCorrections(array $indices): void
+    {
+        $findings = $this->findings;
+        foreach ($indices as $index) {
+            if (! is_int($index) || ! isset($findings[$index]) || ! MechanicalCorrection::verified($this->source, $findings[$index])) {
+                throw ValidationException::withMessages(['pass' => 'Only verified mechanical corrections can be applied. Edit the wording yourself in the book.']);
+            }
+        }
+    }
+
     public function decide(User $author, int $version, array $selected, array $declined): int
     {
         return DB::transaction(function () use ($author, $version, $selected, $declined) {
             $pass = self::where('author_id', $author->id)->lockForUpdate()->findOrFail($this->id);
             $pass->requireReview($version);
+            $pass->requireMechanicalCorrections($selected);
             $findings = $pass->findings;
             $seen = array_fill_keys($pass->accepted ?? [], true);
             foreach ([...$selected, ...$declined] as $index) {
@@ -202,6 +232,7 @@ class EditorialPass extends Model
                 throw ValidationException::withMessages(['pass' => 'A selected line has changed or repeats. Reopen the preview and review the remaining changes.']);
             }
             if (! $undo) {
+                $pass->requireMechanicalCorrections($indices);
                 $history[] = $indices;
             }
             $accepted = array_merge([], ...$history);

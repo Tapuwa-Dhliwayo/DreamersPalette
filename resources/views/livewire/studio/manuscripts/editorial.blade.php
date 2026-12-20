@@ -41,7 +41,7 @@
                 @endif
                 <flux:separator />
                 <flux:heading>Narrative targets</flux:heading>
-                <flux:text>Preserve keeps the established usage. Choose a target and enable its check to request a conversion. Nothing changes in your draft until you review and apply it.</flux:text>
+                <flux:text>Choose which issues to flag. You write any changes to the wording. Only verified spelling, spacing and punctuation fixes can be applied, and only after you approve them.</flux:text>
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     @foreach($form::OPTIONS as $field=>$options)
                         <flux:select wire:model="form.{{ $field }}" label="{{ ucfirst($field) }}">

@@ -121,10 +121,10 @@ export default function EditorPanel({
         updateValue(nextValue, selectionStart + cursorOffset)
     }
 
-    function replaceRange(selectionStart, selectionEnd, replacement) {
+    function replaceRange(selectionStart, selectionEnd, replacement, original) {
         const textarea = textareaRef.current
         const currentValue = value || ""
-        if (!textarea || selectionEnd < selectionStart) return
+        if (!textarea || !original || textarea.value.slice(selectionStart, selectionEnd) !== original) return
 
         textarea.focus()
         textarea.setSelectionRange(selectionStart, selectionEnd)
@@ -149,10 +149,6 @@ export default function EditorPanel({
 
         setAssistantOpen(false)
         clearSelection()
-    }
-
-    function replaceSelection(replacement) {
-        replaceRange(selection.start, selection.end, replacement)
     }
 
     const closeAssistant = useCallback(() => {
@@ -269,7 +265,6 @@ export default function EditorPanel({
                 open={assistantOpen}
                 selection={selection}
                 onClose={closeAssistant}
-                onReplace={replaceSelection}
                 onReplaceRange={replaceRange}
             />
 

@@ -172,6 +172,12 @@ class AnalyseEditorialSection implements ShouldQueue
 
                 return;
             }
+            if (isset($errors['proposals'])) {
+                $current->update(['pending_reply' => null, 'active_request_id' => null]);
+                $this->stop($current, 'The response did not follow the feedback-only format. Resume to request a new review. A retry may be charged.');
+
+                return;
+            }
             $this->stop($current, $errors['provider'][0] ?? $errors['pass'][0] ?? ($current->pending_reply ? 'The saved response could not be processed. Resume to retry locally.' : 'Worker interrupted. Check provider usage before retrying.'));
         });
     }

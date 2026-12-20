@@ -3,6 +3,10 @@
 Status: proposed; no feature implementation authorised by this document alone.
 Prepared: 2026/11/28.
 
+## Current authorship rule
+
+The [human authorship rule](../PRODUCT.md#human-authorship) supersedes any broader permissions proposed below. The editorial API and MCP accept only an exact source quote, paragraph ID and enabled category per finding. The server derives any applicable change from MechanicalCorrection and verifies it again at approval and application. A request for new wording always remains the author’s task. Old corrected-paragraph submissions must be resubmitted in the current format.
+
 ## Outcome and boundaries
 
 Help authors remove editorial friction without delegating authorship. Offer three explicit, separate modes. Analysis never mutates writing. Only an author action applies an approved, bounded correction. Do not generate replacement chapters, silently improve prose, publish changes, or treat critique as a rewrite instruction.

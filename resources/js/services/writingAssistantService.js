@@ -32,7 +32,8 @@ function cachedRequest(key, request) {
 
 async function datamuseLookup(parameter, query, max, signal) {
     const params = new URLSearchParams({ [parameter]: query, max: String(max) })
-    return fetchJson(`${DATAMUSE_ENDPOINT}?${params}`, signal)
+    const words = await fetchJson(`${DATAMUSE_ENDPOINT}?${params}`, signal)
+    return words.filter(item => typeof item.word === "string" && isSingleWord(item.word))
 }
 
 function toSuggestion(item, type) {
@@ -40,7 +41,6 @@ function toSuggestion(item, type) {
         id: `${type}:${item.word}`,
         type,
         label: item.word,
-        replacement: item.word,
         score: item.score ?? null
     }
 }
@@ -60,18 +60,14 @@ export function getSpellingSuggestions(text, { signal } = {}) {
 
 export function getThesaurusSuggestions(text, { signal } = {}) {
     const query = normalizeQuery(text)
-    if (!query) return Promise.resolve({ synonyms: [], antonyms: [], related: [] })
+    if (!isSingleWord(query)) return Promise.resolve({ synonyms: [], antonyms: [], related: [] })
 
     return cachedRequest(`thesaurus:${query.toLowerCase()}`, async () => {
-        const word = isSingleWord(query)
-        const lookups = word
-            ? [
-                datamuseLookup("rel_syn", query, 12, signal),
-                datamuseLookup("rel_ant", query, 8, signal),
-                datamuseLookup("ml", query, 12, signal)
-            ]
-            : [Promise.resolve([]), Promise.resolve([]), datamuseLookup("ml", query, 12, signal)]
-        const [synonyms, antonyms, related] = await Promise.all(lookups)
+        const [synonyms, antonyms, related] = await Promise.all([
+            datamuseLookup("rel_syn", query, 12, signal),
+            datamuseLookup("rel_ant", query, 8, signal),
+            datamuseLookup("ml", query, 12, signal)
+        ])
 
         return {
             synonyms: synonyms.map((item) => toSuggestion(item, "synonym")),
@@ -110,7 +106,7 @@ export function getGrammarSuggestions(sentence) {
     const query = typeof sentence === "string" ? sentence.trim().slice(0, 1000) : ""
     if (!query) return Promise.resolve([])
 
-    return cachedRequest(`grammar:${query.toLowerCase()}`, async () => {
+    return cachedRequest(`grammar:${query}`, async () => {
         const data = await apiRequest("/api/studio/writing-assist", {
             method: "POST", body: { sentence: query }
         });

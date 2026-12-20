@@ -392,14 +392,27 @@ Alpine.data('manuscriptEditor', (initial) => ({
                 default: throw new Error('Unsupported writing assistance tool.');
             }
             if (request !== this.assistSequence || !this.assistOpen) return;
-            this.suggestions = suggestions; this.assistStatus = suggestions.length ? 'Choose a replacement, or keep your wording.' : 'No suggestions for this selection.';
+            this.suggestions = suggestions;
+            this.assistStatus = suggestions.length ? 'Choose a word or correction to use, or keep your wording.' : 'No suggestions for this selection.';
         } catch { if (request === this.assistSequence) this.assistStatus = 'This tool is unavailable right now. Your writing has not changed.'; }
     },
-    replaceSuggestion(replacement, offset = 0, length = this.assistSelection.length) {
+    replaceWord(suggestion) {
+        if (!this.suggestions.includes(suggestion) || !['spelling', 'synonym', 'antonym', 'related'].includes(suggestion.type)) return;
+        this.replaceAssistedRange(0, this.assistSelection, suggestion.label);
+    },
+    replaceSuggestion(suggestion, replacement) {
+        if (!suggestion.replacements?.some(option => option.replacement === replacement)) return;
+        this.replaceAssistedRange(suggestion.offset, suggestion.original, replacement);
+    },
+    replaceAssistedRange(offset, original, replacement) {
         if (this.content !== this.assistSnapshot || this.chapterId !== this.assistChapter) {
             this.assistStatus = 'The writing changed. Select the passage again before replacing it.'; return;
         }
-        const start = this.assistStart + offset, end = start + length;
+        const start = this.assistStart + offset, end = start + original.length;
+        if (!original || this.content.slice(start, end) !== original) {
+            this.assistStatus = 'Select the passage again to check this correction.';
+            return;
+        }
         const input = this.$refs.writing;
         input.focus(); input.setSelectionRange(start, end); document.execCommand('insertText', false, replacement);
         this.content = input.value; this.assistOpen = false; this.changed();

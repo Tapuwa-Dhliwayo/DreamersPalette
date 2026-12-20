@@ -2,6 +2,7 @@
 
 namespace App\Services\Exchange;
 
+use App\Services\Worldbuilding\AssistantProviders;
 use App\Services\Worldbuilding\ProposalTypes;
 
 /** The published contract text; ExchangePackage::specification() returns it verbatim to external clients. */
@@ -27,6 +28,7 @@ class ExchangeSpecification
             ],
             'envelope' => self::envelope($destination),
             'rules' => [
+                AssistantProviders::AUTHORSHIP,
                 'Unknown fields anywhere in the JSON are errors. Omit what you do not mean.',
                 'Fields you leave out of an update are unchanged. Nothing is ever deleted by leaving it out.',
                 'package_id is a fresh UUID per package. Re-uploading the same package is safe; a changed package needs a new package_id (set parent_package_id to the one it follows).',
@@ -150,6 +152,7 @@ class ExchangeSpecification
                 'analysis' => 'The analysis is the Markdown outside the block and must not be empty.',
             ],
             'writing_guidance' => [
+                'Analyse the supplied writing only. Never compose, continue or rewrite a poem or offer replacement lines, including in suggested notes.',
                 'Cover cadence, repetition, rhyme, mouthfeel, sonic ambiguity, lineation and meaning.',
                 'Quote the exact lines you are discussing; do not paraphrase a line as if it were a quotation.',
                 'Separate the speaker from the author. The speaker is a voice in the poem; do not attribute its claims to the author unless the author said so.',

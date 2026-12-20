@@ -8,7 +8,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 
 #[Name('submit_editorial_pass')]
-#[Description('Stage changes for one prepared section. Does not modify writing. Submit an empty list only when there are no findings.')]
+#[Description('Flag exact source quotes and enabled categories only. Never submit replacements. Does not modify writing. Submit an empty list only when there are no findings.')]
 class SubmitEditorialPass extends EditorialTool
 {
     public function handle(Request $request)
@@ -28,7 +28,7 @@ class SubmitEditorialPass extends EditorialTool
 
     public function schema(JsonSchema $schema): array
     {
-        $proposal = ['id' => $schema->integer()->min(0)->required(), 'text' => $schema->string()->required()];
+        $proposal = ['id' => $schema->integer()->min(0)->required(), 'quote' => $schema->string()->max(100)->required(), 'category' => $schema->string()->required()];
 
         return parent::schema($schema) + [
             'run' => $schema->string()->required(), 'section' => $schema->integer()->min(0)->required(),

@@ -1,24 +1,56 @@
 # Product
 
-## Register
+<!-- impeccable:product-schema 1 -->
 
-product
+## Platform
+
+web
 
 ## Users
 
-The primary users are authors working in the authenticated studio to create, organize, edit, theme, and publish poetry collections, poems, novels, and chapters. Their central workflow is writing and managing literary work efficiently while shaping each collection into a distinctive visual world with authored or AI-generated backgrounds.
+Authors use the private studio to write poems, chapters and novels, develop fictional worlds, organise collections and revise their work. A project can stay private for its entire life.
 
-Readers use the public surface to discover and read published work. They do not configure the experience; they encounter the atmosphere, typography, and accent treatment chosen by the author for each collection.
+Readers discover published work and read it in the atmosphere the author chose for each collection.
 
 ## Product Purpose
 
-Dreamer’s Palette is a creator-first literary publishing studio paired with an immersive public reader. It helps authors move from writing to publication without fighting a generic CMS, while giving them controlled visual tools that make each collection feel unique.
+Dreamer’s Palette helps authors develop their writing and the worlds behind it. Publishing is optional. A successful session might produce a stronger chapter, settle a question about the world or add a place to a map without disturbing geography the author already approved.
 
-Success means authors can remain focused and productive throughout creation, organization, theming, preview, and publishing, and readers receive a calm, legible, emotionally resonant experience that changes meaningfully with each collection.
+When authors choose to publish, they can preview how their work will read and shape a distinct, legible experience for each collection.
+
+## Positioning
+
+Authors can keep a manuscript, an evolving record of its world and maps drawn from that record in one studio. A geographical detail from a world entry can become a proposed addition to the atlas. The author decides whether it belongs on the map. The same author can prepare a manuscript for review or share selected writing with readers.
+
+## Operating Context
+
+An author drafting a scene may pause to check a place, relationship or calendar, update the world record and return to the manuscript. During revision, authors compare drafts, review editorial suggestions and compile work for reading. They need to recognise what changed and recover earlier work without remembering technical settings.
+
+Authors preparing a public collection choose a theme, preview it with the writing in place and decide when to publish. Readers encounter the finished work without having to configure it.
+
+## Capabilities and Constraints
+
+- The authenticated studio supports manuscript drafting, editing, compilation, review and worldbuilding. Keep private work separate from public releases.
+- World entries and relationships record the author’s canon. Distinguish recorded facts from inferred placements and unresolved questions. Show which parts of an established map a proposed change would affect.
+- Authors can use their own imagery or AI-generated backgrounds. Make the intended result clear before generation and keep the author in control of what gets used.
+
+## Evidence on Hand
+
+- [Manuscript compilation](docs/MANUSCRIPT_COMPILE.md) describes how saved writing reaches a compiled draft.
+- [Atlas engine report](docs/atlas/ENGINE_PROGRESS.md) and [application status](docs/atlas/APPLICATION_STATUS.md) record local trials, author workflows and open limitations. These reports describe development evidence and do not establish production availability.
+- [Collection theme preview](docs/COLLECTION_THEME_PREVIEW.md) documents how authors preview the reading experience.
+
+## Human authorship
+
+The human author writes every manuscript passage and every poem. This applies to every account, including the creator, administrators and connected agents. A request, role, subscription or approval cannot waive it.
+
+AI may analyse the author's words, quote them accurately, identify problems, explain their effect and ask revision questions. It must never draft, complete, rewrite or supply alternative prose, dialogue, lines or stanzas for the work. The author chooses the words. An author may select a word and directly insert a spelling or thesaurus result they choose. Only narrowly verified mechanical corrections may be offered for explicit human approval. The application must derive each correction from the original text and fixed rules. A model’s claim that an edit is mechanical is insufficient.
+
+AI may help develop world records, maps, outlines, possible events and non-canon ideas. Keep suggestions distinct from established canon. A world record, exercise, note or review must never become a route for generating or inserting literary text.
 
 ## Brand Personality
 
-Calm, literary, creator-first. The dashboard should feel focused and capable without becoming clinical. The public reader should feel atmospheric and intimate while keeping the writing—not the interface or generated imagery—as the primary presence.
+Calm, literary, creator-first. The studio should feel focused and capable without becoming clinical. The public reader should feel atmospheric and intimate, with the writing as the primary presence.
 
 ## Anti-references
 
@@ -30,13 +62,13 @@ Calm, literary, creator-first. The dashboard should feel focused and capable wit
 
 The current application is a valid identity baseline. Future work should refine its hierarchy, consistency, responsiveness, and accessibility rather than replacing its overall calm literary character.
 
-## Design Principles
+## Product Principles
 
-1. Keep authors in creative flow. Common writing, previewing, organizing, and publishing actions should remain direct, predictable, and low-friction.
-2. Let authors shape atmosphere without becoming designers. Theming and AI-assisted imagery should offer clear choices, immediate previews, and safe readability defaults.
-3. Make the writing the strongest signal. Interface chrome and imagery support the work and recede when reading begins.
-4. Connect studio decisions to reader outcomes. Authors should understand how collection settings affect the public experience before publishing.
-5. Prefer earned familiarity over novelty. Standard product affordances, consistent components, and clear state feedback take priority over decorative invention.
+1. Keep authors in creative flow. Make writing, consulting world records and returning to a draft predictable and direct.
+2. Preserve author decisions. Explain proposed changes in familiar terms, protect accepted work and provide a way back.
+3. Keep the writing central. Imagery and AI assistance should support the work without competing for attention.
+4. Let authors shape atmosphere without design expertise. Provide readable defaults and show how choices affect readers before publication.
+5. Prefer familiar controls and clear feedback. Authors should know what is saved, what is proposed and what readers can see.
 
 ## Accessibility & Inclusion
 

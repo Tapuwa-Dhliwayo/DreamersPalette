@@ -240,7 +240,7 @@ class Editorial extends Component
     public function explain(int $index): string
     {
         $pass = $this->passes()->findOrFail($this->opened);
-        $change = $pass->findings[$index] ?? null;
+        $change = $pass->reviewFindings()[$index] ?? null;
         abort_unless($change && $pass->connection_id && in_array($pass->status, ['ready', 'applied'], true), 403);
         [$connection,$usage] = DB::transaction(function () use ($pass) {
             $connection = AssistantConnection::where('user_id', auth()->id())->lockForUpdate()->findOrFail($pass->connection_id);
@@ -298,7 +298,9 @@ class Editorial extends Component
         $pass = $this->opened ? $this->passes()->findOrFail($this->opened) : null;
         $preview = $pass?->only(['id', 'source', 'settings', 'status', 'accepted', 'decisions', 'review_version', 'applied_revision']);
         if ($pass) {
-            $preview['changes'] = $pass->findings;
+            $preview['changes'] = $pass->reviewFindings();
+            $preview['decisions']['selected'] = array_values(array_filter($preview['decisions']['selected'] ?? [],
+                fn ($index) => ($preview['changes'][$index]['kind'] ?? 'concern') !== 'concern'));
             $current = $this->manuscript->chapters()->find($pass->chapter_id, ['id', 'content_md', 'revision']);
             if (! $current || $pass->draft_number !== $this->manuscript->working_draft_number) {
                 $preview['status'] = 'stale';

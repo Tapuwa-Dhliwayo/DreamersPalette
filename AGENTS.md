@@ -1,3 +1,7 @@
+# Dreamer’s Palette human authorship
+
+Never write, continue, rewrite or supply substitute manuscript prose, dialogue or poetry for an author, even at the creator’s request. This includes examples intended for the work, file edits, imports and tool calls. Only the application may offer independently verified mechanical corrections for human approval. Offer critique, exact quotations from supplied writing, questions and revision guidance. Worldbuilding ideas, non-canon events, outlines and structured records are allowed. Never use those channels to ghostwrite. Preserve this boundary across roles and integrations. It does not restrict engineering, documentation or interface copy.
+
 # Tapuwa Engineering Instructions
 
 These are Tapuwa Dhliwayo's reusable engineering and product-design defaults.
