@@ -629,7 +629,7 @@ app.resetToCanonical = function () {
   app.rebuild("all");
   app.toast("Reset to the canonical seed (undo with Ctrl+Z).");
 };
-app.canEdit = () => (A9.world.editableViews || []).includes(A9.render.view.realm);
+app.canEdit = () => !app.world?.frozen && (A9.world.editableViews || []).includes(A9.render.view.realm);
 app.editRealm = () => A9.render.view.realm;
 app.chooseTool = function (tool) {
   if (tool !== "select" && !app.canEdit()) {
@@ -826,6 +826,7 @@ function undoLabel(record) {
 }
 // Clears one view's land and sea edits ('land') or its terrain paint ('terrain').
 app.clearEdits = function (group) {
+  if (app.world?.frozen) return;
   const realm = app.canEdit() ? app.editRealm() : A9.world.editableViews[0];
   const edits = editGroup(group);
   const strokes = app.state.edits[realm] || [];

@@ -276,9 +276,13 @@
   }
 
   async function restore(manifest, { get }) {
+    return restoreFields(manifest, get, false);
+  }
+
+  async function restoreFields(manifest, get, mounted) {
     const start = performance.now();
     requireValue(manifest?.contract === 1 && manifest.engine === engine, "unsupported_version", "Unknown atlas snapshot format");
-    A9.openWorld(structuredClone(manifest.definition));
+    if (!mounted) A9.openWorld(structuredClone(manifest.definition));
     const state = savedState(manifest.state);
     const world = { seed: state.seed, built: Date.now(), frozen: true, islands: [], aerials: [],
       establishedSettlements: manifest.settlements };
@@ -327,7 +331,8 @@
   function openAttached() {
     requireValue(attachment && A9.world.id === attachment.manifest.definition.id,
       "invalid_manifest", "The requested snapshot belongs to another map");
-    return restore(attachment.manifest, attachment.options);
+    // The host already installed this definition and configured its views.
+    return restoreFields(attachment.manifest, attachment.options.get, true);
   }
 
   function freezeTerrain(grid, hyd, put) {

@@ -143,14 +143,17 @@ class AtlasCompiler
         $this->addInterior();
         $this->addLayerLandmasses(final: true);
         $this->addInterior();
-        $this->addOpenWater();
+        $this->addOpenWater(approved: $baseline['land'] ?? []);
         $this->resolveEnvironments();
         $this->addSettlementChecks();
         $this->addLevelChecks();
         $this->addSkySpacingCheck();
         $this->addTopLevelChecks($tops);
         if ($baseline !== null) {
-            $this->preserveCoasts($baseline['land']);
+            // Missing readings do not retire established land. The proposal engine
+            // retains archived features and their geometry from the parent.
+            $land = $baseline['land'];
+            $this->preserveCoasts(isset($baseline['proposal']) ? array_intersect_key($land, $this->landmasses) : $land);
         }
         $this->reportUndrawn();
         $this->addUndrawnChecks();
@@ -354,13 +357,35 @@ class AtlasCompiler
         $land = collect($establishedDefinition['anchors']['landmasses'])->where('realm', 'surface')->keyBy('id')->all();
         $draft = $this->compile($world, $establishedDefinition['seed'], $readings, ['land' => $land, 'proposal' => true]);
         $known = $establishedDefinition['rules']['entities'];
+        $references = [];
+        foreach ($land as $host) {
+            foreach ($host['labels'] ?? [] as $label) {
+                if (isset($label['entity'], $label['at']['x'], $label['at']['y'])) {
+                    $references[$label['entity']] = $label['at'];
+                }
+            }
+            if (isset($host['anchor']['x'], $host['anchor']['y'])) {
+                $references[$host['id']] = $host['anchor'];
+            }
+        }
         $additions = [];
-        foreach ($draft['definition']['anchors']['landmasses'] ?? [] as $mass) {
+        foreach ($draft['definition']['anchors']['landmasses'] ?? [] as $index => $mass) {
             if ($mass['realm'] !== 'surface' || ! in_array($mass['role'], ['continent', 'island'], true)) {
                 continue;
             }
             if ($mass['role'] === 'island' && ! isset($known[$mass['id']])) {
                 $additions[] = $mass['id'];
+                // Use the saved reference even for regions inside a continent.
+                foreach ($this->factsOf('direction_from') as $fact) {
+                    $reference = $references[$this->slug($fact['object'])] ?? null;
+                    if ($this->slug($fact['subject']) !== $mass['id'] || ! $reference) {
+                        continue;
+                    }
+                    $draft['definition']['anchors']['landmasses'][$index]['bearings'][] = [
+                        'from' => [$reference['x'], $reference['y']],
+                        'direction' => self::DIRECTIONS[$fact['value']],
+                    ];
+                }
             }
             foreach ($mass['settlements'] ?? [] as $site) {
                 if (! isset($known[$site['id']])) {
@@ -376,7 +401,7 @@ class AtlasCompiler
     {
         $ids = array_map($this->slug(...), $tops);
         $new = array_diff($ids, array_keys($land));
-        if (array_diff(array_keys($land), $ids) || ($new && ! $proposal)) {
+        if (! $proposal && ($new || array_diff(array_keys($land), $ids))) {
             throw ValidationException::withMessages(['conflict' => 'The set of surface landmasses changed. Review the readings or regenerate coastlines.']);
         }
         foreach ($tops as $id) {
@@ -1160,6 +1185,15 @@ class AtlasCompiler
      */
     private function addOpenWater(bool $openOnly = false, array $approved = []): void
     {
+        $waterLabels = [];
+        foreach ($approved as $host => $mass) {
+            foreach ($mass['labels'] ?? [] as $label) {
+                if (($label['at']['type'] ?? null) === 'open-water' && isset($label['entity'])) {
+                    $waterLabels[$label['entity']] = [$host, $label];
+                }
+            }
+        }
+
         foreach (array_keys($this->places) as $id) {
             if (! in_array($this->places[$id]['kind'], self::WATER, true) || isset($this->at[$id]) || $this->layerOf($id) !== 'surface'
                 || ($openOnly && $this->hasLandContainer($id))) {
@@ -1170,15 +1204,20 @@ class AtlasCompiler
             $coast = $affiliation['object'] ?? null;
             $direction = $this->worldDirection($id) ?? ($coast !== null ? $this->worldDirection($coast) : null);
             [$x, $y, $stated] = $this->waterPoint($id, $coast);
+            [$establishedHost, $prior] = $waterLabels[$this->slug($id)] ?? [null, null];
             if (! $stated) {
-                $prior = collect($approved)->flatMap(fn ($land) => $land['labels'] ?? [])->firstWhere('entity', $this->slug($id));
                 if (isset($prior['at']['x'], $prior['at']['y'])) {
                     [$x, $y] = [$prior['at']['x'], $prior['at']['y']];
                 }
             }
             [$dx, $dy] = self::DIRECTIONS[$direction ?? 'centre'];
             $this->at[$id] = ['x' => $x, 'y' => $y, 'r' => 0, 'stated' => $stated];
-            $host = $this->nearestLandmass($x, $y);
+            // A nearer island must never inherit a sea label from an existing coast.
+            $host = $establishedHost ?? $this->nearestLandmass($x, $y);
+            if (! isset($this->landmasses[$host])) {
+                // The archived host still carries its label in the frozen parent.
+                continue;
+            }
             $label = $this->label($id, $x, $y, 'region sea', 13, 70);
             $label['at'] = [
                 ...$label['at'], 'type' => 'open-water',

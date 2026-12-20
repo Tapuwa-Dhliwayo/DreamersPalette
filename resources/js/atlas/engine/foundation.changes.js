@@ -65,6 +65,44 @@
     return ocean;
   }
 
+  // Search in chart coordinates against the saved coast. A draft compiled
+  // without the frozen fields may point inland or beyond the map.
+  function placeIsland(surface, island, excluded) {
+    const { grid, depth, ocean } = surface;
+    const { w, h, px } = grid;
+    const { x, y, r } = island.anchor;
+    const bearings = island.bearings || [];
+    const clearance = Math.ceil(1.65 * r / px) + 2;
+    let best = Infinity, point;
+    for (let j = clearance; j < h-clearance; j++) {
+      for (let i = clearance; i < w-clearance; i++) {
+        const k = j*w+i;
+        if (!ocean[k] || depth[k] < clearance) continue;
+        const cx = (i+.5)*px, cy = (j+.5)*px;
+        let score = (cx-x)**2 + (cy-y)**2;
+        if (bearings.length) score = 0;
+        for (const { from: [ox, oy], direction: [dx, dy] } of bearings) {
+          const east = cx-ox, south = cy-oy;
+          if ((dx && east*dx <= r) || (dy && south*dy <= r)) {
+            score = Infinity;
+            break;
+          }
+          score += east**2 + south**2 + 3*(east*dy-south*dx)**2;
+        }
+        if (score >= best || excluded.some(p => (p.x-cx)**2 + (p.y-cy)**2 < r*r/4)) continue;
+        best = score;
+        point = { x: cx, y: cy };
+      }
+    }
+    if (!point) conflict("There is no room in the stated direction for an island this size.", [island.id]);
+    for (const label of island.labels || []) {
+      if (label.at?.type !== "point") continue;
+      label.at.x += point.x-x;
+      label.at.y += point.y-y;
+    }
+    Object.assign(island.anchor, point);
+  }
+
   // Evaluate the complete bounds even when the proposed position is off-frame.
   async function addIsland(surface, state, mass) {
     const { grid, owners } = surface;
@@ -89,6 +127,12 @@
       cells.push([i, k]);
     }
     if (!cells.length || owners.length >= 65536) conflict("The island cannot be represented at this resolution", [mass.id]);
+    // A generated shore may accidentally close a bay. Try another site before
+    // committing any cells, so rejected placements cannot leak into the map.
+    const F = grid.F.slice();
+    for (const [i, k] of cells) F[i] = patch.F[k];
+    const remaining = openOcean({ w, h, F });
+    if (surface.ocean.some((ocean, i) => ocean && !remaining[i] && F[i] <= 0)) return false;
     const index = owners.push(mass.id) - 1;
     for (const [i, k] of cells) {
       grid.F[i] = patch.F[k];
@@ -96,6 +140,26 @@
       grid.bio[i] = patch.bio[k];
       grid.id[i] = index;
     }
+    return true;
+  }
+
+  // Flooding the entire atlas again can change how equal-height cells on
+  // unrelated continents drain. Detached islands have independent catchments.
+  function addDrainage({ grid, hyd }, ctx, firstOwner) {
+    const F = new Float32Array(grid.F.length);
+    for (let i = 0; i < F.length; i++) {
+      if (grid.id[i] >= firstOwner) F[i] = grid.F[i];
+    }
+    const patch = A9.gen.hydrology({ ...grid, F }, ctx);
+    if (patch.cell !== hyd.cell || patch.w !== hyd.w || patch.h !== hyd.h) {
+      conflict("The drainage scale has changed. Keep this map and review the new layout separately.");
+    }
+    for (let i = 0; i < patch.land.length; i++) {
+      if (!patch.land[i] && !patch.lakeF[i]) continue;
+      if (hyd.land[i] || hyd.lakeF[i]) conflict("The island is too close to an existing watershed.");
+      for (const field of ["land", "lake", "lakeF", "acc"]) hyd[field][i] = patch[field][i];
+    }
+    hyd.rivers.push(...patch.rivers);
   }
 
   function addTown(next, surface, host, spec) {
@@ -148,27 +212,41 @@
         Object.hasOwn(definition.rules.entities, id) && !Object.hasOwn(draft.rules.entities, id));
       if (missing.length) conflict("Select the related features first", missing);
       const previous = draft.rules.canonChecks.find(c => c.id === check.id);
-      if (previous && !equal(previous, check)) conflict("Review changes to an existing canon check", additions);
+      if (previous && !equal(previous, check)) conflict("Adding these places would change an existing map relationship: " + previous.label, additions);
       if (!previous) draft.rules.canonChecks.push(check);
     }
     if (islands.length) {
-      A9.openWorld(structuredClone(draft));
-      const masses = A9.gen.landmassesFor(next.state, "surface");
       const chart = next.realms.surface;
       surface.ocean = openOcean(surface.grid);
-      surface.depth = A9.gen.depthField(surface, chart.islands.map(s => ({ ...s, L: { size: s.size } })));
+      const sprites = chart.islands.map(s => ({ ...s, L: { size: s.size } }));
+      let masses;
       for (const island of islands) {
-        const mass = masses.find(l => l.id === island.id);
-        if (!mass) conflict("The island has no land field", [island.id]);
-        await addIsland(surface, next.state, mass);
+        surface.depth = A9.gen.depthField(surface, sprites);
+        const excluded = [];
+        const proposed = structuredClone(island);
+        for (;;) {
+          Object.assign(island, structuredClone(proposed));
+          placeIsland(surface, island, excluded);
+          A9.openWorld(structuredClone(draft));
+          masses = A9.gen.landmassesFor(next.state, "surface");
+          const mass = masses.find(l => l.id === island.id);
+          if (!mass) conflict("The map could not draw this island.", [island.id]);
+          if (await addIsland(surface, next.state, mass)) {
+            // Only sites on this new island travel with its proposed centre.
+            for (const { host, spec } of towns) {
+              if (host !== island.id) continue;
+              spec.at[0] += island.anchor.x - proposed.anchor.x;
+              spec.at[1] += island.anchor.y - proposed.anchor.y;
+            }
+            break;
+          }
+          excluded.push(island.anchor);
+          if (excluded.length >= 5) conflict("The island would enclose open water at each available site.", [island.id]);
+        }
       }
-      const remaining = openOcean(surface.grid);
-      if (surface.ocean.some((ocean, i) => ocean && !remaining[i] && surface.grid.F[i] <= 0)) {
-        conflict("The addition would enclose open water", islands.map(island => island.id));
-      }
-      if (!equal(masses.map(l => l.id), surface.owners)) conflict("The proposed owner order changed");
+      if (!equal(masses.map(l => l.id), surface.owners)) conflict("Adding this island would change which land belongs to existing places.");
       const ctx = A9.gen.realmCtx(next.state, "surface", masses);
-      surface.hyd = A9.gen.hydrology(surface.grid, ctx);
+      addDrainage(surface, ctx, surface.owners.length - islands.length);
       Object.assign(chart, foundation.freezeTerrain(surface.grid, surface.hyd, put));
       // The historical whole-surface digest remains on the parent snapshot.
       // Acceptance compares the actual protected cells with that parent.
@@ -249,13 +327,13 @@
           const key = proposed.fields[field].tiles[i];
           const original = bytes[tiles[i]], actual = get(key);
           if (original.length !== actual.length || original.some((byte, j) => byte !== actual[j])) {
-            conflict("The candidate changes terrain outside the proposed patch", allowed);
+            conflict("The new geography would alter terrain outside the selected area.", allowed);
           }
           tiles[i] = key;
         }
       }
     }
-    if (!equal(expected, candidate)) conflict("The candidate contains unrelated changes", allowed);
+    if (!equal(expected, candidate)) conflict("This addition would change other parts of the map. Check the places again.", allowed);
   }
 
   async function validate(base, candidate, { get, allowed }) {
