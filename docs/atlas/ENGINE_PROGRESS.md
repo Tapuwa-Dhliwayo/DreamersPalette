@@ -53,3 +53,22 @@ Composer verify passed on integration, including PHP syntax, formatting, lint, r
 - The [interface](FOUNDATION_CONTRACT.md) covers the first addition types. Keep other changes pending. Diff is not a general historical comparison. Selective redesign, mountain and river review, independent sky and underground editing, map-only additions, archive and rename decisions and conflict resolution remain open.
 - Legacy reconstructions are approximate. Animated aerial paths are unsupported in this snapshot version. Preview rasters omit labels and overlays. Never regenerate missing frozen bytes silently.
 - Before release exercise real permissions, stale-parent races, interrupted jobs, rejection, restore as a new revision, manual coast edits and empty-cache loading through the application. Verify the author can recognise and recover an earlier layout without knowing a seed or revision number.
+
+## Integration follow-up • 2026/12/20
+
+Merged Claude’s application work through d4fd751 into atlas/integration. See [application status](APPLICATION_STATUS.md) for the history, preview, review and restore workflows exercised by Claude. The earlier release gaps above describe the previous checkpoint.
+
+Engine commit c188a64 fixes two reproduced failures in that handoff. A new island could inherit the nearest sea label and change an established check. Also, removing an archived landmass from the active readings prevented unrelated additions. The compiler now retains existing water-label hosts and the saved parent remains authoritative for missing land during additions. The full rebuild keeps its separate safeguards.
+
+Island placement now searches the saved ocean using the stated bearing and available shoreline clearance. The engine evaluates actual generated cells, tries other sites when a bay would close and rejects unresolved conflicts. Detached island drainage is calculated independently because reflooding unrelated equal-height terrain changed existing river paths. New towns on a proposed island follow its proposed location. The mounted history viewer keeps the host’s world settings, with editing guarded in the engine.
+
+### Direct verification
+
+- Replayed 16 local placement cases against Vaelora revision 19, using four cardinal directions from Sarneth, Talvess, Varnesh and Vordrath. All 16 passed scope and geography validation without new blockers. The additions used structured diagnostic readings. Existing failures remain visible as notices.
+- Omitted the Varnesh reading and confirmed the draft excluded that landmass. The real CLI staged a new island north of Sarneth and a village on Avaroth. Varnesh and Sarneth definitions, both other realm manifests and all 93 existing river paths were preserved. A separate CLI run placed the village on the new island and validated its host.
+- The preserved compile retained the reference surface digest with zero frame contacts. All three prose worlds reopened from disk using their earlier AI readings. Glass Rain now has 35,829 land cells after addition due to changed placement. The other two retained their previous counts.
+- Inspected frozen surface, sky, underground and combined views in Chromium. Private images use the frozen prefix in the same checkpoint folder. Composer verify passed after integration. No production writes or deployment.
+
+### Attention before release
+
+A frozen revision remains read only for manual brushes. Explicit establishment without an addition, alternative drafts beside the current map, rename-only updates, selective redesign and retirement still need work. A changed reading set currently warns and allows acceptance of the older proposal. The application guards against a changed parent revision separately. The latest engine fixes were exercised through the CLI and mounted editor, without repeating Claude's full authenticated acceptance flow. The remaining Rootgate and Deepways failures have not been waived.
