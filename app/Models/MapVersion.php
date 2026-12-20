@@ -45,6 +45,8 @@ class MapVersion extends Model
             MapVersionKind::Archive => 'Archive changed',
             MapVersionKind::Restore => 'Restored from revision '.$this->restored_revision,
             MapVersionKind::Addition => 'New places added',
+            MapVersionKind::Establish => 'Established from revision '.$this->restored_revision,
+            MapVersionKind::Layout => 'New layout chosen',
             null => 'Saved',
         };
     }

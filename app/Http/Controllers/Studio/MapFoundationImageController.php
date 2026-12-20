@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Studio;
 
 use App\Http\Controllers\Controller;
+use App\Models\AtlasLayout;
 use App\Models\AtlasProposal;
 use App\Models\World;
 use App\Services\Worldbuilding\AtlasJobs;
@@ -18,7 +19,8 @@ class MapFoundationImageController extends Controller
         $record = $world->maps()->withTrashed()->findOrFail($map);
         $belongs = $record->versions()->where('manifest', $manifest)->exists()
             || AtlasProposal::where('world_map_id', $record->id)
-                ->where(fn ($query) => $query->where('base_manifest', $manifest)->orWhere('candidate_manifest', $manifest))->exists();
+                ->where(fn ($query) => $query->where('base_manifest', $manifest)->orWhere('candidate_manifest', $manifest))->exists()
+            || AtlasLayout::where('world_map_id', $record->id)->where('manifest', $manifest)->exists();
         abort_unless($belongs, 404);
         [$width, $height] = AtlasJobs::REVIEW;
         $path = "atlas-geometry/previews/{$manifest}-{$realm}-{$width}x{$height}.png";

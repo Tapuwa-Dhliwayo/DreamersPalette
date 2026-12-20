@@ -10,4 +10,6 @@ enum MapVersionKind: string
     case Archive = 'archive';
     case Restore = 'restore';
     case Addition = 'addition';
+    case Establish = 'establish';
+    case Layout = 'layout';
 }

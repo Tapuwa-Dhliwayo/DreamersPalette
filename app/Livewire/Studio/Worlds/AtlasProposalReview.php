@@ -67,13 +67,17 @@ class AtlasProposalReview extends Component
         $this->kept = [];
     }
 
-    public function accept(AtlasGeometry $geometry, AtlasJobs $jobs): void
+    public function accept(AtlasGeometry $geometry, AtlasJobs $jobs, GeographyExtraction $extraction): void
     {
         Gate::authorize('update', $this->world);
         $map = $this->map();
         $proposal = $this->proposal();
         if ($proposal === null || ! $this->keepsEverything($proposal)) {
             throw ValidationException::withMessages(['conflict' => 'Check again with the places you kept before adding them.']);
+        }
+        // A reading may have moved or removed a place since the check; adding it as read then would map superseded canon.
+        if ($this->isOutdated($proposal, $extraction)) {
+            throw ValidationException::withMessages(['conflict' => 'The records changed after this check. Check again before adding these places.']);
         }
         $manifest = json_decode($geometry->manifestText($proposal->candidate_manifest), true, flags: JSON_THROW_ON_ERROR);
         $image = $geometry->preview($proposal->candidate_manifest, 'surface', ...AtlasJobs::REVIEW);
@@ -89,6 +93,11 @@ class AtlasProposalReview extends Component
         Gate::authorize('update', $this->world);
         $this->proposal()?->decide(AtlasProposalStatus::Dismissed, auth()->id());
         $this->kept = [];
+    }
+
+    private function isOutdated(AtlasProposal $proposal, GeographyExtraction $extraction): bool
+    {
+        return ! $proposal->readingSet->matches($extraction->currentReadings($this->world));
     }
 
     private function keepsEverything(AtlasProposal $proposal): bool
@@ -143,7 +152,7 @@ class AtlasProposalReview extends Component
             'job' => $job,
             'stale' => $proposal !== null && $proposal->parent_revision !== $map->revision,
             'outdated' => $proposal !== null && $proposal->status !== AtlasProposalStatus::Preparing
-                && ! $proposal->readingSet->matches($extraction->currentReadings($this->world)),
+                && $this->isOutdated($proposal, $extraction),
             'keepsEverything' => $proposal !== null && $this->keepsEverything($proposal),
             'realms' => $realms,
             'realmNames' => collect($map->atlas_definition['realms'] ?? [])->pluck('name', 'id'),

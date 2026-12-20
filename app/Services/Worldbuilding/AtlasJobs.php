@@ -4,8 +4,10 @@ namespace App\Services\Worldbuilding;
 
 use App\Enums\AtlasJobKind;
 use App\Enums\AtlasJobStatus;
+use App\Enums\AtlasLayoutStatus;
 use App\Enums\AtlasProposalStatus;
 use App\Models\AtlasJob;
+use App\Models\AtlasLayout;
 use App\Models\AtlasProposal;
 use App\Models\AtlasReadingSet;
 use App\Models\MapVersion;
@@ -65,6 +67,55 @@ class AtlasJobs
         $this->launchUnlessWorking($proposal->id);
 
         return $proposal;
+    }
+
+    /**
+     * Freezes a revision drawn before foundations existed as the established atlas, in the
+     * background. The map must still be at the revision the author saw when they asked.
+     */
+    public function establish(WorldMap $map, MapVersion $version, int $authorId): AtlasJob
+    {
+        if ($version->world_map_id !== $map->id || $version->manifest !== null) {
+            throw ValidationException::withMessages(['conflict' => 'This revision is already established; restore it instead.']);
+        }
+        $pending = $this->activeJob($map, AtlasJobKind::Establish);
+        if ($pending !== null) {
+            return $pending;
+        }
+        $job = AtlasJob::create([
+            'world_id' => $map->world_id, 'world_map_id' => $map->id, 'kind' => AtlasJobKind::Establish, 'status' => AtlasJobStatus::Queued,
+            'input' => ['version_id' => $version->id, 'expected_revision' => $map->revision], 'created_by' => $authorId,
+        ]);
+        $this->launchUnlessWorking($job->id);
+
+        return $job;
+    }
+
+    /** Draws the whole world again with a new seed, beside the established atlas. */
+    public function drawLayout(WorldMap $map, Collection $readings, int $authorId): AtlasLayout
+    {
+        $readingSet = AtlasReadingSet::capture($map->world, $readings);
+        $layout = DB::transaction(function () use ($map, $readingSet, $authorId): AtlasLayout {
+            $layout = AtlasLayout::create([
+                'world_id' => $map->world_id, 'world_map_id' => $map->id, 'seed' => Str::slug($map->world->name).'-'.random_int(1000, 9999),
+                'reading_set_id' => $readingSet->id, 'status' => AtlasLayoutStatus::Preparing, 'created_by' => $authorId,
+            ]);
+            AtlasJob::create([
+                'world_id' => $map->world_id, 'world_map_id' => $map->id, 'kind' => AtlasJobKind::Layout, 'status' => AtlasJobStatus::Queued,
+                'input' => ['layout_id' => $layout->id], 'created_by' => $authorId,
+            ]);
+
+            return $layout;
+        });
+        $this->launchUnlessWorking(AtlasJob::where('input->layout_id', $layout->id)->value('id'));
+
+        return $layout;
+    }
+
+    public function activeJob(WorldMap $map, AtlasJobKind $kind): ?AtlasJob
+    {
+        return AtlasJob::where('world_map_id', $map->id)->where('kind', $kind)
+            ->whereIn('status', [AtlasJobStatus::Queued, AtlasJobStatus::Running])->latest('id')->first();
     }
 
     /** Queues previews for a revision of a generated world map, unless it has them or is already queued. */
@@ -145,15 +196,19 @@ class AtlasJobs
             $result = match ($job->kind) {
                 AtlasJobKind::Preview => $this->preview($job, $token),
                 AtlasJobKind::Propose => $this->propose($job, $token),
+                AtlasJobKind::Establish => $this->establishVersion($job, $token),
+                AtlasJobKind::Layout => $this->layout($job, $token),
             };
             $this->finish($job, $token, AtlasJobStatus::Succeeded, result: $result);
         } catch (AtlasFoundationFailed $failure) {
             // The engine declined this map (an unsupported format, for instance): an outcome, not an outage.
             $this->finish($job, $token, AtlasJobStatus::Failed, error: "{$failure->reason}: {$failure->getMessage()}");
             $this->failProposal($job, 'The map engine could not open this map to place new geography.');
+            $this->failLayout($job, 'The map engine could not draw this layout.');
         } catch (Throwable $error) {
             $this->finish($job, $token, AtlasJobStatus::Failed, error: 'The atlas engine stopped unexpectedly.');
             $this->failProposal($job, 'Placing new geography stopped unexpectedly. Try again.');
+            $this->failLayout($job, 'Drawing this layout stopped unexpectedly. Try again.');
             Log::error('Atlas job failed.', ['job_id' => $id, 'kind' => $job->kind->value, 'map_id' => $job->world_map_id, 'exception' => $error]);
         }
     }
@@ -220,7 +275,7 @@ class AtlasJobs
     /** Adds what review needs to show a change without opening the foundation: host names and chart frames. */
     private function readable(string $manifest, array $review): array
     {
-        $candidate = json_decode($this->geometry->manifestText($manifest), true, flags: JSON_THROW_ON_ERROR);
+        $candidate = $this->manifest($manifest);
         $entities = $candidate['definition']['rules']['entities'];
         $review['changes'] = array_map(fn (array $change): array => [
             ...$change, 'host_name' => $entities[$change['after']['host'] ?? '']['name'] ?? null,
@@ -251,6 +306,71 @@ class AtlasJobs
         }
     }
 
+    /**
+     * Freezes the requested revision as today's engine draws it. If the author changed the map
+     * while this waited, their later change wins and nothing is established.
+     */
+    private function establishVersion(AtlasJob $job, string $token): array
+    {
+        $version = MapVersion::with('map')->findOrFail($job->input['version_id']);
+        $map = $version->map;
+        if ($map === null || $map->revision !== $job->input['expected_revision']) {
+            return ['skipped' => 'superseded'];
+        }
+        $this->progress($job, $token, 'build', 20);
+        $manifest = $this->geometry->build($version->snapshot['atlas_definition'], $version->snapshot['atlas_state'] ?? null);
+        $this->progress($job, $token, 'draw', 60);
+        $image = $this->geometry->preview($manifest, 'surface', ...self::REVIEW);
+        try {
+            $map->establishVersion($version, $manifest, $this->manifest($manifest), $image, $job->input['expected_revision'], $job->created_by);
+        } catch (ValidationException) {
+            // The map changed while the foundation was built: the author's later change wins.
+            return ['skipped' => 'superseded'];
+        }
+        $this->previewVersion($map->refresh()->currentVersion(), $job->created_by);
+
+        return ['manifest' => $manifest, 'revision' => $map->revision];
+    }
+
+    /** Compiles the records with the layout's own seed, freezes the result and draws every realm. */
+    private function layout(AtlasJob $job, string $token): array
+    {
+        $layout = AtlasLayout::with('map.world', 'readingSet')->findOrFail($job->input['layout_id']);
+        if ($layout->status !== AtlasLayoutStatus::Preparing) {
+            return ['skipped' => $layout->status->value];
+        }
+        $this->progress($job, $token, 'read', 10);
+        $compiled = $this->compiler->compile($layout->map->world, $layout->seed, $layout->readingSet->records());
+        if ($compiled['definition'] === null) {
+            $layout->forceFill(['status' => AtlasLayoutStatus::Failed, 'problem' => 'The records describe no continent or island to draw.'])->save();
+
+            return ['definition' => null];
+        }
+        $this->progress($job, $token, 'build', 30);
+        $manifest = $this->geometry->build($compiled['definition'], null);
+        $realms = array_keys($this->manifest($manifest)['realms']);
+        foreach ($realms as $index => $realm) {
+            $this->progress($job, $token, "render:{$realm}", 50 + intdiv(50 * $index, count($realms)));
+            $this->geometry->preview($manifest, $realm, ...self::REVIEW);
+        }
+        $layout->forceFill(['status' => AtlasLayoutStatus::Ready, 'source' => $compiled['source'], 'manifest' => $manifest, 'realms' => $realms])->save();
+
+        return ['manifest' => $manifest];
+    }
+
+    private function manifest(string $hash): array
+    {
+        return json_decode($this->geometry->manifestText($hash), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function failLayout(AtlasJob $job, string $problem): void
+    {
+        if ($job->kind === AtlasJobKind::Layout) {
+            AtlasLayout::whereKey($job->input['layout_id'])->where('status', AtlasLayoutStatus::Preparing)
+                ->update(['status' => AtlasLayoutStatus::Failed, 'problem' => $problem]);
+        }
+    }
+
     /** Starts a worker when work is waiting and no worker holds a lease; the worker drains the queue. */
     public function recover(): void
     {
@@ -258,6 +378,7 @@ class AtlasJobs
             ->eachById(function (AtlasJob $job): void {
                 $job->forceFill(['status' => AtlasJobStatus::Failed, 'worker_token' => null, 'error' => 'The atlas engine stopped before finishing, three times.', 'finished_at' => now()])->save();
                 $this->failProposal($job, 'Placing new geography stopped before it finished. Try again.');
+                $this->failLayout($job, 'Drawing this layout stopped before it finished. Try again.');
             });
         $working = AtlasJob::where('status', AtlasJobStatus::Running)->where('lease_until', '>', now())->exists();
         $next = $this->waiting()->value('id');
@@ -272,7 +393,7 @@ class AtlasJobs
         $this->progress($job, $token, 'build', 10);
         // A frozen revision is drawn from its own foundation; a legacy one is rebuilt by today's engine.
         $manifest = $version->manifest ?? $this->geometry->build($version->snapshot['atlas_definition'], $version->snapshot['atlas_state'] ?? null);
-        $realms = array_keys(json_decode($this->geometry->manifestText($manifest), true, flags: JSON_THROW_ON_ERROR)['realms']);
+        $realms = array_keys($this->manifest($manifest)['realms']);
         [$width, $height] = self::PREVIEW;
         foreach ($realms as $index => $realm) {
             $this->progress($job, $token, "render:{$realm}", 40 + intdiv(60 * $index, count($realms)));
