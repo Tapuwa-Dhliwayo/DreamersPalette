@@ -63,7 +63,7 @@
             @if($stale)
             <p class="studio-alert" role="alert">The map changed after this check. Check again to place these against the current map.</p>
             @elseif($outdated)
-            <p class="studio-alert" role="status">The records changed after this check. Adding now places what was read at the time; check again to include the changes.</p>
+            <p class="studio-alert" role="alert">The records changed after this check. Check again to place what they say now.</p>
             @endif
 
             @if(count($realms) > 1)
@@ -127,11 +127,10 @@
 
             @can('update', $world)
             <div class="atlas-proposal-actions">
-                @if($stale)
+                @if($stale || $outdated)
                 <flux:button size="sm" icon="arrow-path" variant="primary" wire:click="check">Check again</flux:button>
                 @elseif($keepsEverything)
                 <flux:button size="sm" icon="plus" variant="primary" wire:click="accept" :disabled="$blockers->isNotEmpty()">{{ $changes->count() === 1 ? 'Add this place to the atlas' : 'Add these places to the atlas' }}</flux:button>
-                @if($outdated)<flux:button size="sm" icon="arrow-path" wire:click="check">Check again</flux:button>@endif
                 @else
                 <flux:button size="sm" icon="arrow-path" variant="primary" wire:click="recheck" :disabled="$kept === []">{{ match (count($kept)) { 0 => 'Keep at least one place', 1 => 'Check again with 1 place', default => 'Check again with '.count($kept).' places' } }}</flux:button>
                 @endif
