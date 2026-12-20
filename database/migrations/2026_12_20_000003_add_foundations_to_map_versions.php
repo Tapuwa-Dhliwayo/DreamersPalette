@@ -18,6 +18,7 @@ return new class extends Migration
             $table->char('manifest', 64)->nullable()->after('kind');
             $table->unsignedBigInteger('reading_set_id')->nullable()->after('manifest');
             $table->unsignedBigInteger('proposal_id')->nullable()->after('reading_set_id');
+            $table->unsignedInteger('restored_revision')->nullable()->after('proposal_id');
             $table->index('manifest');
         });
 
@@ -51,7 +52,7 @@ return new class extends Migration
         Schema::dropIfExists('studio_map_version_previews');
         Schema::table('studio_map_versions', function (Blueprint $table): void {
             $table->dropIndex(['manifest']);
-            $table->dropColumn(['kind', 'manifest', 'reading_set_id', 'proposal_id']);
+            $table->dropColumn(['kind', 'manifest', 'reading_set_id', 'proposal_id', 'restored_revision']);
         });
     }
 };

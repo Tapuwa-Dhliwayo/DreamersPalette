@@ -1,12 +1,14 @@
 // Laravel's only route into the atlas engine for foundations: build a manifest and its
-// blobs, or render a realm preview. One world per process. Directories come from Laravel's
+// blobs, render a realm preview, or propose additions to an established foundation and
+// review them. One world per process. Directories come from Laravel's
 // arguments only; nothing read from stdin or a manifest names a path. See
 // docs/atlas/FOUNDATION_CONTRACT.md and docs/atlas/COORDINATION.md.
 //
 //   node foundation.mjs build  --store <dir> --staging <dir>   < {definition, state}
 //   node foundation.mjs render --store <dir> --staging <dir>   < {manifest, realm, width, height}
+//   node foundation.mjs propose --store <dir> --staging <dir>  < {base, definition, additions}
 //
-// Success: exit 0, one JSON line on stdout. Failure: exit 2, {"error": {code, message}}.
+// Success: exit 0, one JSON line on stdout. Failure: exit 2, {"error": {code, message, features?}}.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,8 +17,9 @@ import { crc32, deflateSync, gunzipSync, gzipSync } from "node:zlib";
 const ENGINE = [
   "core", "worldFormat", "worldRules", "canonicalAnchors", "world", "generator", "generator.climate",
   "generator.landmass", "generator.islands", "generator.grid", "geography", "generator.world", "simulation",
-  "stateSchema", "kind.multiRealm", "renderer.raster", "validator", "foundation",
+  "stateSchema", "kind.multiRealm", "renderer.raster", "validator", "foundation", "foundation.changes",
 ];
+const COMMANDS = ["build", "render", "propose"];
 const DIGEST = /^[0-9a-f]{64}$/;
 const MAX_PREVIEW = 4096;
 
@@ -36,8 +39,8 @@ function options(argv) {
   for (let i = 0; i < rest.length; i += 2) {
     flags[rest[i]] = rest[i + 1];
   }
-  if (!["build", "render"].includes(command) || !flags["--store"] || !flags["--staging"]) {
-    throw new AdapterError("invalid_request", "Usage: foundation.mjs build|render --store <dir> --staging <dir>");
+  if (!COMMANDS.includes(command) || !flags["--store"] || !flags["--staging"]) {
+    throw new AdapterError("invalid_request", "Usage: foundation.mjs build|render|propose --store <dir> --staging <dir>");
   }
   return { command, store: flags["--store"], staging: flags["--staging"] };
 }
@@ -142,11 +145,7 @@ async function loadEngine() {
   }
 }
 
-async function build({ store, staging }, request, blobs) {
-  if (!request.definition || typeof request.definition !== "object") {
-    throw new AdapterError("invalid_request", "build needs a definition.");
-  }
-  const manifest = await A9.foundation.build(request.definition, request.state ?? null, { put: blobs.put });
+function keepManifest({ store, staging }, manifest, blobs) {
   const text = A9.foundation.canonical(manifest);
   const hash = sha256(Buffer.from(text, "utf8"));
   if (!existsSync(sharded(join(store, "manifests"), hash, "json"))) {
@@ -154,7 +153,31 @@ async function build({ store, staging }, request, blobs) {
     writeFileSync(file, text, { encoding: "utf8", flag: "wx" });
     blobs.staged.push(file);
   }
-  return { manifest: hash, blobs: blobs.inventory() };
+  return hash;
+}
+
+async function build(args, request, blobs) {
+  if (!request.definition || typeof request.definition !== "object") {
+    throw new AdapterError("invalid_request", "build needs a definition.");
+  }
+  const manifest = await A9.foundation.build(request.definition, request.state ?? null, { put: blobs.put });
+  return { manifest: keepManifest(args, manifest, blobs), blobs: blobs.inventory() };
+}
+
+// Apply, review and check in one process so the candidate's new bytes are read back from
+// staging exactly as they will be kept. The engine never sees an author's choice it was
+// not given: `additions` are the keys Laravel resolved from the draft.
+async function propose(args, request, blobs) {
+  const { definition, additions } = request;
+  if (!definition || typeof definition !== "object" || !Array.isArray(additions) || !additions.every((key) => typeof key === "string")) {
+    throw new AdapterError("invalid_request", "propose needs a base manifest, a draft definition and the selected keys.");
+  }
+  const base = readManifest(args.store, args.staging, request.base);
+  const candidate = await A9.foundation.apply(base, { definition, additions }, { get: blobs.get, put: blobs.put });
+  const manifest = keepManifest(args, candidate, blobs);
+  const review = await A9.foundation.diff(base, candidate, { get: blobs.get });
+  const checks = await A9.foundation.validate(base, candidate, { get: blobs.get, allowed: additions });
+  return { manifest, review, checks, blobs: blobs.inventory() };
 }
 
 async function render({ store, staging }, request, blobs) {
@@ -186,13 +209,27 @@ try {
   }
   blobs = blobAccess(args.store, args.staging);
   await loadEngine();
-  const result = args.command === "build" ? await build(args, request, blobs) : await render(args, request, blobs);
+  let result;
+  switch (args.command) {
+    case "build":
+      result = await build(args, request, blobs);
+      break;
+    case "render":
+      result = await render(args, request, blobs);
+      break;
+    case "propose":
+      result = await propose(args, request, blobs);
+      break;
+    default:
+      throw new AdapterError("invalid_request", `Unknown command ${args.command}.`);
+  }
   process.stdout.write(JSON.stringify(result) + "\n");
 } catch (error) {
   for (const file of blobs?.staged ?? []) {
     rmSync(file, { force: true });
   }
   const code = error.code && !String(error.code).startsWith("ERR_") && !/^E[A-Z]+$/.test(error.code) ? error.code : "adapter_failure";
-  process.stdout.write(JSON.stringify({ error: { code, message: error.message } }) + "\n");
+  const features = Array.isArray(error.features) && error.features.length ? { features: error.features } : {};
+  process.stdout.write(JSON.stringify({ error: { code, message: error.message, ...features } }) + "\n");
   process.exitCode = 2;
 }

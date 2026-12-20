@@ -1,4 +1,6 @@
 import { mountAtlas } from "./atlas/embedded.jsx";
+import A9 from "./atlas/engine/index.js";
+import { loadFoundation } from "./atlas/foundationDelivery.js";
 
 // PHP loses the difference between an empty list and an empty object when it round-trips
 // JSON, but the engine reads these sections as objects.
@@ -47,8 +49,34 @@ async function failureMessage(response) {
   return validation || body?.message || "The map could not be saved.";
 }
 
+// A revision with frozen geometry opens from its verified bytes and cannot be edited yet:
+// an edit saved through the old path would replace what the author established.
+async function mountFrozen(boot) {
+  const { manifest, get } = await loadFoundation(boot.foundation);
+  const detach = A9.foundation.attach(manifest, { get });
+  try {
+    mountAtlas(document.getElementById("atlas-root"), {
+      definition: manifest.definition,
+      state: restoreObjectShapes(manifest.state),
+      revision: boot.revision,
+      backUrl: boot.backUrl,
+      links: boot.links,
+      focusEntryId: Number(new URLSearchParams(window.location.search).get("entry")),
+      frozen: true,
+      readOnlyLabel: boot.viewing ? `Revision ${boot.viewing} · read only` : "Established map · read only",
+    });
+  } catch (error) {
+    detach();
+    throw error;
+  }
+}
+
 function mountEditor() {
   const boot = JSON.parse(document.getElementById("atlas-boot").textContent);
+  if (boot.foundation) {
+    document.title = `${boot.title} · Atlas`;
+    return mountFrozen(boot);
+  }
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   document.title = `${boot.title} · Atlas`;
 
@@ -84,8 +112,6 @@ function mountEditor() {
   });
 }
 
-try {
-  mountEditor();
-} catch (error) {
-  showProblem(error.message || "The map could not be opened.");
-}
+Promise.resolve()
+  .then(mountEditor)
+  .catch((error) => showProblem(error.message || "The map could not be opened."));

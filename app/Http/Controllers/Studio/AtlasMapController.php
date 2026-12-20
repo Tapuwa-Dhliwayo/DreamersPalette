@@ -7,6 +7,7 @@ use App\Http\Requests\Studio\SaveAtlasMapRequest;
 use App\Models\World;
 use App\Models\WorldMap;
 use App\Models\WorldRelationship;
+use App\Services\Worldbuilding\AtlasJobs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,10 @@ class AtlasMapController extends Controller
     {
         Gate::authorize('update', $world);
         $atlas = $this->findAtlas($world, $map);
+        // An earlier frozen revision opens read only, from its own foundation.
+        $retained = $request->integer('revision') && $request->integer('revision') !== $atlas->revision
+            ? $atlas->versions()->where('revision', $request->integer('revision'))->whereNotNull('manifest')->firstOrFail()
+            : null;
 
         return response()->view('atlas.editor', [
             'title' => $atlas->title,
@@ -27,11 +32,13 @@ class AtlasMapController extends Controller
                 'saveUrl' => route('studio.world.map.atlas.save', [$world, $atlas->id]),
                 'backUrl' => route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]),
                 'links' => $this->links($world, $atlas->atlas_definition),
+                'foundation' => $this->foundation($world, $atlas, $retained?->manifest ?? $atlas->currentManifest()),
+                'viewing' => $retained?->revision,
             ],
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function save(SaveAtlasMapRequest $request, World $world, int $map): JsonResponse
+    public function save(SaveAtlasMapRequest $request, World $world, int $map, AtlasJobs $jobs): JsonResponse
     {
         $revision = DB::transaction(function () use ($request, $world, $map): int {
             // Same lock order as the Maps screen: world first, then the map.
@@ -43,6 +50,11 @@ class AtlasMapController extends Controller
 
             return $atlas->saveAtlas($request->state(), $request->integer('revision'), $request->file('preview'), $request->user()->id, $request->layout());
         });
+
+        $saved = $this->findAtlas($world, $map)->currentVersion();
+        if ($saved) {
+            $jobs->previewVersion($saved, $request->user()->id);
+        }
 
         return response()->json(['revision' => $revision])->header('Cache-Control', 'private, no-store');
     }
@@ -79,6 +91,16 @@ class AtlasMapController extends Controller
                 'source' => $side($relationship->source_key, $relationship->source_name),
                 'target' => $side($relationship->target_key, $relationship->target_name),
             ])->values(),
+        ];
+    }
+
+    /** A revision with frozen geometry opens from its own verified bytes, read-only for now. */
+    private function foundation(World $world, WorldMap $atlas, ?string $manifest): ?array
+    {
+        return $manifest === null ? null : [
+            'manifest' => $manifest,
+            'manifestUrl' => route('studio.world.map.foundation', [$world, $atlas->id, $manifest]),
+            'blobsUrl' => route('studio.world.map.foundation.blobs', [$world, $atlas->id, $manifest]),
         ];
     }
 

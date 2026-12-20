@@ -52,6 +52,15 @@ class AtlasReadingSet extends Model
         ]);
     }
 
+    /** Whether these current records are exactly the readings this set captured. */
+    public function matches(Collection $records): bool
+    {
+        $current = $records->pluck('reading_id')->sort()->values()->all();
+        $captured = collect($this->readings)->sort()->values()->all();
+
+        return ! in_array(null, $current, true) && $current === $captured;
+    }
+
     /** The set's readings in the shape AtlasCompiler::compile() takes, ordered by record key. */
     public function records(): Collection
     {

@@ -6,6 +6,7 @@ use App\Models\AtlasReadingSet;
 use App\Models\World;
 use App\Models\WorldMap;
 use App\Services\Worldbuilding\AtlasCompiler;
+use App\Services\Worldbuilding\AtlasJobs;
 use App\Services\Worldbuilding\AtlasReading;
 use App\Services\Worldbuilding\GeographyExtraction;
 use Illuminate\Support\Facades\Cache;
@@ -33,7 +34,7 @@ class AtlasGeography extends Component
         $this->mapId = $mapId;
     }
 
-    public function generate(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction)
+    public function generate(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction, AtlasJobs $jobs)
     {
         Gate::authorize('update', $this->world);
         $this->notice = '';
@@ -54,11 +55,12 @@ class AtlasGeography extends Component
 
             return WorldMap::buildFromWorld($this->world, $this->world->name.' atlas', $compiled['definition'], $compiled['source'], auth()->id(), $readingSet);
         });
+        $jobs->previewVersion($map->currentVersion(), auth()->id());
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
 
-    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction, int $revision, ?int $baselineRevision = null, bool $regenerate = false)
+    public function rebuild(AtlasCompiler $compiler, AtlasReading $reader, GeographyExtraction $extraction, AtlasJobs $jobs, int $revision, ?int $baselineRevision = null, bool $regenerate = false)
     {
         Gate::authorize('update', $this->world);
         $this->notice = '';
@@ -66,6 +68,12 @@ class AtlasGeography extends Component
             return null;
         }
         $map = $this->world->atlasMaps()->findOrFail($this->mapId);
+        if (! $regenerate && $map->currentManifest() !== null) {
+            // Its land may have come from accepted additions that a rebuild would draw again from the definition.
+            $this->notice = 'This map grows through Check for new geography. Regenerate coastlines to redesign it from the records.';
+
+            return null;
+        }
         $seed = $map->atlas_definition['seed'] ?? Str::slug($this->world->name);
         $baseline = null;
         if (! $regenerate && ($map->atlas_definition['kind'] ?? null) === 'multi-realm'
@@ -85,6 +93,7 @@ class AtlasGeography extends Component
         }
         $readingSet = AtlasReadingSet::capture($this->world, $readings);
         $map->rebuildFromWorld($compiled['definition'], $compiled['source'], $revision, auth()->id(), $baseline, $readingSet);
+        $jobs->previewVersion($map->refresh()->currentVersion(), auth()->id());
 
         return $this->redirectRoute('studio.world.map.atlas', ['world' => $this->world, 'map' => $map->id]);
     }
@@ -105,7 +114,16 @@ class AtlasGeography extends Component
         return 'Map generation paused. '.$records.' pending. Update from canon and Regenerate coastlines use saved readings, which may be outdated. Read the pending records first.';
     }
 
+    /** Records archived since the map drew them. Their places stay on the map until the author decides otherwise. */
+    private function archivedOnMap(?WorldMap $map): array
+    {
+        $ids = collect($map?->atlas_definition['rules']['entities'] ?? [])->pluck('entryId')->filter()->map(fn ($id) => (int) $id)->unique();
+
+        return $ids->isEmpty() ? [] : $this->world->entries()->onlyTrashed()->whereIn('id', $ids)->orderBy('name')->pluck('name', 'id')->all();
+    }
+
     #[On('atlas-reading-updated')]
+    #[On('atlas-map-changed')]
     public function refreshGeography(): void {}
 
     public function render(GeographyExtraction $extraction, AtlasCompiler $compiler, AtlasReading $reader)
@@ -124,6 +142,11 @@ class AtlasGeography extends Component
             'report' => $report,
             'map' => $map,
             'mapIsStale' => $map?->isBuiltFromWorld() && $map->atlas_source !== $source,
+            'frozen' => $map?->currentManifest() !== null,
+            'archivedOnMap' => $this->archivedOnMap($map),
+            // A generated world with surface land can grow by proposals around its established geography.
+            'foundationMap' => $map?->isBuiltFromWorld() && ($map->atlas_definition['kind'] ?? null) === 'multi-realm'
+                && collect($map->atlas_definition['anchors']['landmasses'] ?? [])->contains('realm', 'surface'),
             'cityNotes' => $settlement !== null ? ($compiler->city($this->world, (int) $settlement, 'notes', $readings)['notes'] ?? []) : [],
         ]);
     }

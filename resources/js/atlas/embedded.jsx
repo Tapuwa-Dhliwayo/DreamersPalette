@@ -14,7 +14,7 @@ import App from "./App.jsx";
 // One atlas per document. DreamersPalette owns the map, its access and its revisions.
 export function mountAtlas(
   root,
-  { definition, state, revision, save, backUrl, links = null, focusEntryId = 0, needsFirstSave = state === null },
+  { definition, state, revision, save = null, backUrl, links = null, focusEntryId = 0, needsFirstSave = state === null, frozen = false, readOnlyLabel = "" },
 ) {
   if (atlas.definition) {
     throw new Error("Dispose of the open atlas before mounting another map in this document.");
@@ -25,7 +25,7 @@ export function mountAtlas(
     !supportsWorldKind(definition.kind) ||
     !Number.isSafeInteger(revision) ||
     revision < 1 ||
-    typeof save !== "function" ||
+    (!frozen && typeof save !== "function") ||
     (state !== null && state?.version !== atlasState.VERSION)
   ) {
     throw new Error("The saved map could not be opened.");
@@ -49,10 +49,24 @@ export function mountAtlas(
   openWorld(world);
   // entry links and relationships belong to the host, not to the saved definition
   atlas.links = links;
+  atlas.frozen = frozen;
+  atlas.readOnlyLabel = readOnlyLabel;
+
+  // Restoring a frozen world reopens it from the manifest, so each build leaves the views
+  // uneditable again: the engine offers no brush on a view that is not editable.
+  const stopFreezing = frozen
+    ? A9.on("built", () => {
+        A9.world.editableViews = [];
+        if (A9.ix.tool !== "select") {
+          A9.ix.setTool("select");
+        }
+        atlas.notify("tool");
+      })
+    : () => {};
 
   const snapshot = (mapState) => JSON.stringify(atlasPersistence.snapshotForStorage(mapState));
   let savedSnapshot = snapshot(initialState);
-  let mustSave = needsFirstSave;
+  let mustSave = !frozen && needsFirstSave;
   let currentRevision = revision;
   const stopInitialFocus = A9.on("built", () => {
     stopInitialFocus();
@@ -104,7 +118,7 @@ export function mountAtlas(
   };
 
   const editor = createRoot(root);
-  editor.render(<App backUrl={backUrl} initialState={initialState} onSave={saveMap} />);
+  editor.render(<App backUrl={backUrl} initialState={initialState} onSave={frozen ? null : saveMap} />);
   let disposed = false;
   return () => {
     if (disposed) {
@@ -113,8 +127,11 @@ export function mountAtlas(
     disposed = true;
     window.removeEventListener("beforeunload", warnAboutUnsavedEdits);
     stopInitialFocus();
+    stopFreezing();
     editor.unmount();
     openWorld(null);
     atlas.links = null;
+    atlas.frozen = false;
+    atlas.readOnlyLabel = "";
   };
 }

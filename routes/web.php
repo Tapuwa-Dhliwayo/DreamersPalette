@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\Studio\AtlasFoundationController;
 use App\Http\Controllers\Studio\AtlasMapController;
 use App\Http\Controllers\Studio\DownloadCompileController;
 use App\Http\Controllers\Studio\DraftMapImageController;
 use App\Http\Controllers\Studio\ExportDraftController;
+use App\Http\Controllers\Studio\MapFoundationImageController;
 use App\Http\Controllers\Studio\MapImageController;
+use App\Http\Controllers\Studio\MapPreviewController;
 use App\Http\Middleware\PreventAuthenticationCaching;
 use App\Livewire\Studio\Account\ExternalAccess;
 use App\Livewire\Studio\Account\Profile;
@@ -49,6 +52,10 @@ Route::prefix('studio')->name('studio.')->middleware([PreventAuthenticationCachi
     Route::get('/worlds/{world}/maps/{map}/atlas', [AtlasMapController::class, 'show'])->whereNumber(['world', 'map'])->middleware('can:worlds.update')->name('world.map.atlas');
     Route::post('/worlds/{world}/maps/{map}/atlas', [AtlasMapController::class, 'save'])->whereNumber(['world', 'map'])->middleware('can:worlds.update')->name('world.map.atlas.save');
     Route::get('/worlds/{world}/maps/{map}/image', MapImageController::class)->whereNumber(['world', 'map'])->middleware('can:worlds.view')->name('world.map.image');
+    Route::get('/worlds/{world}/maps/{map}/foundations/{manifest}', [AtlasFoundationController::class, 'manifest'])->whereNumber(['world', 'map'])->where('manifest', '[0-9a-f]{64}')->middleware('can:worlds.view')->name('world.map.foundation');
+    Route::get('/worlds/{world}/maps/{map}/foundations/{manifest}/blobs', [AtlasFoundationController::class, 'blobs'])->whereNumber(['world', 'map'])->where('manifest', '[0-9a-f]{64}')->middleware('can:worlds.view')->name('world.map.foundation.blobs');
+    Route::get('/worlds/{world}/maps/{map}/foundations/{manifest}/{realm}', MapFoundationImageController::class)->whereNumber(['world', 'map'])->where(['manifest' => '[0-9a-f]{64}', 'realm' => '[a-z][a-z0-9-]{0,39}'])->middleware('can:worlds.view')->name('world.map.foundation-image');
+    Route::get('/worlds/{world}/maps/{map}/previews/{preview}', MapPreviewController::class)->whereNumber(['world', 'map', 'preview'])->middleware('can:worlds.view')->name('world.map.preview');
     Route::get('/worlds/{world}/reasoning', Reasoning::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.reasoning');
     Route::get('/worlds/{world}/thinking', Thinking::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.thinking');
     Route::get('/worlds/{world}/develop', Development::class)->whereNumber('world')->middleware('can:worlds.view')->name('world.develop');

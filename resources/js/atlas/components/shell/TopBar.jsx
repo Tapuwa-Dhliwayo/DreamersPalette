@@ -11,6 +11,7 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react";
+import { atlas } from "../../engine/index.js";
 import { useAtlas } from "../../hooks/useAtlas.js";
 import { useWorld } from "../../hooks/useWorld.js";
 import { useDismiss } from "../../hooks/useDismiss.js";
@@ -62,7 +63,13 @@ export default function TopBar({ backUrl, onSave }) {
           </button>
         </div>
         {world.features.canonChecks && <CanonStatus />}
-        {onSave && <SaveMap onSave={onSave} />}
+        {onSave ? (
+          <SaveMap onSave={onSave} />
+        ) : (
+          <span className="chip-btn read-only-chip" title="Add new places from the Atlas page. Nothing already on this map moves.">
+            {atlas.readOnlyLabel || "Read only"}
+          </span>
+        )}
         <ExportMenu />
       </div>
     </header>
