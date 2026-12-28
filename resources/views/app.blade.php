@@ -19,7 +19,22 @@
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#171717" />
+    @isset($discovery)
+    <title>{{ $discovery['heading'] }}{{ request()->is('/') ? '' : " | Dreamer's Palette" }}</title>
+    <link rel="canonical" href="{{ url()->current() }}" />
+    <meta name="description" content="{{ $discovery['description'] }}" />
+    <meta property="og:title" content="{{ $discovery['heading'] }}" />
+    <meta property="og:description" content="{{ $discovery['description'] }}" />
+    <meta property="og:url" content="{{ url()->current() }}" />
+    <script type="application/ld+json">{!! \Illuminate\Support\Js::encode([
+        '@context' => 'https://schema.org',
+        '@type' => $discovery['type'],
+        'name' => $discovery['heading'],
+        'url' => url()->current(),
+    ]) !!}</script>
+    @else
     <title>Dreamer's Palette</title>
+    @endisset
     @if ($dashboard)
     <link rel="preload" as="image" href="/assets/global_atmosphere.webp" fetchpriority="high" />
     @endif
@@ -29,6 +44,20 @@
   <body>
     <x-incident-notice />
     <div id="root">
+      @isset($discovery)
+      <main style="max-width:44rem;margin:auto;padding:2rem;line-height:1.7">
+        <nav><a href="{{ url('/') }}">Dreamer’s Palette</a> · <a href="{{ url('/collections') }}">Collections</a> · <a href="{{ url('/books') }}">Books</a></nav>
+        <h1>{{ $discovery['heading'] }}</h1>
+        @if ($discovery['text'])
+          <article style="white-space:pre-wrap">{{ $discovery['text'] }}</article>
+        @elseif ($discovery['summary'])
+          <p>{{ $discovery['summary'] }}</p>
+        @endif
+        @foreach ($discovery['links'] as $href => $label)
+          <p><a href="{{ $href }}">{{ $label }}</a></p>
+        @endforeach
+      </main>
+      @endisset
       @if ($dashboard)
       {{-- Painted by the server so the frame is on screen before React boots; React replaces it. --}}
       <div class="publishing-app app-frame" style="--app-atmosphere: url('/assets/global_atmosphere.webp')">

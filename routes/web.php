@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Content\DiscoveryController;
 use App\Http\Controllers\Studio\AtlasFoundationController;
 use App\Http\Controllers\Studio\AtlasMapController;
 use App\Http\Controllers\Studio\DownloadCompileController;
@@ -88,6 +89,12 @@ Route::middleware([PreventAuthenticationCaching::class, 'auth:web', 'auth.sessio
 // Account settings live in the studio shell; keep the earlier publishing URL working.
 Route::redirect('/dashboard/security', '/account/security');
 Route::view('/preview/collections/{slug}', 'app')->middleware(['auth:web', 'auth.session', 'verified', 'can:collections.preview']);
+
+Route::get('/sitemap.xml', [DiscoveryController::class, 'sitemap']);
+Route::get('/', [DiscoveryController::class, 'index']);
+Route::get('/{section}', [DiscoveryController::class, 'index'])->whereIn('section', ['collections', 'books']);
+Route::get('/{section}/{slug}', [DiscoveryController::class, 'show'])->whereIn('section', ['collections', 'poems', 'books']);
+Route::get('/books/{slug}/chapter/{number}', [DiscoveryController::class, 'chapter'])->whereNumber('number');
 
 // Reserved server paths must never turn into a successful SPA response by accident.
 Route::view('/{path?}', 'app')
