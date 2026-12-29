@@ -62,11 +62,13 @@ class Poem extends Model
 
     public function isPubliclyVisible(): bool
     {
-        return $this->isPublished() && (bool) $this->collection?->isPublished();
+        return $this->isPublished() && ! $this->published_at?->isFuture() && (bool) $this->collection?->isPublished();
     }
 
     public function scopePubliclyVisible(Builder $query): Builder
     {
-        return $query->published()->whereHas('collection', fn (Builder $collections) => $collections->published());
+        return $query->published()
+            ->where(fn (Builder $dates) => $dates->whereNull('published_at')->orWhere('published_at', '<=', now()->format($this->getDateFormat())))
+            ->whereHas('collection', fn (Builder $collections) => $collections->published());
     }
 }

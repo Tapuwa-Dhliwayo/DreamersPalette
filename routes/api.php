@@ -11,6 +11,7 @@ use App\Http\Controllers\Content\PoemAnalysisController;
 use App\Http\Controllers\Content\ReaderController;
 use App\Http\Controllers\Content\WritingAssistantController;
 use App\Http\Middleware\PreventAuthenticationCaching;
+use App\Http\Middleware\PublicDiscovery;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 
@@ -22,7 +23,7 @@ Route::middleware([PreventAuthenticationCaching::class, 'auth:sanctum', 'can:acc
     Route::get('/auth/security', [SecurityController::class, 'show'])->middleware(['verified', 'can:account.security.manage']);
 });
 
-Route::prefix('reader')->group(function (): void {
+Route::prefix('reader')->middleware(PublicDiscovery::class)->group(function (): void {
     Route::get('/{resource}', [ReaderController::class, 'index'])->whereIn('resource', ['collections', 'poems', 'books', 'chapters']);
     Route::get('/{resource}/{slug}', [ReaderController::class, 'show'])->whereIn('resource', ['collections', 'poems', 'books', 'chapters']);
 });

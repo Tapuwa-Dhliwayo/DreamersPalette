@@ -11,9 +11,10 @@ use Illuminate\Support\Facades\Gate;
 
 class ReaderController extends Controller
 {
-    private function query(string $resource)
+    private function query(string $resource, bool $listing = false)
     {
-        $query = ContentController::modelClass($resource)::publiclyVisible();
+        $model = ContentController::modelClass($resource);
+        $query = $listing ? $model::discoverable() : $model::publiclyVisible();
         if ($resource === 'poems') {
             $query->with('collection');
         }
@@ -42,7 +43,7 @@ class ReaderController extends Controller
 
     public function index(Request $request, string $resource)
     {
-        $query = $this->query($resource);
+        $query = $this->query($resource, listing: true);
         if (in_array($resource, ['poems', 'chapters'])) {
             $query->select($resource === 'poems'
                 ? ['id', 'collection_id', 'author_id', 'title', 'slug', 'excerpt', 'created_at', 'published_at']

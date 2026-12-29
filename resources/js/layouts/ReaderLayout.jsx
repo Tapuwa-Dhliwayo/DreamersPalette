@@ -20,7 +20,7 @@ export default function ReaderLayout() {
             <ReaderNavigation />
             <main id="reading" tabIndex={-1}>
                 <Outlet key={pathname} />
-                <footer>Powered by Alate Digital Systems</footer>
+                <footer>Powered by <a href="https://alatedigital.com/">Alate Digital Systems</a></footer>
             </main>
         </div>
     );

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ProtectPausedFeature;
+use App\Http\Middleware\PublicDiscovery;
 use App\Services\Operations\IncidentMonitor;
 use App\Services\Operations\IncidentResponse;
 use Illuminate\Foundation\Application;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(prepend: [PublicDiscovery::class]);
         $middleware->appendToGroup('web', ProtectPausedFeature::class);
         $middleware->appendToGroup('api', ProtectPausedFeature::class);
         $middleware->statefulApi();

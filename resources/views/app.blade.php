@@ -19,16 +19,25 @@
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#171717" />
-    <title>Dreamer's Palette</title>
+    @isset($reader)
+        @include('reader.head', $reader)
+    @else
+        <title>Dreamer's Palette</title>
+    @endisset
     @if ($dashboard)
     <link rel="preload" as="image" href="/assets/global_atmosphere.webp" fetchpriority="high" />
     @endif
-    @viteReactRefresh
-    @vite('resources/js/main.jsx')
+    @unless (request()->routeIs('reader.author'))
+        @viteReactRefresh
+        @vite('resources/js/main.jsx')
+    @endunless
   </head>
   <body>
     <x-incident-notice />
     <div id="root">
+      @isset($reader)
+          @include('reader.first-view', $reader)
+      @endisset
       @if ($dashboard)
       {{-- Painted by the server so the frame is on screen before React boots; React replaces it. --}}
       <div class="publishing-app app-frame" style="--app-atmosphere: url('/assets/global_atmosphere.webp')">

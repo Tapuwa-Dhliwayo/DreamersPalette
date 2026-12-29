@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Content\PublicReaderController;
 use App\Http\Controllers\Studio\AtlasFoundationController;
 use App\Http\Controllers\Studio\AtlasMapController;
 use App\Http\Controllers\Studio\DownloadCompileController;
@@ -89,6 +90,11 @@ Route::middleware([PreventAuthenticationCaching::class, 'auth:web', 'auth.sessio
 Route::redirect('/dashboard/security', '/account/security');
 Route::view('/preview/collections/{slug}', 'app')->middleware(['auth:web', 'auth.session', 'verified', 'can:collections.preview']);
 
-// Reserved server paths must never turn into a successful SPA response by accident.
-Route::view('/{path?}', 'app')
-    ->where('path', '^(?!api(?:/|$)|oauth(?:/|$)|mcp(?:/|$)|\.well-known(?:/|$)|studio(?:/|$)|livewire(?:[-/]|$)|sanctum(?:/|$)|up(?:/|$)|dashboard(?:/|$)|preview(?:/|$)|user(?:/|$)|passkeys(?:/|$)|login(?:/|$)|logout(?:/|$)|register(?:/|$)|forgot-password(?:/|$)|reset-password(?:/|$)|two-factor-challenge(?:/|$)|email(?:/|$)|verify-email(?:/|$)).*');
+Route::get('/sitemap.xml', [PublicReaderController::class, 'sitemap'])->name('sitemap');
+Route::controller(PublicReaderController::class)->name('reader.')->group(function (): void {
+    Route::get('/', 'home')->name('home');
+    Route::get('/authors/{slug}', 'author')->name('author');
+    Route::get('/books/{slug}/chapter/{number}', 'chapter')->whereNumber('number')->name('chapter');
+    Route::get('/{resource}', 'catalogue')->whereIn('resource', ['books', 'collections'])->name('directory');
+    Route::get('/{resource}/{slug}', 'work')->whereIn('resource', ['books', 'collections', 'poems'])->name('work');
+});

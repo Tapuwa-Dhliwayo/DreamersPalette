@@ -49,6 +49,17 @@ trait PublishesContent
         return $query->published();
     }
 
+    public function scopeDiscoverable(Builder $query): Builder
+    {
+        $query->publiclyVisible()->whereNotIn('id', config('reader.unlisted.'.$this->getTable(), []));
+
+        return match ($this->getTable()) {
+            'poems' => $query->whereHas('collection', fn (Builder $parent) => $parent->discoverable()),
+            'chapters' => $query->whereHas('book', fn (Builder $parent) => $parent->discoverable()),
+            'books', 'poetry_collections' => $query,
+        };
+    }
+
     public function isPublished(): bool
     {
         return $this->is_published && ! $this->trashed();
