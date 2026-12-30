@@ -133,7 +133,11 @@ class AtlasCompiler
         // Only older reading sets and established surface masks need the original
         // surface solver. New physical traits must never switch a world's layout algorithm.
         $project = $baseline === null && $readings->contains('contract', 'v7');
-        if ($project || $topology['project'] || ! collect($this->places)->contains(fn ($p) => in_array($p['kind'], self::LAND, true) && in_array($p['layer'], [null, 'surface'], true))) {
+        // Movement, counts and other placement facts can request projections even
+        // when additions still belong to the established world's only surface.
+        $surfaceProposal = isset($baseline['proposal']) && array_keys($topology['graph']['spaces']) === [0]
+            && isset($topology['views'][0]['surface']);
+        if ($project || ($topology['project'] && ! $surfaceProposal) || ! collect($this->places)->contains(fn ($p) => in_array($p['kind'], self::LAND, true) && in_array($p['layer'], [null, 'surface'], true))) {
             if (($previous['seed'] ?? null) === $seed) {
                 $this->previousCharts = collect($previous['realms'] ?? [])->keyBy('id')->all();
             }
@@ -196,7 +200,12 @@ class AtlasCompiler
             $definition['rules']['baseline'] = ['revision' => $baseline['revision'], 'hash' => $baseline['hash']];
         }
 
-        return ['definition' => $definition, 'report' => $this->finishedReport(), 'source' => $source];
+        $compiled = ['definition' => $definition, 'report' => $this->finishedReport(), 'source' => $source];
+        if ($surfaceProposal) {
+            $compiled['surfaceKeys'] = array_map($this->slug(...), array_keys($topology['views'][0]['surface']));
+        }
+
+        return $compiled;
     }
 
     /** Size, districts and the side facing open water for each settlement kind on a city map. */
@@ -439,11 +448,21 @@ class AtlasCompiler
             foreach ($mass['settlements'] ?? [] as $site) {
                 if (! isset($known[$site['id']])) {
                     $additions[] = $site['id'];
+                    foreach ($site['landmarks'] ?? [] as $landmark) {
+                        if (! isset($known[$landmark])) {
+                            $additions[] = $landmark;
+                        }
+                    }
                 }
             }
         }
 
-        return [...$draft, 'additions' => array_values(array_unique($additions))];
+        // The legacy solver defaults unresolved layers to surface. Only propose
+        // identities that the current snapshot actually resolves on that layer.
+        $eligible = array_intersect(array_unique($additions), $draft['surfaceKeys'] ?? []);
+        unset($draft['surfaceKeys']);
+
+        return [...$draft, 'additions' => array_values($eligible)];
     }
 
     private function restorePositions(array $tops, array $land, bool $proposal): void

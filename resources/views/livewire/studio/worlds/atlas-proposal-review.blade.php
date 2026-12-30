@@ -8,7 +8,7 @@
         @can('update', $world)
         <div class="atlas-proposal-start">
             <flux:button size="sm" icon="sparkles" variant="primary" wire:click="check">Check for new geography</flux:button>
-            <span>Places new records describe. Nothing already on the map moves.</span>
+            <span>Review new surface islands, settlements and their landmarks. Existing places stay put.</span>
         </div>
         @endcan
         @break
@@ -22,7 +22,7 @@
 
     @case(\App\Enums\AtlasProposalStatus::Empty)
         <div class="atlas-proposal-outcome">
-            <p>{{ $outdated ? 'Nothing new was found, but the records have changed since this check.' : 'Nothing new to add. Every place the records describe is already on the map.' }}</p>
+            <p>{{ $outdated ? 'Nothing new was found, but the records have changed since this check.' : 'No new surface islands or settlements could be proposed for this layout.' }}</p>
             @can('update', $world)
             <div class="studio-heading-actions">
                 @if($outdated)<flux:button size="sm" icon="arrow-path" wire:click="check">Check again</flux:button>@endif
@@ -38,11 +38,10 @@
             <div>
                 <strong>{{ $status === \App\Enums\AtlasProposalStatus::Unresolved ? 'The new geography needs a decision' : 'The check did not finish' }}</strong>
                 <p>@if($concerns){{ implode(', ', $concerns) }}: @endif{{ $proposal->problem }}</p>
-                @if($status === \App\Enums\AtlasProposalStatus::Unresolved)<p>Change the records, or rebuild the whole map.</p>@endif
             </div>
             @can('update', $world)
             <div class="studio-heading-actions">
-                @if($status === \App\Enums\AtlasProposalStatus::Failed)<flux:button size="sm" icon="arrow-path" wire:click="check">Try again</flux:button>@endif
+                <flux:button size="sm" icon="arrow-path" wire:click="check">Check again</flux:button>
                 <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="dismiss">Close</flux:button>
             </div>
             @endcan

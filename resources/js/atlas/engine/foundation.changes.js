@@ -12,7 +12,7 @@
   function additionsFor(base, definition, selected) {
     const chosen = new Set(selected);
     if (!chosen.size || chosen.size !== selected.length) conflict("Select distinct new features");
-    const islands = [], towns = [];
+    const islands = [], towns = [], landmarks = new Set();
     for (const id of chosen) {
       if (Object.hasOwn(base.definition.rules.entities, id) || !Object.hasOwn(definition.rules.entities, id)) {
         conflict("Expected a new feature", [id]);
@@ -28,13 +28,21 @@
       }
       for (const spec of host.settlements || []) {
         if (!chosen.has(spec.id)) continue;
-        if (!Array.isArray(spec.at) || spec.landmarks?.length || !["land", "coast"].includes(spec.snap)) {
+        if (!Array.isArray(spec.at) || !["land", "coast"].includes(spec.snap)) {
           conflict("Review the settlement's host and dependencies first", [spec.id]);
         }
-        towns.push({ host: host.id, spec: structuredClone(spec) });
+        const town = structuredClone(spec);
+        if (town.landmarks) {
+          town.landmarks = town.landmarks.filter(id => chosen.has(id));
+          for (const id of town.landmarks) {
+            if (landmarks.has(id)) conflict("Review the landmark’s settlement", [id]);
+            landmarks.add(id);
+          }
+        }
+        towns.push({ host: host.id, spec: town });
       }
     }
-    if (islands.length + towns.length !== chosen.size) conflict("Only detached surface islands and settlements can be added", selected);
+    if (islands.length + towns.length + landmarks.size !== chosen.size) conflict("Choose a detached surface island or settlement. Keep each landmark with its settlement.", selected);
     return { islands, towns };
   }
 
@@ -211,7 +219,13 @@
       const missing = references.filter(id => typeof id === "string" &&
         Object.hasOwn(definition.rules.entities, id) && !Object.hasOwn(draft.rules.entities, id));
       if (missing.length) conflict("Select the related features first", missing);
-      const previous = draft.rules.canonChecks.find(c => c.id === check.id);
+      const index = draft.rules.canonChecks.findIndex(c => c.id === check.id);
+      const previous = draft.rules.canonChecks[index];
+      // A missing endpoint left a placeholder. Now validate the actual relationship.
+      if (previous?.type === "undrawn" && check.type !== "undrawn" && previous.label === check.label) {
+        draft.rules.canonChecks[index] = check;
+        continue;
+      }
       if (previous && !equal(previous, check)) conflict("Adding these places would change an existing map relationship: " + previous.label, additions);
       if (!previous) draft.rules.canonChecks.push(check);
     }
@@ -268,6 +282,10 @@
     for (const town of manifest.settlements) {
       const record = records.get(town.id);
       if (!record) continue;
+      for (const id of town.landmarks || []) {
+        const landmark = records.get(id);
+        if (landmark) landmark.host = town.id;
+      }
       record.site = town;
       record.position = { x: town.x, y: town.y };
     }
@@ -276,7 +294,7 @@
 
   function summary(record) {
     if (!record) return undefined;
-    return { name: record.entity.name, type: record.entity.type, host: record.site?.landmass, ...record.position };
+    return { name: record.entity.name, type: record.entity.type, host: record.site?.landmass ?? record.host, ...record.position };
   }
 
   function diff(base, candidate, { get }) {
