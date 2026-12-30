@@ -60,7 +60,7 @@ trait PlacesSurfaceLand
 
     private function landAncestor(int $id): ?int
     {
-        for ($parent = $this->parent[$id] ?? null, $guard = 0; $parent !== null && $guard < 20; $parent = $this->parent[$parent] ?? null, $guard++) {
+        foreach ($this->ancestorsOf($id) as $parent) {
             if (in_array($this->places[$parent]['kind'], self::LAND, true) && ! $this->isGroup($parent)) {
                 return $parent;
             }
@@ -74,20 +74,33 @@ trait PlacesSurfaceLand
         return array_values(array_filter(array_keys($this->parent), fn (int $child): bool => $this->parent[$child] === $id && ($filter === null || $filter($child))));
     }
 
-    private function layerOf(int $id, int $depth = 0): string
+    /** The selected local host chain may be arbitrarily deep. Stop on a repeated identity. */
+    private function ancestorsOf(int $id): iterable
     {
-        // a place with no level of its own is on the level of what it lies inside
-        $parent = $this->parent[$id] ?? null;
-        if ($this->places[$id]['layer'] === null && $parent !== null && $depth < 20) {
-            return $this->layerOf($parent, $depth + 1);
+        $seen = [$id => true];
+        while (isset($this->parent[$id])) {
+            $id = $this->parent[$id];
+            if (isset($seen[$id])) {
+                return;
+            }
+            $seen[$id] = true;
+            yield $id;
+        }
+    }
+
+    private function layerOf(int $id): string
+    {
+        if (isset($this->places[$id]['layer'])) {
+            return $this->places[$id]['layer'];
+        }
+        foreach ($this->ancestorsOf($id) as $parent) {
+            if (isset($this->places[$parent]['layer'])) {
+                return $this->places[$parent]['layer'];
+            }
         }
 
-        return match ($this->places[$id]['layer']) {
-            null => 'surface',
-            'sky' => 'sky',
-            'underground' => 'underground', 'undersea' => 'undersea',
-            'other_plane' => 'other_plane',
-        };
+        // Legacy placement convention. WorldTopology resolves projection membership separately.
+        return 'surface';
     }
 
     /**
@@ -336,7 +349,7 @@ trait PlacesSurfaceLand
     /** Whether $outer is above $id in its chain of stated containers. */
     private function lies(int $id, int $outer): bool
     {
-        for ($node = $this->parent[$id] ?? null, $guard = 0; $node !== null && $guard < 20; $node = $this->parent[$node] ?? null, $guard++) {
+        foreach ($this->ancestorsOf($id) as $node) {
             if ($node === $outer) {
                 return true;
             }

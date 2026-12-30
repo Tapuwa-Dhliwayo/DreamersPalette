@@ -38,6 +38,45 @@
   };
   generator.biomeId = biomeId;
 
+  // Sample the actual uplands upstream of prevailing winds on a coarse
+  // world-aligned lattice. All workers and detail tiles interpolate the same
+  // rain shadow, including where a drainage basin crosses a worker boundary.
+  function precipitation(L, climate) {
+    const [dx, dy] = climate.wind || [1, L.Rt.range(-0.42, 0.42)];
+    const length = Math.hypot(dx, dy) || 1;
+    const step = 12;
+    const { rx, ry } = L.anchor;
+    const reach = Math.min(170, Math.min(rx, ry) * 0.63);
+    const field = new Map();
+    function sample(i, j) {
+      const key = i + j * 8192;
+      if (field.has(key)) return field.get(key);
+      const x = i * step, y = j * step;
+      const shore = L.F(x, y, 4);
+      const height = shore > 0 ? L.elev(x, y, shore, 5) : 0;
+      let barrier = 0, upwind = 0;
+      for (let n = 1; n <= 6; n++) {
+        const distance = n * reach / 6;
+        const px = x - distance * dx / length, py = y - distance * dy / length;
+        const f = L.F(px, py, 4);
+        if (f <= 0) break;
+        const elevation = L.elev(px, py, f, 5);
+        if (n === 1) upwind = elevation;
+        barrier = Math.max(barrier, elevation - distance * 0.0015);
+      }
+      const uplift = Math.max(0, height - upwind);
+      const shadow = Math.max(0, barrier - height);
+      const rain = clamp(0.52 + 0.52 * uplift - 0.88 * shadow + 0.12 * smooth(60, 0, shore), 0, 1);
+      field.set(key, rain);
+      return rain;
+    }
+    return (x, y) => {
+      const i = Math.floor(x / step), j = Math.floor(y / step);
+      const u = x / step - i, v = y / step - j;
+      return A9.lerp(A9.lerp(sample(i,j), sample(i+1,j), u), A9.lerp(sample(i,j+1), sample(i+1,j+1), u), v);
+    };
+  }
+
   // ---------- fields the conditions read ----------
   // Moisture and aridity are evaluated together by several rules at one point; the last
   // point is remembered so a rule list never pays for them twice.
@@ -197,7 +236,7 @@
     return { sample, spec, shift };
   }
 
-  function compileCondition(L, key, value, fields) {
+  function compileCondition(L, key, value, fields, biome) {
     switch (key) {
       case "elev":
         return (x, y, F, h) => inRange(h, value);
@@ -231,6 +270,12 @@
       }
       case "noise": {
         const tests = asList(value).map((spec) => noiseTest(L, spec));
+        // Preserve spatial constraints and the author's biome vocabulary.
+        // Move only the threshold of the procedural vegetation patches.
+        const moisture = L.rainAt && ({
+          forest: 0.66, jungle: 0.8, farmland: 0.35, marsh: 0.7,
+          desert: -0.83, "open plains": -0.32, "grazing belt": -0.26,
+        })[biome];
         return (x, y) =>
           tests.every((test) => {
             let bounds = test.spec;
@@ -253,7 +298,8 @@
               }
               bounds = shifted;
             }
-            return inRange(test.sample(x, y), bounds);
+            const bias = moisture ? moisture * (L.rainAt(x, y) - 0.5) : 0;
+            return inRange(test.sample(x, y) + bias, bounds);
           });
       }
       default:
@@ -266,6 +312,9 @@
   generator.climate = {
     compile(L, climate) {
       const spec = Array.isArray(climate) ? { rules: climate } : climate;
+      if (L.naturalRelief) {
+        L.rainAt = precipitation(L, spec);
+      }
       const rules = spec.rules || [];
       if (!rules.length || rules[rules.length - 1].when) {
         throw new Error("The climate of " + L.id + " must end with a rule that has no `when`.");
@@ -277,7 +326,7 @@
       const compiled = rules.map((rule) => ({
         biome: biomeId(rule.biome),
         tests: Object.entries(rule.when || {}).map(([key, value]) =>
-          compileCondition(L, key, value, fields),
+          compileCondition(L, key, value, fields, rule.biome),
         ),
       }));
       const count = compiled.length;

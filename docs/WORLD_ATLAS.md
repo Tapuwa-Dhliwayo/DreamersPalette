@@ -1,5 +1,7 @@
 # World atlas
 
+> For the current compiler architecture, decisions, measurements and remaining limitations, see the [engineering design review](atlas/COMPILER_ENGINEERING.md). The notes below describe the earlier design and implementation history.
+
 Updated: 2026/12/04.
 
 The atlas is a browser-side map generator and editor (planet, planetary system, city, and a multi-realm kind driven entirely by a world definition; Asprino 9 is one packaged definition and `multi-realm` is a generic starter template). A world's maps can be a generated map instead of an image map. The editor draws terrain from a seed plus the author's edits; Laravel owns the record, permissions, revisions and history.

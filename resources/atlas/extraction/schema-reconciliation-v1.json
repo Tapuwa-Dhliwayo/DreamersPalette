@@ -1,0 +1,257 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "subject",
+    "subject_name",
+    "geography",
+    "counts",
+    "relations",
+    "issues"
+  ],
+  "properties": {
+    "subject": {
+      "type": "integer"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "geography": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "sources"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "parallel_chains",
+              "staggered",
+              "navigable_passage",
+              "central_island",
+              "rocky",
+              "lagoon",
+              "mangrove",
+              "sandy",
+              "unstable",
+              "seasonal",
+              "shrinking_islets",
+              "phasing",
+              "broken_arc",
+              "narrow_islands",
+              "sheltered_water",
+              "tidal",
+              "mobile",
+              "bounded_drift",
+              "fixed_relative",
+              "ascending",
+              "submerged",
+              "subterranean",
+              "sea_landing",
+              "shared_route",
+              "visible_channels",
+              "cliff_coast",
+              "oval_route",
+              "route_gap",
+              "reversing_route",
+              "branching_channels"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "record",
+                "quote"
+              ],
+              "properties": {
+                "record": {
+                  "type": "string",
+                  "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+                },
+                "quote": {
+                  "type": "string",
+                  "description": "Exact words copied from that record that state the fact."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "number",
+          "sources"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "chain_count",
+              "island_count",
+              "position_count"
+            ]
+          },
+          "number": {
+            "type": "integer"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "record",
+                "quote"
+              ],
+              "properties": {
+                "record": {
+                  "type": "string",
+                  "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+                },
+                "quote": {
+                  "type": "string",
+                  "description": "Exact words copied from that record that state the fact."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "object",
+          "second_object",
+          "value",
+          "sources"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "direction_from",
+              "position",
+              "between",
+              "opening_direction",
+              "chain_direction"
+            ]
+          },
+          "object": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "second_object": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "north",
+              "northeast",
+              "east",
+              "southeast",
+              "south",
+              "southwest",
+              "west",
+              "northwest",
+              null
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "record",
+                "quote"
+              ],
+              "properties": {
+                "record": {
+                  "type": "string",
+                  "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+                },
+                "quote": {
+                  "type": "string",
+                  "description": "Exact words copied from that record that state the fact."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "detail",
+          "sources"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "ambiguous_position",
+              "conflicting_positions",
+              "ambiguous_reference"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "record",
+                "quote"
+              ],
+              "properties": {
+                "record": {
+                  "type": "string",
+                  "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+                },
+                "quote": {
+                  "type": "string",
+                  "description": "Exact words copied from that record that state the fact."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

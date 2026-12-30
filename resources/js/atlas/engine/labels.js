@@ -25,6 +25,7 @@
     nexus: "M-6 -7 L1 -1 L-2 1 L6 8 L-1 2 L2 0 Z",
     works: "M-5 4 V-2 L0 -6 L5 -2 V4 Z M-2 4 V0 H2 V4",
     hourglass: "M-4 -6 H4 L-4 6 H4 Z",
+    site: "M0 -5 A5 5 0 1 1 0 5 A5 5 0 1 1 0 -5 Z M0 -1.5 A1.5 1.5 0 1 0 0 1.5 A1.5 1.5 0 1 0 0 -1.5 Z",
     pin: "M0 8 C-5 1 -6 -2 -6 -3.5 A6 6 0 0 1 6 -3.5 C6 -2 5 1 0 8 Z",
     city: "M-5 5 V-2 H-2 V-6 H2 V-2 H5 V5 Z",
     town: "M0 0 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0",
@@ -281,7 +282,14 @@
           (l.cls.indexOf("lbl-continent") >= 0 || l.cls.indexOf("lbl-nation") >= 0 ? 0.72 : 0.5) +
         (l.spacing ? l.spacing * fs * text.length : 0);
       const hEst = fs * 1.15 + padding;
-      const cands = l.offsets || [[0, 0]];
+      let cands = l.offsets || [[0, 0]];
+      if (l.site) {
+        // Keep a point's name beside its symbol as the type grows with zoom.
+        const side = wEst / 2 + 11;
+        const above = hEst / 2 + 11;
+        cands = [...cands, [side, 0], [-side, 0], [0, -above], [0, above],
+          [side, -above], [-side, above], [side, above], [-side, -above]];
+      }
       let placed = false;
       for (const off of cands) {
         const cx = p.x + off[0],
@@ -291,6 +299,7 @@
         const bw = wEst * ca + hEst * sa,
           bh = wEst * sa + hEst * ca;
         const box = [cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2];
+        if (l.site && (box[0] < 4 || box[1] < 4 || box[2] > S.w - 4 || box[3] > S.h - 4)) continue;
         if (box[2] < 0 || box[0] > S.w || box[3] < 0 || box[1] > S.h) {
           break;
         }

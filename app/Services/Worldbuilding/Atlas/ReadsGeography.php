@@ -4,6 +4,7 @@ namespace App\Services\Worldbuilding\Atlas;
 
 use App\Models\World;
 use App\Models\WorldGeographyRecord;
+use App\Services\Worldbuilding\GeographyExtraction;
 use Illuminate\Database\Eloquent\Collection;
 
 trait ReadsGeography
@@ -14,6 +15,7 @@ trait ReadsGeography
     {
         $names = $world->entries()->pluck('name', 'id');
         $this->entryNames = $names->all();
+        $recovered = [];
         foreach ($readings as $reading) {
             /** @var WorldGeographyRecord $reading */
             foreach ($reading->extraction['places'] ?? [] as $place) {
@@ -23,25 +25,65 @@ trait ReadsGeography
                     continue;
                 }
                 if ($names->has($place['entry'])) {
-                    $this->places[$place['entry']] = [...$place, 'legacy' => $reading->contract !== 'v6', 'name' => $names[$place['entry']], 'record' => $reading->record_key];
+                    $this->places[$place['entry']] = [...$place, 'legacy' => in_array($reading->contract, ['v4', 'v5'], true), 'name' => $names[$place['entry']], 'record' => $reading->record_key];
                 }
             }
-            foreach ($reading->extraction['facts'] ?? [] as $fact) {
+            $coverage = $reading->extraction['coverage'] ?? [];
+            foreach ($coverage['places'] ?? [] as $place) {
+                if ($names->has($place['entry'])) {
+                    $recovered[$place['entry']] = [...$place, 'legacy' => false, 'name' => $names[$place['entry']], 'record' => $reading->record_key];
+                }
+            }
+            $extra = $reading->extraction['relief'] ?? [];
+            $coast = $reading->extraction['coast'] ?? [];
+            $review = $reading->extraction['reconciliation'] ?? [];
+            $supported = [];
+            foreach ($review['facts'] ?? [] as $claim) {
+                if (GeographyExtraction::supportsReconciliation($claim, $names)) {
+                    $supported[] = $claim;
+
+                    continue;
+                }
+                $review['issues'][] = [
+                    'type' => 'unsupported_evidence', 'entries' => [$claim['subject']],
+                    'detail' => 'The quoted evidence does not establish '.str_replace('_', ' ', $claim['value'] ?? $claim['type']).'.',
+                    'sources' => $claim['sources'],
+                ];
+            }
+            $relief = array_filter($extra['facts'] ?? [], fn ($claim) => in_array($claim['type'], ['geography', 'continent_count', 'island_count', 'direction_in'], true));
+            foreach ([...($reading->extraction['facts'] ?? []), ...$relief, ...($coast['facts'] ?? []), ...$supported, ...($coverage['facts'] ?? [])] as $fact) {
                 if ($names->has($fact['subject'])
                     && ($fact['object'] === null || $names->has($fact['object']))
                     && ($fact['second_object'] === null || $names->has($fact['second_object']))) {
+                    if ($fact['type'] === 'terrain') {
+                        $fact['type'] = match ($fact['value']) {
+                            'wet','arid' => 'climate',
+                            'cavern' => 'geology',
+                            default => 'terrain',
+                        };
+                    }
+                    $resolvedPosition = $fact['type'] === 'position' && collect($supported)->contains(fn ($site) => $site['type'] === 'position'
+                        && $site['subject'] === $fact['subject'] && $site['object'] !== null
+                        && (str_contains($site['quote'], $fact['quote']) || str_contains($fact['quote'], $site['quote'])));
+                    $measuredExtent = $fact['type'] === 'extent' && collect($coverage['facts'] ?? [])->contains(fn ($measure) => $measure['subject'] === $fact['subject']
+                        && in_array($measure['type'], ['diameter_km', 'area_km2'], true)
+                        && str_contains($measure['quote'], $fact['quote']));
+                    if ((! $measuredExtent && in_array($fact['type'], ['geology', 'hazard', 'shape', 'vegetation', 'extent', 'biome'], true)) || ($fact['type'] === 'position' && ! $resolvedPosition)) {
+                        $this->report['unsupported'][] = $names[$fact['subject']].' · '.$fact['type'].' recorded but not modelled: '.$fact['value'].' ('.$reading->record_key.').';
+                    }
                     if (! $this->supportsBiomeFact($fact)) {
                         $this->report['unsupported'][] = $names[$fact['subject']].' has an unsupported '.$fact['type'].' reading: '.($fact['value'] ?? '(empty)').'.';
 
                         continue;
                     }
-                    $this->facts[] = [...$fact, 'record' => $reading->record_key];
+                    $this->facts[] = [...$fact, 'record' => $fact['record'] ?? $reading->record_key];
                 }
             }
-            foreach ($reading->extraction['issues'] ?? [] as $issue) {
+            foreach ([...($reading->extraction['issues'] ?? []), ...($extra['issues'] ?? []), ...($coast['issues'] ?? []), ...($review['issues'] ?? []), ...($coverage['issues'] ?? [])] as $issue) {
                 $this->report['issues'][] = [...$issue, 'record' => $reading->record_key, 'names' => collect($issue['entries'])->map(fn ($id) => $names[$id] ?? null)->filter()->values()->all()];
             }
         }
+        $this->places += $recovered;
         $this->adoptNamedRoutes();
         ksort($this->places);
         // A political place containing a separate capital describes its jurisdiction.
@@ -56,6 +98,7 @@ trait ReadsGeography
         }
         $this->readLandDirectionsFromQuotes();
         $this->readEquatorFromQuotes();
+        $this->factIndex = null;
         $this->facts = collect($this->facts)->sortBy(fn (array $fact): string => implode('|', [$fact['type'], $fact['subject'], $fact['object'], $fact['second_object'], $fact['value'], $fact['number'], $fact['record']]))->values()->all();
     }
 
@@ -140,13 +183,12 @@ trait ReadsGeography
     }
 
     /**
-     * Records that disagree cancel out: a single-valued fact stated differently by two records, or a
-     * place said to lie inside two containers neither of which holds the other. Both sides are left
-     * off the map and reported, because choosing one would be deciding canon.
+     * Keep multiple membership edges. Only incompatible scalar claims and circular
+     * ocean dependencies are excluded from the conventional layout.
      */
     private function removeContradictions(): void
     {
-        $conflicted = [];
+        $conflicted = $combined = [];
         $groups = [];
         foreach ($this->facts as $index => $fact) {
             if (array_key_exists($fact['type'], self::SINGLE_VALUED)) {
@@ -155,9 +197,22 @@ trait ReadsGeography
         }
         foreach ($groups as $indexes) {
             $values = collect($indexes)->map(fn (int $i): string => $this->facts[$i]['value'].'|'.$this->facts[$i]['number'])->unique();
-            if ($values->count() > 1) {
-                $conflicted = [...$conflicted, ...$indexes];
+            if ($values->count() === 1) {
+                continue;
             }
+            $first = $indexes[0];
+            $type = $this->facts[$first]['type'];
+            if (in_array($type, ['direction_from', 'direction_in'], true)) {
+                $bearing = $this->combinedBearing($indexes);
+                if ($bearing !== null) {
+                    // Keep the independent quotes unchanged in the evidence graph.
+                    $this->facts[$first]['value'] = $bearing;
+                    array_push($combined, ...array_slice($indexes, 1));
+
+                    continue;
+                }
+            }
+            $conflicted = [...$conflicted, ...$indexes];
         }
         $containers = [];
         foreach ($this->facts as $index => $fact) {
@@ -166,26 +221,6 @@ trait ReadsGeography
             }
         }
         $conflicted = [...$conflicted, ...$this->removeCyclicOceanContainers($containers)];
-        foreach ($containers as $subject => $parents) {
-            // what is not a place is not on the map, so it cannot contradict itself there
-            if (! isset($this->places[$subject])) {
-                continue;
-            }
-            $ids = array_keys($parents);
-            foreach ($ids as $a) {
-                foreach ($ids as $b) {
-                    // a place can lie in a region of the surface and under a continent: different levels do not compete
-                    if ($this->places[$subject]['layer'] === 'undersea' && in_array($this->places[$a]['kind'] ?? null, self::WATER, true)
-                        && in_array($this->places[$b]['kind'] ?? null, self::WATER, true)) {
-                        continue;
-                    }
-                    if ($a < $b && $this->levelOfEntry($a) === $this->levelOfEntry($b)
-                        && ! $this->holds($containers, $a, $b) && ! $this->holds($containers, $b, $a)) {
-                        $conflicted = [...$conflicted, ...$parents[$a], ...$parents[$b]];
-                    }
-                }
-            }
-        }
         $conflicted = array_unique($conflicted);
         foreach (collect($conflicted)->groupBy(fn (int $i) => $this->facts[$i]['subject']) as $subject => $indexes) {
             $this->report['issues'][] = [
@@ -194,8 +229,33 @@ trait ReadsGeography
                 'record' => $this->facts[$indexes->first()]['record'],
             ];
         }
-        $this->facts = array_values(array_diff_key($this->facts, array_flip($conflicted)));
-        $this->byType = null;
+        $this->facts = array_values(array_diff_key($this->facts, array_flip([...$conflicted, ...$combined])));
+        $this->factIndex = null;
+    }
+
+    private function combinedBearing(array $indexes): ?string
+    {
+        $components = [0, 0];
+        foreach ($indexes as $index) {
+            $direction = $this->facts[$index]['value'];
+            if ($direction === 'centre') {
+                return null;
+            }
+            foreach (self::DIRECTIONS[$direction] as $axis => $offset) {
+                $sign = $offset <=> 0;
+                if ($components[$axis] * $sign < 0) {
+                    return null;
+                }
+                $components[$axis] = $sign ?: $components[$axis];
+            }
+        }
+        foreach (self::DIRECTIONS as $direction => [$east, $south]) {
+            if ([$east <=> 0, $south <=> 0] === $components) {
+                return $direction;
+            }
+        }
+
+        return null;
     }
 
     /** An ocean can hold an island territory and its ports, but it cannot also lie inside them. */
@@ -219,7 +279,7 @@ trait ReadsGeography
 
     private function isContainment(array $fact): bool
     {
-        return $fact['type'] === 'inside' || ($fact['type'] === 'direction_in' && $fact['object'] !== null);
+        return in_array($fact['type'], ['inside', 'member_of', 'part_of'], true) || ($fact['type'] === 'direction_in' && $fact['object'] !== null);
     }
 
     /** Whether $outer is an ancestor of $inner through stated containment. */
@@ -270,7 +330,7 @@ trait ReadsGeography
             null => 'surface',
             'sky' => 'sky',
             'underground' => 'underground', 'undersea' => 'undersea',
-            'other_plane' => 'other_plane',
+            default => $this->places[$id]['layer'],
         };
     }
 

@@ -5,7 +5,8 @@ import { useAtlas } from "../../hooks/useAtlas.js";
 import { useWorld } from "../../hooks/useWorld.js";
 
 export default function GeneratePanel() {
-  const app = useAtlas("state");
+  const app = useAtlas("state", "view");
+  const [layerOnly, setLayerOnly] = useState(false);
   const world = useWorld();
   const lockedRegions = Object.keys(app.state.locks).filter((region) => app.state.locks[region]);
   const kind = app.kind;
@@ -15,12 +16,18 @@ export default function GeneratePanel() {
     <>
       {/* keyed by seed so undo, reset and import show the seed now in use */}
       <SeedField key={app.state.seed} seed={app.state.seed} />
+      {world.rules?.topology && world.realms.length > 1 && (
+        <label className="row-btns">
+          <input type="checkbox" checked={layerOnly} onChange={event => setLayerOnly(event.target.checked)} />
+          Only regenerate {world.realms.find(view => view.id === app.view.realm)?.name}
+        </label>
+      )}
       <div className="action-list">
-        <button className="action" id="regenTerrain" onClick={() => app.regen("terrain")}>
+        <button className="action" id="regenTerrain" onClick={() => app.regen("terrain", null, layerOnly)}>
           <Mountain size={16} /> {regenerate.terrain}
         </button>
         {regenerate.coast && (
-          <button className="action" id="regenCoast" onClick={() => app.regen("coast")}>
+          <button className="action" id="regenCoast" onClick={() => app.regen("coast", null, layerOnly)}>
             <Waves size={16} /> {regenerate.coast}
           </button>
         )}
@@ -39,7 +46,7 @@ export default function GeneratePanel() {
         <ul className="lock-list" id="lockInfo">
           {lockedRegions.map((region) => (
             <li key={region}>
-              <span>{region}</span>
+              <span>{world.rules?.entities?.[region]?.name || region}</span>
               <button
                 className="icon-btn"
                 aria-label={"Unlock " + region}

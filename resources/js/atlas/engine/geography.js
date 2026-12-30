@@ -3,8 +3,13 @@
 (function (A9) {
   "use strict";
 
-  function allocate(grid, masses, hyd) {
-    const specs = A9.rules.geography?.territories;
+  function allocate(grid, masses, hyd, realm) {
+    const territories = A9.rules.geography?.territories;
+    // Grid indices are local to a projection, even for two layers of the same space.
+    const specs = A9.rules.topology
+      ? territories?.filter(spec => masses.some(m => m.id === spec.host) &&
+          (A9.rules.entities[spec.id]?.realm ?? realm) === realm)
+      : territories;
     if (!specs?.length) return null;
     const { w, h, px, F, id } = grid;
     const owner = new Uint16Array(F.length);
@@ -18,7 +23,9 @@
     const edgeNoise = new A9.Noise("regional-boundaries");
     const regions = specs.map((spec, index) => {
       const host = masses.findIndex(m => m.id === spec.host);
-      const cells = net[host] || 0;
+      // A nested target uses its named division's share of the joined
+      // mainland. The division boundary itself is not surveyed.
+      const cells = Math.round((net[host] || 0) * (spec.fraction ?? 1));
       const nominal = Math.PI * spec.radius ** 2 / (px * px);
       const target = spec.min != null || spec.max != null
         ? cells * ((spec.min ?? spec.max) + (spec.max ?? spec.min)) / 200
@@ -126,5 +133,33 @@
     });
   }
 
-  A9.geography = { allocate, boundaries, placeFeatures };
+  function appliesTo(fact, realm) {
+    if (fact.space != null && "s" + fact.space !== realm.space) return false;
+    if (fact.layer && fact.layer.replaceAll("_", " ").toLowerCase() !== realm.layer.toLowerCase()) return false;
+    return (fact.state ?? "current") === "current" && (fact.confidence ?? "certain") === "certain";
+  }
+
+  // Entry ids can repeat across charts. Resolve both endpoints on the same chart.
+  function* measurements(settlements) {
+    const measurements = (A9.rules.topology?.facts || []).filter(fact =>
+      fact.type === "distance_km" && fact.value !== "route" && fact.number > 0);
+    if (!measurements.length) return;
+    for (const realm of A9.realms.list()) {
+      const rate = realm.scale?.kmPerUnit;
+      if (!(rate > 0)) continue;
+      const sites = new Map();
+      for (const site of settlements) {
+        if (site.realm !== realm.id) continue;
+        const entry = A9.rules.entities[site.entity]?.entryId;
+        if (entry != null) sites.set(entry, site);
+      }
+      for (const [index, fact] of measurements.entries()) {
+        if (!appliesTo(fact, realm)) continue;
+        const start = sites.get(fact.subject), end = sites.get(fact.object);
+        if (start && end) yield { realm, start, end, fact, index, rate };
+      }
+    }
+  }
+
+  A9.geography = { allocate, boundaries, placeFeatures, measurements, appliesTo };
 })((window.A9 = window.A9 || {}));

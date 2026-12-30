@@ -137,6 +137,23 @@ class WorldMap extends Model
             throw new RuntimeException('Only a map built from the world can be rebuilt from it.');
         }
         $state = $this->atlas_state;
+        if ($state && isset($definition['rules']['topology'])) {
+            $charts = collect($definition['realms'])->keyBy('id');
+            $editable = $charts->where('editable', true)->keys()->all();
+            $removed = array_diff(array_keys($state['edits'] ?? []), $editable);
+            foreach ($removed as $chart) {
+                if (! empty($state['edits'][$chart])) {
+                    throw ValidationException::withMessages(['conflict' => 'An edited layer is missing from the new geography. Draw a separate layout to keep the existing edits.']);
+                }
+                unset($state['edits'][$chart]);
+            }
+            foreach ($editable as $chart) {
+                $state['edits'][$chart] ??= [];
+            }
+            if (! $charts->has($state['view']['realm'] ?? '')) {
+                $state['view'] = ['realm' => $charts->keys()->first(), 'roll' => false];
+            }
+        }
         if ($baseline !== null) {
             $approval = $this->atlas_definition['rules']['baseline'] ?? null;
             if (($approval['revision'] ?? null) === $baseline['revision'] && $approval['hash'] !== $baseline['hash']) {
@@ -155,11 +172,16 @@ class WorldMap extends Model
         return $this->isAtlas() && $this->atlas_source !== null;
     }
 
-    /** A generated world with surface land: it can be established and grow around what is established. */
+    /** Every compiled projection can be frozen, including charts with no dry land. */
     public function canBeEstablished(): bool
     {
         return $this->isBuiltFromWorld() && ($this->atlas_definition['kind'] ?? null) === 'multi-realm'
-            && collect($this->atlas_definition['anchors']['landmasses'] ?? [])->contains('realm', 'surface');
+            && ($this->hasProjections() || collect($this->atlas_definition['anchors']['landmasses'] ?? [])->contains('realm', 'surface'));
+    }
+
+    public function hasProjections(): bool
+    {
+        return isset($this->atlas_definition['rules']['topology']);
     }
 
     public function isAtlas(): bool

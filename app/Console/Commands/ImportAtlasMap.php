@@ -91,8 +91,8 @@ class ImportAtlasMap extends Command
         $landmasses = $definition['anchors']['landmasses'] ?? [];
         $problem = match (true) {
             ($definition['format'] ?? null) !== 3 => 'its format must be 3',
-            $realms->isEmpty() || $realms->count() > 3 || $realms->duplicates()->isNotEmpty() => 'it needs 1 to 3 realms with distinct ids',
-            $landmasses === [] => 'anchors.landmasses lists no landmasses',
+            $realms->isEmpty() || $realms->duplicates()->isNotEmpty() => 'it needs one or more realms with distinct ids',
+            $landmasses === [] && ! isset($definition['rules']['topology']) => 'anchors.landmasses lists no landmasses',
             collect($landmasses)->contains(fn ($landmass) => ! $realms->contains($landmass['realm'] ?? null) || empty($landmass['role'])) => 'every landmass needs a role and one of its realms',
             default => null,
         };

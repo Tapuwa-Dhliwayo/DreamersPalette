@@ -93,6 +93,8 @@
         return "alternating island";
       case "fixed":
         return "fixed island";
+      case "orbit":
+        return "orbiting island";
       case "drift":
         return (o.family || "island") + " · drifting";
       default:
@@ -250,7 +252,8 @@
       return;
     }
     if (Array.isArray(spec.at)) {
-      add(key, name, spec.realm, spec.at[0], spec.at[1]);
+      const corrected = world.placements?.[key];
+      add(key, name, spec.realm, corrected?.x ?? spec.at[0], corrected?.y ?? spec.at[1]);
       return;
     }
     const medium = A9.realms.medium();
@@ -283,11 +286,11 @@
     const found = new Set(list.map((item) => item.key + "|" + item.realm));
     A9.labels.all().forEach((label) => {
       const mark = label.key + "|" + label.realm;
-      if (!label.key || label.dyn || !A9.rules.entities[label.key] || !A9.realms.has(label.realm) || found.has(mark)) {
+      if (!label.key || !A9.rules.entities[label.key] || !A9.realms.has(label.realm) || found.has(mark)) {
         return;
       }
       found.add(mark);
-      list.push({ key: label.key, name: entityName(label.key, label.text), realm: label.realm, x: label.x, y: label.y });
+      list.push({ key: label.key, name: entityName(label.key, label.text), realm: label.realm, x: label.x, y: label.y, dyn: label.dyn });
     });
   }
   function searchLandmass(world, def, add) {
@@ -332,7 +335,7 @@
     switch (def.role) {
       case "alternating-island":
         isles[0].positions.forEach((p, i) =>
-          add(def.id, name + " — known position " + "ABCDEFGH"[i], def.realm, p.x, p.y),
+          add(def.id, name + " · " + (p.label || "Position " + (i + 1)), def.realm, p.x, p.y),
         );
         break;
       case "archipelago-nation":
@@ -379,6 +382,9 @@
       "Behaviour: " + island.behaviour + (island.family ? " · " + island.family : "") + (island.tag ? " · " + island.tag + " group (proposed split)" : ""),
     ];
     switch (island.behaviour) {
+      case "orbit":
+        facts.push("Follows a closed route. The path and speed illustrate the movement.");
+        break;
       case "drift":
         facts.push(
           "Drifts within its zone (bounded amplitude about " + island.drift.A.toFixed(0) + " map units, illustrative)",
@@ -394,7 +400,7 @@
         break;
       }
       case "alternate":
-        facts.push("Currently at known position " + "ABCDEFGH"[A9.sim.alternateIndex(island)] + ".");
+        facts.push("Currently at position " + (A9.sim.alternateIndex(island) + 1) + " of " + island.positions.length + ".");
         break;
       case "frozen":
       case "fixed":
@@ -500,7 +506,7 @@
         run: () => A9.app.shiftAlternating(),
       });
     }
-    const seamOwner = A9.anchors.landmasses.find((d) => d.role === "seam-continent");
+    const seamOwner = A9.app.seamContinent();
     if (seamOwner && def && def.id === seamOwner.id) {
       actions.push({
         id: "roll",

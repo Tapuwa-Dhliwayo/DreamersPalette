@@ -97,18 +97,61 @@
   };
   simulation.alternateIndex = function (o) {
     const k = Math.floor((simulation.time + simulation.offset(o)) / simulation.period(o));
-    return ((k % 2) + 2) % 2;
+    return ((k % o.positions.length) + o.positions.length) % o.positions.length;
   };
+
+  // Reserve a small set of disjoint destinations per island. Phasing at
+  // different times must not stack two islands on the same open water.
+  const phaseCharts = new WeakMap();
+  function phaseSites(world, realm) {
+    let charts = phaseCharts.get(world);
+    if (!charts) phaseCharts.set(world, charts = new Map());
+    if (charts.has(realm)) return charts.get(realm);
+    const sites = new Map();
+    const grid = world[realm].grid;
+    const depth = world.depth[realm];
+    const moving = world.islands.filter(o => o.realm === realm && o.behaviour === "phase" && o.area)
+      .sort((a,b) => b.L.size - a.L.size);
+    const circles = A9.anchors.reserved(realm);
+    for (const o of moving) sites.set(o, [o.home]);
+    // Largest first, one destination each before offering additional sites.
+    for (let pass = 0; pass < 3; pass++) {
+      for (const o of moving) {
+        const r = A9.rng(world.seed, o.id, "water", pass);
+        const radius = o.L.size * 1.35;
+        for (let t = 0; t < 80; t++) {
+          const x = o.area.x[0] + r() * (o.area.x[1] - o.area.x[0]);
+          const y = o.area.y[0] + r() * (o.area.y[1] - o.area.y[0]);
+          const cell = Math.floor(y / grid.px) * grid.w + Math.floor(x / grid.px);
+          if (!(depth[cell] * grid.px > radius)) continue;
+          if (circles.some(([u, v, size]) => (u-x)**2 + (v-y)**2 < (size + radius)**2)) continue;
+          sites.get(o).push({ x, y });
+          circles.push([x, y, radius]);
+          break;
+        }
+      }
+    }
+    charts.set(realm, sites);
+    return sites;
+  }
 
   // destination k for a jumping island: k = 0 is its charted home
   simulation.islandTarget = function (o, k) {
     if (o.behaviour === "alternate") {
-      return o.positions[((k % 2) + 2) % 2];
+      return o.positions[((k % o.positions.length) + o.positions.length) % o.positions.length];
     }
     if (k <= 0) {
       return o.home;
     }
     const world = A9.app.world;
+    if (world && A9.rules.topology && o.area) {
+      const sites = phaseSites(world, o.realm).get(o);
+      if (!sites?.length) return o.home;
+      const offset = currentState().sim.shuffle || 0;
+      const cycle = Math.floor(k / sites.length);
+      const shift = cycle ? Math.floor(A9.rng(world.seed, o.id, "phase", cycle)() * sites.length) : 0;
+      return sites[(k + shift + offset) % sites.length];
+    }
     const r = A9.rng(currentState().seed, o.id, "jump", k, currentState().sim.shuffle || 0);
     const grid = world && world[o.realm].grid;
     for (let t = 0; t < 40; t++) {
@@ -127,6 +170,15 @@
     return o.home;
   };
   simulation.islandPos = function (o, t) {
+    if (o.behaviour === "orbit") {
+      // One common phase advance preserves the fleet's clearances. Snapshots
+      // retain the orbital elements alongside each immutable local sprite.
+      const { cx, cy, rx, ry, angle, reverses } = o.orbit;
+      const phase = t * simulation.PACE.floatPerTick;
+      const travel = reverses ? 1 - Math.abs((phase % 2) - 1) : phase;
+      const bearing = angle + travel * 2 * Math.PI;
+      return { x: cx + rx * Math.cos(bearing), y: cy + ry * Math.sin(bearing), alpha: 1 };
+    }
     if (o.behaviour === "drift") {
       const d = o.drift;
       const dx =
@@ -156,9 +208,9 @@
   // Alternating islands swap to their other position.
   simulation.shiftAlternating = function () {
     const s = currentState();
-    s.sim.alternation = ((s.sim.alternation || 0) + 1) % 2;
     const world = A9.app.world;
     const o = world && world.islands.find((q) => q.behaviour === "alternate");
+    s.sim.alternation = ((s.sim.alternation || 0) + 1) % (o?.positions.length || 2);
     if (o) {
       o.positions.forEach((p) =>
         A9.render.addFx({

@@ -242,7 +242,7 @@
         roads: world.roads.flat().map(points),
         bridges: world.bridges.map(points),
         streets: world.streets.map(points),
-        districts: world.districts.map((d) => ({ id: d.id, name: d.name, type: d.type, x: r(d.centre.x), y: r(d.centre.y) })),
+        districts: world.districts.map((d) => ({ id: d.id, name: d.name, type: d.type, entry: d.entry ?? null, x: r(d.centre.x), y: r(d.centre.y) })),
         buildings: world.buildings.map((b) => ({ district: b.district, type: b.type, poly: points(b.poly) })),
         places: world.landmarks
           .filter((l) => l.type !== "gate")

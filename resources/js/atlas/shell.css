@@ -614,6 +614,91 @@
   gap: 2px;
   padding: 3px;
 }
+.projection-switch {
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  background: var(--surface-solid);
+  gap: 8px;
+  padding: 6px 10px;
+}
+@media (min-width: 901px) {
+  .bottom-strip:has(.projection-switch) {
+    width: max-content;
+    max-width: calc(100% - 280px);
+  }
+  .projection-switch label { min-width: 96px; }
+}
+.projection-switch .sky-projection {
+  align-self: end;
+  white-space: nowrap;
+  height: 36px;
+}
+.projection-switch label,
+.projection-switch .current-layer {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.projection-switch .current-layer strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 36px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projection-switch select {
+  min-width: 0;
+  max-width: 16rem;
+  width: 100%;
+  color-scheme: dark;
+  color: var(--ink);
+  background-color: var(--surface-solid);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  height: 36px;
+  padding-inline: 6px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.projection-switch select[aria-label="Geographical time"] {
+  max-width: clamp(7rem, 13vw, 14rem);
+}
+.projection-switch > select {
+  align-self: end;
+  width: auto;
+}
+.projection-switch select:hover,
+.projection-switch select:focus-visible {
+  border-color: var(--selected-line);
+}
+.top-bar .results {
+  max-height: 55dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.glyph-site path {
+  fill: var(--panel);
+  fill-rule: evenodd;
+  stroke: #ffdc91;
+  stroke-width: 1.5;
+}
+.lbl-site {
+  font-family: var(--sans);
+  fill: #fff9e9;
+  font-weight: 500;
+  stroke: #0b1422;
+  stroke-width: 3.5px;
+}
+.inspector .btn.sm {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .view-switch .realm-btn {
   border-color: transparent;
   background: none;
@@ -760,7 +845,7 @@
 .cartouche {
   padding: 6px 14px 6px 6px;
 }
-@media (max-width: 1280px) {
+@media (max-width: 1620px) {
   .cartouche {
     display: none;
   }
@@ -927,6 +1012,19 @@
     justify-content: center;
     width: calc(100% - 16px);
   }
+  .projection-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px 8px;
+  }
+  .projection-switch > select {
+    max-width: 100%;
+    width: 100%;
+  }
+  .projection-switch > :only-child {
+    grid-column: 1 / -1;
+  }
   .view-switch .realm-btn {
     padding: 6px 8px;
     font-size: 12px;
@@ -957,4 +1055,18 @@
 .read-only-chip {
   cursor: default;
   opacity: 0.85;
+}
+
+.past-unresolved {
+  background: var(--surface-solid);
+  color: #e8ebf2;
+  overflow: auto;
+}
+.past-unresolved main {
+  width: min(36rem, 88vw);
+  margin: 14vh auto;
+  line-height: 1.6;
+}
+.past-unresolved a {
+  color: #92ddcf;
 }

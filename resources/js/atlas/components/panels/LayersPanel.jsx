@@ -22,6 +22,13 @@ export default function LayersPanel() {
               />
             </label>
           ))}
+          {group.layers.some(([id]) => id === "evidence") && (
+            <div className="panel-empty">
+              {app.state.layers.evidence && <p>Mint rings show recorded bearings, lilac rings show proposed positions and gold rings show your corrections.</p>}
+              {app.state.layers.positions && <p>Movement and timing are illustrative. Dotted rings mark possible positions.</p>}
+              {app.state.layers.passages && <p>Gold dashes show suggested crossings at the charted positions.</p>}
+            </div>
+          )}
         </fieldset>
       ))}
     </div>

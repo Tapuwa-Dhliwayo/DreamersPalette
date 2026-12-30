@@ -3,9 +3,8 @@
  * other module reads. Nothing here names a particular world; a world is its three
  * files (world.json, rules.json, anchors.json) combined into one definition.
  *
- * A realm is one surface of the world, drawn in its own tone. A world has one to
- * MAX_SURFACE_REALMS surface realms and may have a shared medium between them (the
- * open water that is the same place in every realm). Views are derived from them. */
+ * A topology projects each space and layer into a separate realm. Earlier worlds
+ * co-locate their surfaces and can have a shared medium and an overlap view. */
 (function (A9) {
   "use strict";
 
@@ -39,11 +38,15 @@
     "tribal",
     "ruin",
   ];
-  const BEHAVIOURS = ["drift", "phase", "alternate", "frozen", "fixed"];
+  const BEHAVIOURS = ["drift", "phase", "alternate", "orbit", "frozen", "fixed"];
   const LAYOUTS = ["point", "scatter", "arc", "chain", "open-water"];
   const CHECK_TYPES = [
     "oceanDominates",
     "present",
+    "projection",
+    "corridorStop",
+    "inletChannels",
+    "shelteredIsland",
     "larger",
     "zoneBiomes",
     "hasBiomes",
@@ -111,10 +114,11 @@
       "world.format must be " + FORMAT + " (found " + definition.format + ")",
     );
     const realms = Array.isArray(definition.realms) ? definition.realms : [];
-    expect(
-      realms.length >= 1 && realms.length <= MAX_SURFACE_REALMS,
-      "world.realms must list 1 to " + MAX_SURFACE_REALMS + " surface realms",
-    );
+    const topology = definition.rules?.topology;
+    expect(realms.length > 0, "world.realms needs at least one view");
+    if (!topology) {
+      expect(realms.length <= MAX_SURFACE_REALMS, "too many co-located surface realms");
+    }
     const realmIds = realms.map((realm) => realm && realm.id);
     expect(new Set(realmIds).size === realmIds.length, "realm ids must be unique");
     realms.forEach((realm) => {
@@ -122,10 +126,28 @@
         isObject(realm) && typeof realm.id === "string" && realm.id !== "",
         "every realm needs an id",
       );
+      if (topology) {
+        expect(typeof realm?.space === "string" && !!realm.space && typeof realm.spaceName === "string" &&
+          typeof realm.layer === "string" && !!realm.layer, "each projection needs a space, spaceName and layer");
+        const corridors = realm?.corridors ?? [];
+        const local = key => definition.rules.entities?.[key]?.realm === realm.id;
+        expect(Array.isArray(corridors) && corridors.every(route => local(route?.id) &&
+          Array.isArray(route.stops) && route.stops.length >= 2 && route.stops.every(stop =>
+            local(stop?.host) && Array.isArray(stop.signs) && stop.signs.length === 2 && stop.signs.every(Number.isFinite))),
+        "sky corridors need local stops and valid bearings");
+        const labels = realm?.labels ?? [];
+        expect(Array.isArray(labels) && labels.every(label => label?.entity && label.at?.type === "point" &&
+          Number.isFinite(label.at.x) && Number.isFinite(label.at.y)), "projection labels need an entity and point");
+        return;
+      }
       expect(realm && TONES.includes(realm.tone), "realm " + (realm && realm.id) + ": tone must be one of " + TONES.join(", "));
     });
-    const tones = realms.map((realm) => realm && realm.tone);
-    expect(new Set(tones).size === tones.length, "each realm needs its own tone");
+    if (topology) {
+      expect(!definition.between, "independent projections cannot share a medium");
+    } else {
+      const tones = realms.map((realm) => realm && realm.tone);
+      expect(new Set(tones).size === tones.length, "each realm needs its own tone");
+    }
     if (definition.between !== undefined) {
       expect(
         isObject(definition.between) && typeof definition.between.id === "string",
@@ -135,7 +157,8 @@
     const rules = definition.rules || {};
     const anchors = definition.anchors || {};
     const landmasses = Array.isArray(anchors.landmasses) ? anchors.landmasses : [];
-    expect(landmasses.length > 0, "anchors.landmasses must list the world's landmasses");
+    expect(Array.isArray(anchors.landmasses) && (topology || landmasses.length > 0),
+      "anchors.landmasses must list the world's landmasses");
     const landmassIds = landmasses.map((landmass) => landmass && landmass.id);
     expect(new Set(landmassIds).size === landmassIds.length, "landmass ids must be unique");
     landmasses.forEach((landmass) => {
@@ -145,6 +168,29 @@
         landmass && realmIds.includes(landmass.realm),
         name + ": realm must be one of " + realmIds.join(", "),
       );
+      if (landmass.bays !== undefined) {
+        expect(landmass.role === "continent" && Array.isArray(landmass.bays) &&
+          landmass.bays.every(id => landmasses.some(other =>
+            other.id === id && other.realm === landmass.realm && other.role === "island")),
+          name + ": each bay needs an island in the same projection");
+      }
+      if (landmass.role === "alternating-island") {
+        expect(Array.isArray(landmass.positions) && landmass.positions.length >= 2 &&
+          landmass.positions.every(site => Number.isFinite(site?.x) && Number.isFinite(site?.y)),
+          name + ": alternate sites require chart positions");
+      }
+      if (landmass.passage !== undefined && (!Array.isArray(landmass.passage) || landmass.passage.length)) {
+        expect(Array.isArray(landmass.passage) && landmass.passage.length >= 2 && landmass.passage.every(
+          point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)),
+          name + ": passage needs a line of chart points");
+      }
+      if (landmass.inlets !== undefined) {
+        const spec = landmass.inlets;
+        expect(landmass.role === "seam-continent" && isObject(spec) && Number.isInteger(spec.count) &&
+          spec.count > 0 && spec.count <= A9.W / 32 && ["north", "south"].includes(spec.edge) &&
+          ["narrow", "enclosed", "ridges"].every(key => typeof spec[key] === "boolean"),
+          name + ": invalid coastal inlets");
+      }
       if (landmass && landmass.behaviour !== undefined) {
         expect(BEHAVIOURS.includes(landmass.behaviour), name + ": unknown behaviour " + landmass.behaviour);
       }
@@ -163,6 +209,11 @@
           member && member.layout && LAYOUTS.includes(member.layout.type),
           name + ": every member needs a layout of " + LAYOUTS.join(", "),
         );
+        if (member && (member.behaviour || landmass.behaviour) === "orbit") {
+          const orbit = member.orbit;
+          expect(orbit && [orbit.cx, orbit.cy, orbit.rx, orbit.ry, orbit.angle].every(Number.isFinite)
+            && orbit.rx > 0 && orbit.ry > 0, name + ": an orbital member needs a closed route");
+        }
         if (member && member.behaviour !== undefined) {
           expect(BEHAVIOURS.includes(member.behaviour), name + ": unknown behaviour " + member.behaviour);
         }
@@ -229,6 +280,13 @@
       throw new Error("Invalid world definition: " + problems.slice(0, 3).join("; ") + ".");
     }
     const world = structuredClone(definition);
+    const topology = world.rules?.topology;
+    if (topology) {
+      world.realms.forEach((realm, index) => {
+        realm.name ||= [realm.spaceName, realm.layer].join(" · ");
+        if (!TONES.includes(realm.tone)) realm.tone = TONES[index % TONES.length];
+      });
+    }
     const between = world.between || null;
     const views = world.realms.map((realm) => ({
       id: realm.id,
@@ -237,7 +295,8 @@
       title: realm.title || realm.name.toUpperCase(),
       subtitle: realm.subtitle || "",
     }));
-    if (world.realms.length > 1) {
+    const hasOverlap = !topology && world.realms.length > 1;
+    if (hasOverlap) {
       const overlap = world.overlap || {};
       views.push({
         id: "overlap",
@@ -254,7 +313,7 @@
         subtitle: between.subtitle || "",
       });
     }
-    world.views = world.views || views;
+    world.views = topology ? views : world.views || views;
     world.editableViews = world.editableViews || world.realms.filter((r) => r.editable).map((r) => r.id);
     world.terrainPalette =
       world.terrainPalette ||
@@ -262,7 +321,7 @@
     const features = world.features || {};
     const seam = features.seamWrap;
     if (seam && seam.realms) {
-      seam.views = seam.realms.concat(world.realms.length > 1 ? ["overlap"] : []);
+      seam.views = seam.realms.concat(hasOverlap ? ["overlap"] : []);
     }
     if (features.journeys === true && between) {
       features.journeys = { views: [between.id] };
@@ -277,6 +336,10 @@
   realms.list = open;
   realms.ids = () => open().map((realm) => realm.id);
   realms.get = (id) => open().find((realm) => realm.id === id) || null;
+  realms.displayName = (id) => {
+    const realm = realms.get(id);
+    return realm?.space ? [realm.spaceName, realm.layer].join(" · ") : realm?.name || id;
+  };
   realms.has = (id) => open().some((realm) => realm.id === id);
   realms.tone = (id) => {
     const realm = realms.get(id);

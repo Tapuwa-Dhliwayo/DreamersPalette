@@ -1,0 +1,83 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "subject",
+    "subject_name",
+    "record",
+    "inlet_count",
+    "count_quote",
+    "north_coast",
+    "south_coast",
+    "narrow_mouth",
+    "enclosed_basin",
+    "coastal_ridges",
+    "elongated_inlets"
+  ],
+  "properties": {
+    "subject": {
+      "type": "integer"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "record": {
+      "type": "string"
+    },
+    "inlet_count": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "count_quote": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Exact inlet count, including a number in words. Exact continuous quote from record.text or null."
+    },
+    "north_coast": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Inlets on the northern shore. Exact continuous quote from record.text or null."
+    },
+    "south_coast": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Inlets on the southern shore. Exact continuous quote from record.text or null."
+    },
+    "narrow_mouth": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Narrow entrances to the sea. Exact continuous quote from record.text or null."
+    },
+    "enclosed_basin": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Shore encloses the water except at the entrance. Exact continuous quote from record.text or null."
+    },
+    "coastal_ridges": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Ridges or mountains lining the inlets or flanking their entrances. Exact continuous quote from record.text or null."
+    },
+    "elongated_inlets": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Elongated inlets or deep cuts inland. Exact continuous quote from record.text or null."
+    }
+  }
+}

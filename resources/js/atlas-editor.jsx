@@ -4,7 +4,7 @@ import { loadFoundation } from "./atlas/foundationDelivery.js";
 
 // PHP loses the difference between an empty list and an empty object when it round-trips
 // JSON, but the engine reads these sections as objects.
-const OBJECT_SECTIONS = ["gen", "params", "locks", "anchorsOverride", "layers", "edits"];
+const OBJECT_SECTIONS = ["gen", "params", "locks", "placements", "anchorsOverride", "layers", "edits"];
 const OBJECT_OF_OBJECTS = ["gen", "params", "anchorsOverride"];
 
 const asObject = (value) => (Array.isArray(value) && value.length === 0 ? {} : value);
@@ -107,11 +107,13 @@ function mountEditor() {
     backUrl: boot.backUrl,
     links: boot.links,
     focusEntryId: Number(new URLSearchParams(window.location.search).get("entry")),
-    needsFirstSave: boot.needsFirstSave,
-    save,
+    needsFirstSave: !boot.past && boot.needsFirstSave,
+    frozen: boot.past,
+    readOnlyLabel: boot.past ? "Historical study · read only" : "",
+    save: boot.past ? null : save,
   });
 }
 
 Promise.resolve()
-  .then(mountEditor)
+  .then(() => document.getElementById("atlas-boot") && mountEditor())
   .catch((error) => showProblem(error.message || "The map could not be opened."));

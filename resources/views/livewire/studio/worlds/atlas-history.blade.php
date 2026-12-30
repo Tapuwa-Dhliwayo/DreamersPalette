@@ -41,7 +41,33 @@
 
         @if($previews->has($realm))
         @php($preview = $previews[$realm])
-        <img class="atlas-history-preview" src="{{ route('studio.world.map.preview', ['world' => $world, 'map' => $map->id, 'preview' => $preview->id]) }}" width="{{ $preview->width }}" height="{{ $preview->height }}" alt="{{ $realms[$realm] ?? Str::headline($realm) }} of revision {{ $selected->revision }}">
+        @if($comparisons->isNotEmpty())
+        <label class="compile-source-note">Compare revision {{ $selected->revision }} with
+            <select wire:model.live.number="compareRevision" class="rounded border px-2 py-1">
+                <option value="">No comparison</option>
+                @foreach($comparisons as $number => $other)
+                <option value="{{ $number }}">Revision {{ $number }}</option>
+                @endforeach
+            </select>
+        </label>
+        @endif
+        <div x-data="{ split: 50 }" wire:key="comparison-{{ $selected->id }}-{{ $preview->id }}-{{ $comparison?->id }}">
+            <div class="relative max-w-3xl">
+            <img class="atlas-history-preview" src="{{ route('studio.world.map.preview', ['world' => $world, 'map' => $map->id, 'preview' => $preview->id]) }}" width="{{ $preview->width }}" height="{{ $preview->height }}" alt="{{ $realms[$realm] ?? Str::headline($realm) }} of revision {{ $selected->revision }}">
+                @if($comparison)
+                <img class="atlas-history-preview absolute inset-0" :style="'clip-path: inset(0 ' + (100 - split) + '% 0 0)'" src="{{ route('studio.world.map.preview', ['world' => $world, 'map' => $map->id, 'preview' => $comparison->id]) }}" alt="Revision {{ $compareRevision }}">
+                <span class="absolute inset-y-0 border-l-2 border-white shadow" :style="'left:' + split + '%'"></span>
+                @endif
+            </div>
+            @if($comparison)
+            <label class="flex items-center gap-3 text-sm">
+                <span>Revision {{ $compareRevision }}</span>
+                <input class="grow" type="range" min="0" max="100" x-model="split" aria-label="Compare map revisions">
+                <span>Revision {{ $selected->revision }}</span>
+            </label>
+            @if($comparison->approximate)<p class="compile-source-note">The comparison uses a redrawn preview.</p>@endif
+            @endif
+        </div>
         @if($preview->approximate)<p class="compile-source-note">Redrawn by the current map engine from this revision's saved settings.</p>@endif
         @if($selected->snapshot['image_path'] ?? null)
         <a class="compile-source-note underline" href="{{ route('studio.world.map.image', ['world' => $world, 'map' => $map->id, 'version' => $selected->id]) }}" target="_blank" rel="noopener">The image saved with this revision</a>

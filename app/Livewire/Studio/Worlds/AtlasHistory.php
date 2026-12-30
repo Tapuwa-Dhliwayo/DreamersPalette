@@ -26,6 +26,8 @@ class AtlasHistory extends Component
 
     public ?int $revision = null;
 
+    public ?int $compareRevision = null;
+
     public string $realm = 'surface';
 
     public bool $showAll = false;
@@ -132,7 +134,12 @@ class AtlasHistory extends Component
             $this->realm = $previews->keys()->first();
         }
 
+        $comparisons = $versions->reject(fn ($version) => $version === $selected)
+            ->mapWithKeys(fn ($version) => [$version->revision => $version->previews->firstWhere('realm', $this->realm)])->filter();
+
         return view('livewire.studio.worlds.atlas-history', [
+            'comparisons' => $comparisons,
+            'comparison' => $comparisons->get($this->compareRevision),
             'map' => $map,
             'versions' => $this->showAll ? $versions : $versions->take(self::LISTED),
             'total' => $versions->count(),

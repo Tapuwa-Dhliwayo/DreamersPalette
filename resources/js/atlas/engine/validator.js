@@ -81,6 +81,10 @@
     if (settlement) {
       return { x: settlement.x, y: settlement.y };
     }
+    if (world.placements?.[id]) return world.placements[id];
+    // An offset caption is not the location of a charted place.
+    const projected = A9.rules.entities[id]?.position;
+    if (projected) return projected;
     for (const def of A9.anchors.landmasses) {
       const label = (def.labels || []).find((entry) => entry.entity === id && entry.at && typeof entry.at.x === "number");
       if (label) {
@@ -118,6 +122,37 @@
       }
     }
     return { bio, cells };
+  }
+
+  // Compare generated island silhouettes with the mainland raster. A midpoint
+  // can be perfect while a distant member of the group touches a headland.
+  function islandChannel(world, islands, mainland) {
+    const { grid, index } = gridOf(world, mainland);
+    const { px, w, x0, y0, F, id } = grid;
+    const coast = [];
+    for (let k = 0; k < F.length; k++) {
+      if (id[k] !== index || F[k] <= 0) continue;
+      if (F[k-1] > 0 && F[k+1] > 0 && F[k-w] > 0 && F[k+w] > 0) continue;
+      coast.push([x0 + (k % w + 0.5) * px, y0 + (Math.floor(k / w) + 0.5) * px]);
+    }
+    let best = Infinity;
+    for (const { L, home } of islands) {
+      const [left, top, right, bottom] = L.bbox;
+      for (let y = top; y <= bottom; y += px) {
+        for (let x = left; x <= right; x += px) {
+          if (L.F(x, y, 5) <= 0) continue;
+          const u = x + home.x, v = y + home.y;
+          const k = Math.floor((v-y0)/px)*w + Math.floor((u-x0)/px);
+          if (F[k] > 0 && id[k] === index) return 0;
+          if (L.F(x-px,y,5)>0 && L.F(x+px,y,5)>0 && L.F(x,y-px,5)>0 && L.F(x,y+px,5)>0) continue;
+          for (const point of coast) {
+            const d = (u-point[0])**2 + (v-point[1])**2;
+            if (d < best) best = d;
+          }
+        }
+      }
+    }
+    return Number.isFinite(best) ? Math.max(0, Math.floor(Math.sqrt(best) - px)) : 0;
   }
 
   function islandClearance() {
@@ -269,6 +304,18 @@
 
   // Each check type reads the world and returns {ok, detail}.
   const CHECKS = {
+    citySite(check, world) {
+      const district = world.districts.find(d => d.entry === check.entry);
+      const site = district?.centre || world.landmarks.find(place => place.entry === check.entry);
+      if (!site) return { ok: false, detail: "No available ward." };
+      const dx = site.x - world.centre.x, dy = site.y - world.centre.y;
+      const side = check.side || "";
+      const ok = side === "centre" ? Math.hypot(dx, dy) < world.radius * 0.35
+        : (!side.includes("north") || dy < 0) && (!side.includes("south") || dy > 0)
+          && (!side.includes("west") || dx < 0) && (!side.includes("east") || dx > 0);
+      const placement = district ? district.patches.length + " wards" : "Landmark";
+      return { ok, detail: placement + (side ? " · expected " + side : " · proposed position") };
+    },
     oceanDominates(check, world) {
       const water = {};
       A9.realms.ids().forEach((realm) => {
@@ -287,6 +334,158 @@
           .map((realm) => realm.label + " " + percent(water[realm.id]) + " water")
           .join(" · "),
       };
+    },
+    shelteredIsland(check, world) {
+      const { grid, index: coast, landmasses } = gridOf(world, check.landmass);
+      const isle = landmasses.findIndex(m => m.id === check.island);
+      if (isle < 0 || coast < 0) return { ok: false, detail: "Missing island or mainland." };
+      const { w, h, px, x0, y0, F, id } = grid;
+      const { x, y, r } = landmasses[isle].anchor;
+      const host = landmasses[coast].anchor;
+      const angle = Math.atan2(y-host.y, x-host.x);
+      const cell = (bearing, distance) =>
+        Math.floor((y-y0 + Math.sin(bearing)*distance)/px)*w +
+        Math.floor((x-x0 + Math.cos(bearing)*distance)/px);
+      const centre = cell(0,0);
+      if (F[centre] <= 0 || id[centre] !== isle) return { ok: false, detail: "Island centre is missing." };
+      // Test every edge of the island, including diagonal land bridges.
+      const margin = Math.ceil(3*r/px);
+      const row = Math.floor(centre/w), col = centre%w;
+      for (let j = Math.max(1,row-margin); j <= Math.min(h-2,row+margin); j++) {
+        for (let i = Math.max(1,col-margin); i <= Math.min(w-2,col+margin); i++) {
+          const k = j*w+i;
+          if (F[k] <= 0 || id[k] !== isle) continue;
+          for (const n of [k-w-1,k-w,k-w+1,k-1,k+1,k+w-1,k+w,k+w+1]) {
+            if (F[n] > 0 && id[n] !== isle) return { ok: false, detail: "The island touches another shore." };
+          }
+        }
+      }
+      // Look for banks on both flanks and inland. Start a four-connected
+      // water search off the island's outer shore to reject enclosed lakes.
+      const banks = [-1,1,2].filter(side => {
+        for (let d = px; d <= 5*r; d += px) {
+          const k = cell(angle + side*Math.PI/2, d);
+          if (F[k] > 0 && id[k] === coast) return true;
+        }
+        return false;
+      });
+      const start = cell(angle, 1.83*r);
+      if (F[start] > 0 || banks.length !== 3) {
+        return { ok: false, detail: banks.length + " of 3 mainland banks, check the passage." };
+      }
+      const seen = new Uint8Array(F.length);
+      const queue = [start];
+      seen[start] = 1;
+      const open = 1.5 * Math.max(host.rx,host.ry);
+      for (let i = 0; i < queue.length; i++) {
+        const k = queue[i], u = k%w, v = Math.floor(k/w);
+        if (Math.hypot(x0+(u+0.5)*px-host.x, y0+(v+0.5)*px-host.y) > open) {
+          return { ok: true, detail: "Separate island, mainland on three sides, continuous passage to open water." };
+        }
+        for (const n of [k-w,k+w,k-1,k+1]) {
+          if (n < 0 || n >= F.length || Math.abs(n%w-u) > 1 || seen[n] || F[n] > 0) continue;
+          seen[n] = 1;
+          queue.push(n);
+        }
+      }
+      return { ok: false, detail: "No continuous passage from the island to open water." };
+    },
+    inletChannels(check, world) {
+      const { grid } = gridOf(world, check.landmass);
+      const { anchor, inlets } = A9.anchors.landmass(check.landmass);
+      const { w, h, px, x0, F } = grid;
+      const start = Math.floor((anchor.x-anchor.halfSpanX-x0)/px);
+      const end = Math.ceil((anchor.x+anchor.halfSpanX-x0)/px);
+      // Each throat must stay open and separate from the next one from
+      // the basin out to the coastal approach.
+      let open = 0;
+      const necks = [];
+      for (let n = 0; n < inlets.count; n++) {
+        const left = Math.round(start + (end-start)*n/inlets.count);
+        const right = Math.round(start + (end-start)*(n+1)/inlets.count);
+        let previous = null;
+        let basin = 0;
+        let throat = Infinity;
+        let clear = true;
+        for (let j = Math.floor(anchor.depth*0.39/px); j <= anchor.depth*1.22/px; j++) {
+          const row = (inlets.edge === "north" ? j : h-1-j) * w;
+          let lo = left, hi = right-1;
+          while (lo <= hi && F[row+lo] > 0) lo++;
+          while (hi >= lo && F[row+hi] > 0) hi--;
+          if (hi <= lo || (previous && (previous[1] < lo || previous[0] > hi)) ||
+              (j*px < anchor.depth*0.68 && (lo === left || hi === right-1))) {
+            clear = false;
+            break;
+          }
+          const depth = j * px / anchor.depth;
+          if (depth <= 0.56) basin = Math.max(basin, hi - lo + 1);
+          if (depth >= 0.62 && depth <= 0.9) throat = Math.min(throat, hi - lo + 1);
+          previous = [lo, hi];
+        }
+        if (clear) {
+          open++;
+          if (inlets.narrow && inlets.enclosed) necks.push(throat / basin);
+        }
+      }
+      const widths = necks.length ? " · entrance widths relative to basins " + necks.map(percent).join(", ") : "";
+      return {
+        ok: open === inlets.count && necks.every(ratio => ratio < 0.75),
+        detail: open + " of " + inlets.count + " open channels" + widths,
+      };
+    },
+    corridorStop(check, world) {
+      const route = world.passages?.find(path => path.air && path.id === check.subject);
+      if (!route?.line) return { ok: false, detail: "No connected sky corridor could be drawn." };
+      const [dx, dy] = check.signs;
+      const ok = route.visits.some(({ host, centre, span }, index) => {
+        if (host !== check.of) return false;
+        const [x, y] = route.line[index];
+        const u = x - centre.x, v = y - centre.y;
+        return x >= 0 && x <= A9.W && y >= 0 && y <= A9.H && Math.hypot(u, v) <= span
+          && (dx ? u * dx > 0 : Math.abs(u) < span / 4) && (dy ? v * dy > 0 : Math.abs(v) < span / 4);
+      });
+      return { ok, detail: ok ? "The proposed sky route visits this sector." : "The route misses this sector." };
+    },
+    projection(check, world) {
+      const point = (id) => {
+        const entity = A9.rules.entities[id];
+        if (!entity || entity.realm !== check.realm) return null;
+        const stat = world[check.realm].stats.byId[id];
+        if (stat?.area) return { x: stat.cx, y: stat.cy };
+        const group = world.islands.filter(island => island.group === id);
+        if (group.length) {
+          return {
+            x: group.reduce((sum, island) => sum + island.home.x, 0) / group.length,
+            y: group.reduce((sum, island) => sum + island.home.y, 0) / group.length,
+          };
+        }
+        if (A9.anchors.landmass(id)) return null;
+        return placePoint(world, id) || entity.position;
+      };
+      const subject = point(check.subject);
+      if (!subject) return { ok: false, detail: "No generated position in this view." };
+      if (check.count !== undefined) {
+        const count = world.islands.filter(island => island.group === check.subject).length;
+        return { ok: count === check.count, detail: count + " of " + check.count + " members placed" };
+      }
+      const a = check.of ? point(check.of) : { x: A9.W / 2, y: A9.H / 2 };
+      const b = check.second && point(check.second);
+      if (!a || (check.second && !b)) return { ok: false, detail: "A reference is missing from this view." };
+      if (b) {
+        const span = Math.hypot(a.x - b.x, a.y - b.y);
+        const offset = Math.hypot(subject.x - (a.x + b.x) / 2, subject.y - (a.y + b.y) / 2);
+        const centred = span > 0 && offset <= span * 0.2;
+        const detail = Math.round(offset) + " map units from the midpoint";
+        if (!check.channel) return { ok: centred, detail };
+        const islands = world.islands.filter(island => island.group === check.subject);
+        const gaps = [check.of, check.second].map(id => islandChannel(world, islands, id));
+        return { ok: centred && Math.min(...gaps) > 0, detail: detail + " · water gaps of " + gaps.join(" and ") + " map units" };
+      }
+      const dx = subject.x - a.x, dy = subject.y - a.y;
+      const [x, y] = check.signs;
+      const ok = x || y ? (!x || dx * x > 0) && (!y || dy * y > 0)
+        : Math.hypot(dx, dy) < 0.12 * A9.H;
+      return { ok, detail: "Offset in this view (" + Math.round(dx) + ", " + Math.round(dy) + ")" };
     },
     present(check, world) {
       const missing = A9.anchors.landmasses
@@ -842,6 +1041,60 @@
     },
   };
 
+  // Sample actual island contours, including every possible site of a
+  // displaced feature. This checks the charted snapshot, not a simulation.
+  const sampledIslands = new WeakMap();
+  function islandChecks(world) {
+    if (sampledIslands.has(world)) return sampledIslands.get(world);
+    const checks = [];
+    const byRealm = new Map();
+    for (const island of world.islands) {
+      if (!byRealm.has(island.realm)) byRealm.set(island.realm, []);
+      byRealm.get(island.realm).push(island);
+    }
+    for (const def of A9.anchors.landmasses) {
+      if (!def.positions && !def.morphology) continue;
+      const grid = world[def.realm].grid;
+      const neighbours = byRealm.get(def.realm) || [];
+      const members = neighbours.filter(o => o.group === def.id);
+      const collisions = new Set();
+      let sites = 0;
+      for (const island of members) {
+        for (const point of island.positions || [island.home]) {
+          sites++;
+          const [left, top, right, bottom] = island.L.bbox;
+          const nearby = neighbours.filter(other => {
+            if (other === island) return false;
+            const [x, y, u, v] = other.L.bbox;
+            return other.home.x + u >= point.x + left && other.home.x + x <= point.x + right
+              && other.home.y + v >= point.y + top && other.home.y + y <= point.y + bottom;
+          });
+          for (let y = top; y <= bottom; y += grid.px) {
+            for (let x = left; x <= right; x += grid.px) {
+              if (island.L.F(x, y, 5) <= 0) continue;
+              const u = point.x + x, v = point.y + y;
+              if (u < 0 || u >= A9.W || v < 0 || v >= A9.H) collisions.add("chart edge");
+              else if (grid.F[Math.floor(v / grid.px) * grid.w + Math.floor(u / grid.px)] > 0) collisions.add("mainland");
+              for (const other of nearby) {
+                const dx = u - other.home.x, dy = v - other.home.y;
+                const box = other.L.bbox;
+                if (dx < box[0] || dx > box[2] || dy < box[1] || dy > box[3]) continue;
+                if (other.L.F(dx, dy, 5) > 0) collisions.add(other.group === def.id ? "another member" : A9.rules.entities[other.group]?.name || "another island");
+              }
+            }
+          }
+        }
+      }
+      checks.push({
+        id: "separation-" + def.id, label: A9.rules.entities[def.id].name + " · distinct outlines",
+        ok: sites > 0 && !collisions.size, rule: "Charted island positions",
+        detail: collisions.size ? "Touches " + [...collisions].join(", ") : sites + " positions checked against the generated outlines.",
+      });
+    }
+    sampledIslands.set(world, checks);
+    return checks;
+  }
+
   validator.run = function (world, state) {
     const checks = (A9.rules.canonChecks || []).map((check) => {
       const handler = CHECKS[check.type];
@@ -857,9 +1110,66 @@
         rule: check.rule,
       };
     });
+    if (A9.rules.topology) checks.push(...islandChecks(world), ...distanceChecks(world));
+    for (const { id, label, line, land, air } of world.passages || []) {
+      if (air) continue;
+      const detail = land
+        ? (line ? "Connected across the generated land." : "No connected land path found between the endpoints.")
+        : (line ? "Clear of land in the charted snapshot." : "No clear path found through the generated shores and islands.");
+      checks.push({
+        id: "passage-" + id, label: label + (land ? " · proposed road" : " · sea passage"), ok: !!line, detail,
+        rule: "Proposed route geometry",
+      });
+    }
     if (A9.rules.geography) checks.push(...geometryChecks(world));
     return checks;
   };
+
+  // Use the final sites after coast snapping, terrain edits and manual placement.
+  // The 5% tolerance matches the physical scale review at layout time.
+  function distanceChecks(world) {
+    const checks = [];
+    for (const { realm, start, end, fact, index, rate } of A9.geography.measurements(world.features.settlements)) {
+      const distance = Math.hypot(start.x - end.x, start.y - end.y) * rate;
+      for (const site of [start, end]) {
+        if (site.snap !== "land" || !Array.isArray(site.at)) continue;
+        const id = "siting-" + site.entity;
+        if (checks.some(check => check.id === id)) continue;
+        const valid = A9.gen.drySiteFilter(world[realm.id], site, realm);
+        const ok = valid(site.x, site.y);
+        checks.push({
+          id, label: A9.rules.entities[site.entity].name + " · measured site", ok,
+          detail: ok ? "On dry land within its mapped host." : "Outside the required land or regional boundary.",
+          rule: "Settlement placement",
+        });
+      }
+      checks.push({
+        id: "distance-" + realm.id + "-" + index,
+        label: A9.rules.entities[start.entity].name + " – " + A9.rules.entities[end.entity].name + " · direct distance",
+        ok: Math.abs(distance - fact.number) <= 0.05 * fact.number,
+        detail: Number(distance.toPrecision(4)) + " km on the map · stated " + fact.number + " km · tolerance 5%",
+        rule: fact.record || "Measured distance",
+      });
+    }
+    return checks;
+  }
+
+  function territoryChecks(chart, add, name) {
+    const regions = chart.territory.footprints;
+    const claimed = new Map();
+    for (const region of regions) {
+      for (const cell of region.cells) claimed.set(cell, (claimed.get(cell) || 0) + 1);
+    }
+    for (const region of regions) {
+      const share = 100 * region.cells.length / Math.max(1, region.total);
+      const fits = share >= (region.min ?? 0) && share <= (region.max ?? 100);
+      const exclusive = region.cells.every(i => claimed.get(i) === 1 && chart.grid.F[i] > 0 && chart.landmasses[chart.grid.id[i]]?.id === region.host);
+      const target = region.min != null || region.max != null
+        ? " · preferred " + (region.min ?? 0) + "–" + (region.max ?? 100) + "%" : " · proposed extent";
+      add("extent-" + region.id, name(region.id) + (region.suggested ? " · proposed territory" : " territory"), exclusive && fits && region.cells.length > 0,
+        share.toFixed(2) + "% of " + (region.division ? "estimated " + name(region.division) : name(region.host)) + " net land" + target + (exclusive ? "" : " · overlapping claims"));
+    }
+  }
 
   function geometryChecks(world) {
     const checks = [];
@@ -890,19 +1200,8 @@
       add("frame-surface", "Surface land fits inside the map", contacts === 0,
         contacts + " land cells touch the edge of the map");
     }
-    const regions = surface?.territory?.footprints || [];
-    const claimed = new Map();
-    for (const region of regions) {
-      for (const cell of region.cells) claimed.set(cell, (claimed.get(cell) || 0) + 1);
-    }
-    for (const region of regions) {
-      const share = 100 * region.cells.length / Math.max(1, region.total);
-      const fits = share >= (region.min ?? 0) && share <= (region.max ?? 100);
-      const exclusive = region.cells.every(i => claimed.get(i) === 1 && surface.grid.F[i] > 0 && surface.landmasses[surface.grid.id[i]]?.id === region.host);
-      const target = region.min != null || region.max != null
-        ? " · preferred " + (region.min ?? 0) + "–" + (region.max ?? 100) + "%" : " · proposed extent";
-      add("extent-" + region.id, name(region.id) + " territory", exclusive && fits && region.cells.length > 0,
-        share.toFixed(2) + "% of " + name(region.host) + " net land" + target + (exclusive ? "" : " · overlapping claims"));
+    for (const realm of A9.realms.ids()) {
+      if (world[realm]?.territory) territoryChecks(world[realm], add, name);
     }
     for (const network of geography.networks) {
       const { realm, id } = network;

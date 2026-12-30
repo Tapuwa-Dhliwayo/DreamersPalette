@@ -70,6 +70,9 @@ function realmEntries(realm) {
   const defs = anchors.inRealm(realm);
   const routes = new Set((anchors.routes || []).filter((r) => r.realm === realm).map((r) => r.kind));
   const entries = [];
+  if (A9.realms.get(realm)?.labels?.length) {
+    entries.push(["glyph", "site", "Mapped location (proposed position)"]);
+  }
   const entityName = (id) => (A9.rules.entities[id] || { name: id }).name;
   defs
     .filter((def) => def.role === "aerial")

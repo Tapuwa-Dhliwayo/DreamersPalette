@@ -49,6 +49,9 @@ class AtlasJobs
      */
     public function proposeAdditions(WorldMap $map, Collection $readings, int $authorId, ?array $selected = null): AtlasProposal
     {
+        if ($map->hasProjections()) {
+            throw ValidationException::withMessages(['conflict' => 'Adding individual features to frozen spaces is unsupported. Draw a separate layout to compare the new geography.']);
+        }
         $readingSet = AtlasReadingSet::capture($map->world, $readings);
         $proposal = DB::transaction(function () use ($map, $readingSet, $authorId, $selected): AtlasProposal {
             AtlasProposal::where('world_map_id', $map->id)->whereIn('status', $this->openStatuses())
@@ -121,7 +124,13 @@ class AtlasJobs
     /** Queues previews for a revision of a generated world map, unless it has them or is already queued. */
     public function previewVersion(MapVersion $version, int $authorId): ?AtlasJob
     {
-        if (($version->snapshot['atlas_definition']['kind'] ?? null) !== 'multi-realm' || $version->previews()->exists()) {
+        $definition = $version->snapshot['atlas_definition'] ?? [];
+        if (($definition['kind'] ?? null) !== 'multi-realm') {
+            return null;
+        }
+        // A worker can fail after drawing just the first layer. Retry the missing projections.
+        $expected = array_column($definition['realms'] ?? [], 'id');
+        if ($expected && ! array_diff($expected, $version->previews()->pluck('realm')->all())) {
             return null;
         }
         $pending = AtlasJob::where('world_map_id', $version->world_map_id)->where('kind', AtlasJobKind::Preview)
@@ -320,7 +329,7 @@ class AtlasJobs
         $this->progress($job, $token, 'build', 20);
         $manifest = $this->geometry->build($version->snapshot['atlas_definition'], $version->snapshot['atlas_state'] ?? null);
         $this->progress($job, $token, 'draw', 60);
-        $image = $this->geometry->preview($manifest, 'surface', ...self::REVIEW);
+        $image = $this->geometry->preview($manifest, array_key_first($this->manifest($manifest)['realms']), ...self::REVIEW);
         try {
             $map->establishVersion($version, $manifest, $this->manifest($manifest), $image, $job->input['expected_revision'], $job->created_by);
         } catch (ValidationException) {
@@ -342,7 +351,7 @@ class AtlasJobs
         $this->progress($job, $token, 'read', 10);
         $compiled = $this->compiler->compile($layout->map->world, $layout->seed, $layout->readingSet->records());
         if ($compiled['definition'] === null) {
-            $layout->forceFill(['status' => AtlasLayoutStatus::Failed, 'problem' => 'The records describe no continent or island to draw.'])->save();
+            $layout->forceFill(['status' => AtlasLayoutStatus::Failed, 'problem' => 'No spatial memberships could be resolved from these records.'])->save();
 
             return ['definition' => null];
         }

@@ -100,11 +100,17 @@
     "chalk",
     "obsidian",
     "tower",
+    "barrier",
+    "rock",
+    "lagoon",
+    "reef-ring",
+    "terrace",
+    "hook",
   ];
 
   // kind: an archetype; R: the island's random stream; climate: optional rules replacing
   // the archetype's own
-  function makeIsland(kind, id, R, nseed, size, climate) {
+  function makeIsland(kind, id, R, nseed, size, climate, heading = 0) {
     const segs = new SegList();
     let L;
     switch (kind) {
@@ -344,6 +350,93 @@
         });
         break;
       }
+      case "hook": {
+        // One horseshoe-shaped ridge, open toward the recorded inlet.
+        const angle = heading + Math.PI;
+        for (let i = 0; i < 12; i++) {
+          const theta = angle + (i - 6) * Math.PI / 9;
+          const next = theta + Math.PI / 9;
+          segs.cap(size * 0.66 * Math.cos(theta), size * 0.57 * Math.sin(theta), size * 0.31,
+            size * 0.66 * Math.cos(next), size * 0.57 * Math.sin(next), size * 0.29);
+        }
+        L = islandLM(id, kind, nseed, {
+          segs: segs.f32(), coastAmp: size * 0.1, warpAmp: size * 0.17,
+          coastFreq: 2.7 / size, warpFreq: 1.8 / size, baseElev: 0.35,
+          hillAmp: 0.26, inland: size * 0.36, cliffBias: 0.9,
+        });
+        break;
+      }
+      case "barrier":
+      case "rock":
+      case "lagoon":
+      case "reef-ring":
+      case "terrace": {
+        // Local coordinates follow the channel or the tangent to a rim.
+        const point = (u, v, w) => [
+          size * (u * Math.cos(heading) - v * Math.sin(heading)),
+          size * (u * Math.sin(heading) + v * Math.cos(heading)),
+          size * w,
+        ];
+        const rocky = kind === "rock";
+        const lagoon = kind === "lagoon";
+        const ring = kind === "reef-ring";
+        const broad = kind === "terrace";
+        const steps = broad ? 12 : 8;
+        const spine = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const u = (2 * t - 1) * (broad ? 0.42 : 0.83);
+          const bend = ring ? 0.36 * u * u : 0.1 * Math.sin(t * 6.28);
+          const width = broad ? 0.52 : lagoon ? 0.28 : 0.19;
+          const reach = width * (0.54 + 0.52 * Math.sin(Math.PI * t));
+          spine.push(point(u, bend + R.range(-0.045, 0.045), reach * R.range(0.8, 1.16)));
+        }
+        segs.chain(spine);
+        if (rocky || broad || ring) {
+          for (let i = 1; i < steps; i += 2) {
+            const [x, y, radius] = spine[i];
+            const angle = heading + (i % 4 === 1 ? -1 : 1) * R.range(0.7, 1.7);
+            const arm = radius * R.range(0.85, 1.42);
+            segs.cap(x, y, radius * 0.63, x + arm * Math.cos(angle), y + arm * Math.sin(angle), radius * 0.24);
+          }
+        }
+        const cuts = lagoon ? [...point(0.08, 0.02, 0.115), 1] : [];
+        L = islandLM(id, kind, nseed, {
+          segs: segs.f32(), cuts: new Float32Array(cuts),
+          coastAmp: size * (rocky ? 0.12 : 0.07),
+          warpAmp: size * 0.13, coastFreq: 3 / size, warpFreq: 1.6 / size,
+          baseElev: rocky ? 0.48 : broad ? 0.3 : 0.045,
+          hillAmp: rocky ? 0.26 : 0.08, inland: size * 0.32,
+          cliffBias: rocky ? 0.96 : broad ? 0.65 : 0.08,
+        });
+        // The continental skeleton uses a fixed 26-unit smooth union, too
+        // wide for an island only a few units across. Blend at local scale.
+        const segments = L.segs;
+        L.fieldFn = (x, y, oct) => {
+          const wx = x + size * 0.09 * L.nW.fbm(x * 2 / size, y * 2 / size, 3);
+          const wy = y + size * 0.12 * L.nW.fbm(x * 2 / size + 9, y * 2 / size, 3);
+          let field = -Infinity;
+          for (let k = 0; k < segments.length; k += 6) {
+            const ax = segments[k], ay = segments[k + 1];
+            const vx = segments[k + 2] - ax, vy = segments[k + 3] - ay;
+            const t = A9.clamp(((wx - ax) * vx + (wy - ay) * vy) / (vx * vx + vy * vy || 1), 0, 1);
+            const width = segments[k + 4] * (1 - t) + segments[k + 5] * t;
+            field = Math.max(field, width - Math.hypot(wx - ax - t * vx, wy - ay - t * vy));
+          }
+          const edge = size * (rocky ? 0.16 : 0.09) * L.nC.fbm(x * 4 / size, y * 4 / size, Math.min(oct, 5));
+          return lagoon ? Math.min(field + edge, Math.hypot(x - cuts[0], y - cuts[1]) - cuts[2]) : field + edge;
+        };
+        if (lagoon) {
+          const [cx, cy, r] = cuts;
+          L.lagoonFn = (x, y) => Math.hypot(x - cx, y - cy) < r;
+        }
+        if (ring) {
+          // The outside of the reef is steeper. The open face slopes into sand.
+          L.elevFn = (x, y, F) => 0.06 + 0.55 * smooth(-size * 0.04, size * 0.1,
+            x * Math.sin(heading) - y * Math.cos(heading)) * smooth(0, 1.5, F);
+        }
+        break;
+      }
       case "tower": {
         segs.disk(0, 0, size);
         segs.cap(0, 0, size * 0.6, size * 1.1, size * 0.5, size * 0.25);
@@ -364,7 +457,8 @@
         throw new Error("Unknown island archetype: " + kind);
     }
     L.size = size;
-    const archetype = { "high-main": "high", "sky-lagoon": "atoll" }[kind] || kind;
+    const archetype = { "high-main": "high", "sky-lagoon": "atoll", rock: "spire", hook: "chalk", barrier: "shoal",
+      lagoon: "atoll", terrace: "chalk", "reef-ring": "shoal" }[kind] || kind;
     generator.climate.compile(L, climate || archetypeClimate[archetype](size, L));
     return L;
   }
@@ -486,6 +580,7 @@
     return [
       {
         archetype: def.archetype,
+        heading: def.heading,
         count: 1,
         size: def.size,
         layout: { type: "point", at: [home.x === undefined ? home[0] : home.x, home.y === undefined ? home[1] : home.y] },
@@ -519,8 +614,9 @@
           def.id + "-" + index,
           shape,
           nseed,
-          size * (0.85 + 0.3 * A9.rng(nseed, "sz")()),
+          member.fitted ? size : size * (0.85 + 0.3 * A9.rng(nseed, "sz")()),
           member.climate,
+          member.heading,
         );
         L.realm = def.realm;
         const behaviour = member.behaviour || groupBehaviour;
@@ -543,6 +639,9 @@
         };
         if (def.positions) {
           record.positions = def.positions;
+        }
+        if (member.orbit) {
+          record.orbit = member.orbit;
         }
         out.push(record);
       });

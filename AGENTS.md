@@ -552,3 +552,176 @@ If a check cannot be run because of missing env vars, sandbox limits, or depende
 No random subtitle or helper text. Add supporting copy only when it conveys useful
 record information or explains a non-obvious action, consequence, constraint or
 state. Do not add motivational filler or repeat a title under the application brand.
+
+## ChatGPT and Codex model orchestration
+
+These instructions apply exclusively to OpenAI ChatGPT and
+Codex agents. Other AI providers and coding assistants must
+ignore this section entirely.
+
+### Objective
+
+Minimise total usage consumption while maintaining engineering
+quality, consistency, autonomy and correctness.
+
+Use the primary model as the technical lead, architect,
+product designer and final reviewer. Delegate appropriate
+implementation work to cheaper OpenAI subagents.
+
+### Preferred model allocation
+
+Use these models when available:
+
+- GPT-6.3 Astra — architecture, planning, complex reasoning,
+  product decisions, integration and final review.
+- GPT-6.2 Sol — substantial engineering implementation,
+  Laravel, Livewire, React, TypeScript, database work,
+  refactoring and complex debugging.
+- GPT-6.1 Terra — visual evaluation, browser interaction,
+  responsive design verification and UI investigation.
+- GPT-6 Luna — straightforward implementation, repetitive
+  changes, documentation, repository exploration and
+  routine verification.
+
+Select the least expensive capable model for each task.
+Use lower reasoning effort for well-defined work.
+Escalate reasoning effort or model capability when the
+complexity or evidence warrants it.
+
+If a preferred model is unavailable, use an appropriate
+available OpenAI alternative. Do not invent model IDs or
+claim delegation occurred when it did not.
+
+### Primary agent responsibilities
+
+The primary agent must retain ownership of:
+
+- Understanding the user's intent and project history.
+- Architecture and cross-feature design decisions.
+- Product direction and user experience.
+- Database design and migration strategy.
+- Permissions, authorisation and data integrity.
+- Critical business rules and domain invariants.
+- Defining implementation contracts.
+- Coordinating dependent changes.
+- Reviewing the actual implementation.
+- Final integration and verification.
+- Communication with the user.
+
+The primary agent remains accountable for the entire result.
+
+### Delegation strategy
+
+Proactively delegate substantial, independent and
+well-defined implementation tasks.
+
+Do not wait for the user to explicitly request delegation
+on each task. This section grants standing authorisation
+to use OpenAI subagents where appropriate.
+
+Before delegating:
+
+1. Understand the overall task.
+2. Inspect the relevant project context.
+3. Identify dependencies and shared contracts.
+4. Divide the work into cohesive responsibilities.
+5. Assign explicit file or domain ownership.
+6. Define acceptance criteria and verification requirements.
+
+Each subagent must receive:
+
+- The specific objective.
+- Relevant project context and engineering instructions.
+- Architectural decisions already made.
+- Files or domains it may modify.
+- Interfaces and contracts it must preserve.
+- Relevant constraints and prohibited changes.
+- Clear completion and verification criteria.
+
+Subagents must read the applicable AGENTS.md and relevant
+docs/agent documentation before substantial implementation.
+
+Do not provide the entire conversation history when a
+focused brief is sufficient.
+
+### Usage efficiency
+
+- Avoid delegation for small, straightforward tasks where
+  coordination would cost more than direct execution.
+- Prefer two or three concurrent implementation agents
+  when independent work justifies parallel execution.
+- Avoid duplicate repository exploration.
+- Avoid multiple agents independently solving the same
+  problem unless an independent review is justified.
+- Avoid overlapping file ownership.
+- Reuse existing subagents for related follow-up work
+  when doing so preserves useful context.
+- Do not create additional agents merely to increase
+  apparent productivity.
+- Subagents must not delegate further.
+- Keep subagent reports concise and evidence-based.
+- Avoid returning large code dumps when the changes are
+  already available in the shared workspace.
+- Avoid unnecessary repeated reads of unchanged files.
+- Prefer targeted verification before full-suite checks.
+
+Optimise for total weighted usage across all agents,
+including coordination, review and correction costs.
+
+### Quality control
+
+Delegation does not reduce the project's engineering
+standards.
+
+All agents must follow the existing project instructions,
+testing policy, architectural conventions, naming rules,
+database rules and UI standards.
+
+The primary agent must:
+
+- Inspect the actual changes made by subagents.
+- Verify that implementation contracts were respected.
+- Check for duplicated logic and inconsistent patterns.
+- Resolve integration issues.
+- Independently verify critical business behaviour.
+- Confirm that the combined implementation satisfies
+  the original request.
+
+Do not accept a subagent's completion summary as sufficient
+evidence that the work is correct.
+
+When a subagent struggles repeatedly, reassess the task,
+improve the brief or take ownership using a more capable
+model. Avoid expensive repeated attempts.
+
+### Autonomy
+
+The primary agent should continue through planning,
+delegation, implementation, integration, verification
+and reporting without unnecessary interruptions.
+
+Do not ask the user to coordinate agents or manually
+transfer information between them.
+
+Existing user approval requirements, safety boundaries,
+deployment restrictions and repository instructions
+remain in effect.
+
+### Reporting
+
+At the end of substantial delegated work, include a short
+summary of:
+
+- Which models were actually used.
+- What responsibilities were delegated.
+- What the primary agent personally reviewed.
+- What verification was completed.
+- Any unresolved issues or limitations.
+
+Report actual usage figures only when available.
+Do not invent token consumption, credit savings or
+percentage improvements.
+
+The goal is to preserve the quality of the strongest
+model's engineering judgement while using cheaper models
+for suitable execution work.

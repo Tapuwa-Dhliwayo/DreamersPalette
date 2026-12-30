@@ -120,7 +120,7 @@
     if (!input) return A9.stateSchema.defaultState();
     const state = structuredClone(input);
     // PHP encodes empty keyed maps as arrays.
-    for (const key of ["gen", "params", "locks", "anchorsOverride", "layers", "edits"]) {
+    for (const key of ["gen", "params", "locks", "placements", "anchorsOverride", "layers", "edits"]) {
       if (Array.isArray(state[key])) state[key] = {};
     }
     for (const section of [state.gen, state.params, state.anchorsOverride]) {
@@ -199,6 +199,7 @@
     const depthW = A9.gen.depthField({ grid }).map(d => d * grid.px);
     const pixels = await A9.raster.shade(grid, {
       pixelsOnly: true, realm, palette, depthW, hyd, vortices: manifest.vortices,
+      chartAreas: A9.realms.get(realm)?.chartAreas?.map(area => ({ ...area, ...manifest.state?.placements?.[area.id] })),
     });
     paint(rgba, width, height, grid, grid, pixels);
     for (const island of manifest.realms[realm].islands) {

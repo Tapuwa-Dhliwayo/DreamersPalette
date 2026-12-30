@@ -45,7 +45,7 @@ class AtlasGeography extends Component
         $readings = $extraction->currentReadings($this->world);
         $compiled = $compiler->compile($this->world, $seed, $readings);
         if ($compiled['definition'] === null) {
-            $this->notice = 'There is nothing to draw yet: no continent or island has been read from the records.';
+            $this->notice = 'There is nothing to draw yet: no spatial memberships could be resolved from these records.';
 
             return null;
         }
@@ -84,7 +84,7 @@ class AtlasGeography extends Component
         $readings = $extraction->currentReadings($this->world);
         $compiled = match ($map->atlas_definition['kind'] ?? null) {
             'city' => $compiler->city($this->world, (int) $map->atlas_definition['city']['settlement'], $seed, $readings),
-            default => $compiler->compile($this->world, $seed, $readings, $baseline),
+            default => $compiler->compile($this->world, $seed, $readings, $baseline, $regenerate ? null : $map->atlas_definition),
         };
         if ($compiled === null || $compiled['definition'] === null) {
             $this->notice = 'There is nothing to draw: the records no longer describe this place.';
@@ -111,7 +111,7 @@ class AtlasGeography extends Component
 
         $records = $pending === 1 ? '1 record is' : number_format($pending).' records are';
 
-        return 'Map generation paused. '.$records.' pending. Update from canon and Regenerate coastlines use saved readings, which may be outdated. Read the pending records first.';
+        return 'Map generation paused. '.$records.' pending. Read the pending records before generating. Saved revisions remain available.';
     }
 
     /** Records archived since the map drew them. Their places stay on the map until the author decides otherwise. */
@@ -132,14 +132,21 @@ class AtlasGeography extends Component
         $source = $extraction->sourceFingerprint($readings);
         $map = $this->mapId ? $this->world->atlasMaps()->find($this->mapId) : null;
         $settlement = $map?->atlas_definition['city']['settlement'] ?? null;
-        // The source includes the map format and accepted readings.
-        $report = $readings->isNotEmpty()
+        $warning = $this->readingWarning($reader, $extraction);
+        $saved = $map?->atlas_definition['rules']['compilationReport'] ?? null;
+        // A partial reread must never replace a complete map's report.
+        $showSaved = $saved !== null && ($warning !== null || $map->atlas_source === $source);
+        $report = $warning === null && ! $showSaved && $readings->isNotEmpty()
             ? Cache::remember("atlas-report:{$this->world->id}:{$source}", now()->addDay(), fn (): array => $compiler->compile($this->world, 'report', $readings)['report'])
             : null;
 
         return view('livewire.studio.worlds.atlas-geography', [
-            'readingWarning' => $this->readingWarning($reader, $extraction),
-            'report' => $report,
+            'coverage' => $warning === null && $readings->isNotEmpty()
+                ? Cache::remember("atlas-coverage:{$this->world->id}:{$source}", now()->addDay(), fn (): array => $extraction->coverageAudit($this->world))
+                : null,
+            'readingWarning' => $warning,
+            'savedReport' => $showSaved,
+            'report' => $showSaved ? $saved : $report,
             'map' => $map,
             'mapIsStale' => $map?->isBuiltFromWorld() && $map->atlas_source !== $source,
             'frozen' => $map?->currentManifest() !== null,

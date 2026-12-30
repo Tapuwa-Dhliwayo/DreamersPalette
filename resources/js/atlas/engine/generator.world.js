@@ -1,3 +1,5 @@
+import { chartPassages } from "./seaPassages.js";
+
 /* generator.world — orchestrates a full world build from state:
  * each realm's fields → island & aerial isles → hydrology → the shared medium's
  * features → proposed infrastructure (ports, gates, outposts, markers) → sea lanes.
@@ -124,7 +126,9 @@
     }
     grid = generator.applyTerrainEdits(grid, ctx, state.edits && state.edits[realm]);
     const hyd = generator.hydrology(grid, ctx);
-    const territory = realm === "surface" ? A9.geography.allocate(grid, lms, hyd) : null;
+    const territory = A9.rules.topology || realm === "surface"
+      ? A9.geography.allocate(grid, lms, hyd, realm)
+      : null;
     if (territory) {
       grid = generator.applyTerrainEdits(grid, ctx, state.edits?.[realm]?.filter(s => s.mode === "biome"));
     }
@@ -433,16 +437,117 @@
   function settlementsOf(world, def) {
     return (def.settlements || [])
       .map((spec) => {
-        const site = settlementSite(world, def, spec);
+        const manual = Array.isArray(spec.at) && world.placements?.[spec.entity || spec.id];
+        const site = manual ? settlementSnap(world, def, spec, manual) : settlementSite(world, def, spec);
         return site && { ...spec, entity: spec.entity || spec.id, realm: def.realm, landmass: def.id, ...site };
       })
       .filter(Boolean);
   }
 
+  generator.drySiteFilter = function (chart, site, realm) {
+    const host = landmassIndex(chart, site.landmass);
+    const { grid, hyd, territory } = chart;
+    const entry = A9.rules.entities[site.entity].entryId;
+    const claims = (territory?.footprints || []).filter(region => region.host === site.landmass &&
+      A9.rules.topology.facts.some(fact => fact.type === "inside" && fact.subject === entry &&
+        fact.object === A9.rules.entities[region.id]?.entryId && A9.geography.appliesTo(fact, realm)));
+    return (x, y) => {
+      const cell = generator.sampleGrid(grid, x, y);
+      if (!cell || cell.F <= 0 || cell.id !== host || generator.lakeCover(hyd, x, y) > 0.5) return false;
+      if (claims.length !== 1) return true;
+      const i = Math.floor((x - grid.x0) / grid.px) + grid.w * Math.floor((y - grid.y0) / grid.px);
+      return territory.footprints[territory.owner[i] - 1] === claims[0];
+    };
+  };
+
+  function nearestTranslation(step, accepts, limit = 320) {
+    // Keep the same search radius as the ordinary coast snap.
+    const reach = Math.floor(limit / step) * step;
+    let best = limit ** 2, point;
+    for (let y = -reach; y <= reach; y += step) {
+      if (y * y >= best) continue;
+      for (let x = -reach; x <= reach; x += step) {
+        const distance = x * x + y * y;
+        if (distance >= best || !accepts(x, y)) continue;
+        best = distance;
+        point = { x, y };
+      }
+    }
+    return point;
+  }
+
+  // Translate a measured pair together. Two independent coast snaps can change
+  // both the physical distance and the bearing solved before terrain generation.
+  function placeMeasuredSites(world, settlements) {
+    const fixed = new Set();
+    for (const { realm, start, end, fact, rate } of A9.geography.measurements(settlements)) {
+      const movable = site => site.snap === "land" && Array.isArray(site.at) &&
+        !world.placements?.[site.entity] && !fixed.has(site);
+      if (!movable(start) || !movable(end)) continue;
+      const chart = world[realm.id];
+      const dx = end.at[0] - start.at[0], dy = end.at[1] - start.at[1];
+      const length = Math.hypot(dx, dy);
+      if (!length) continue;
+      const ratio = fact.number / (rate * length);
+      const validStart = generator.drySiteFilter(chart, start, realm);
+      const validEnd = generator.drySiteFilter(chart, end, realm);
+      const [sx, sy] = start.at;
+      const ex = sx + dx * ratio, ey = sy + dy * ratio;
+      const offset = nearestTranslation(chart.grid.px, (x, y) =>
+        validStart(sx + x, sy + y) && validEnd(ex + x, ey + y));
+      if (!offset) continue;
+      Object.assign(start, { x: sx + offset.x, y: sy + offset.y });
+      Object.assign(end, { x: ex + offset.x, y: ey + offset.y });
+      fixed.add(start);
+      fixed.add(end);
+    }
+  }
+
+  // A host shift can leave a town on the wrong side of a neighbouring
+  // region. Search nearby valid cells for a point meeting all local bearings.
+  function refineLocalSites(world, settlements) {
+    const towns = new Map(settlements.map(site => [site.entity, site]));
+    const constraints = new Map();
+    for (const check of A9.rules.canonChecks || []) {
+      if (check.type !== "projection" || !check.of || !check.signs || check.second) continue;
+      const site = towns.get(check.subject);
+      if (!site || !Array.isArray(site.at) || !["coast", "land"].includes(site.snap) ||
+        world.placements[site.entity] || site.snapBearing) continue;
+      const reference = towns.get(check.of) || world.placements[check.of] || A9.rules.entities[check.of]?.position;
+      if (!reference || A9.anchors.landmass(check.of)) continue;
+      if (!constraints.has(site)) constraints.set(site, []);
+      constraints.get(site).push({ reference, signs: check.signs, key: check.of });
+    }
+    for (const [site, rules] of constraints) {
+      const realm = A9.realms.get(site.realm);
+      if (realm.scale) continue;
+      const chart = world[site.realm];
+      const fits = (x, y) => rules.every(({ reference, signs: [dx, dy] }) =>
+        dx || dy ? (!dx || dx * (x - reference.x) > 0) && (!dy || dy * (y - reference.y) > 0)
+          : Math.hypot(x - reference.x, y - reference.y) < 0.12 * A9.H);
+      if (fits(site.x, site.y)) continue;
+      const dry = generator.drySiteFilter(chart, site, realm);
+      const acceptable = (x, y) => fits(x, y) && dry(x, y) &&
+        !settlements.some(other => other !== site && other.realm === site.realm && Math.hypot(x - other.x, y - other.y) < 10);
+      const coast = site.snap === "coast" || chart.landmasses.some(mass =>
+        mass.inlandSeas?.some(sea => rules.some(rule => rule.key === sea.id)));
+      if (coast) {
+        const target = generator.nearestCoast(chart.grid, site.x, site.y, landmassIndex(chart, site.landmass), 120, acceptable);
+        if (target) Object.assign(site, target);
+        continue;
+      }
+      const delta = nearestTranslation(chart.grid.px, (x, y) => acceptable(site.x + x, site.y + y), 80);
+      if (delta) {
+        site.x += delta.x;
+        site.y += delta.y;
+      }
+    }
+  }
+
   function respectSettlementBearings(world, settlements) {
     const byId = new Map(settlements.map((site) => [site.id, site]));
     for (const site of settlements) {
-      if (!site.snapBearing) continue;
+      if (world.placements?.[site.entity] || !site.snapBearing) continue;
       const reference = byId.get(site.snapBearing.reference);
       if (!reference) continue;
       const [dx, dy] = site.snapBearing.direction;
@@ -522,7 +627,9 @@
       f.settlements = structuredClone(world.establishedSettlements);
     } else {
       A9.anchors.landmasses.forEach((def) => f.settlements.push(...settlementsOf(world, def)));
+      if (A9.rules.topology) placeMeasuredSites(world, f.settlements);
       respectSettlementBearings(world, f.settlements);
+      if (A9.rules.topology) refineLocalSites(world, f.settlements);
     }
 
     f.entrances = (A9.anchors.entrances || []).map((spec) => ({
@@ -624,7 +731,8 @@
   function mediumAndFeatures(state, world) {
     const ids = A9.realms.ids();
     const g = world[ids[0]].grid;
-    world.medium = generator.medium(
+    // A shared water mask would place vortices using land from unrelated spaces.
+    world.medium = A9.rules.topology ? { vortices: [], currents: [], basins: [] } : generator.medium(
       state,
       ids.map((realm) => world.depth[realm]),
       g.w,
@@ -632,7 +740,23 @@
       g.px,
       A9.realms.mediumId(),
     );
+    // A correction belongs to one projection of a place. Never mutate the accepted definition.
+    world.placements = structuredClone(state.placements || {});
+    world.chartAreas = Object.fromEntries(A9.realms.list().map(({ id, chartAreas }) => [
+      id, chartAreas?.map(area => ({ ...area, ...world.placements[area.id] })),
+    ]));
     world.features = generator.features(state, world);
+    if (A9.rules.topology) {
+      // Local landmarks follow the town after its shoreline or distance snap.
+      const towns = new Map(world.features.settlements.map(town => [town.id, town]));
+      for (const [id, { localSite }] of Object.entries(A9.rules.entities)) {
+        if (!localSite || world.placements[id]) continue;
+        const { host, bearing: [dx, dy] } = localSite;
+        const town = towns.get(host) || world.placements[host] || A9.rules.entities[host]?.position;
+        if (town) world.placements[id] = { x: town.x + dx * 4, y: town.y + dy * 4 };
+      }
+      world.passages = chartPassages(A9, world);
+    }
     if (A9.rules.geography) A9.geography.placeFeatures(world);
   }
 

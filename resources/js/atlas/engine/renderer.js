@@ -1,3 +1,6 @@
+import { drawProjectionOverlay } from "./projectionOverlay.js";
+import { drawChartAreas } from "./chartAreas.js";
+
 /* renderer — composes realm rasters, moving sprites, the aerial layer and
  * effects onto the main canvas each frame, and maintains the SVG overlay
  * (zones, routes, glyphs, labels) in sync with the view. */
@@ -324,6 +327,7 @@
     updateBaseCache(realm, L, winterAlpha);
     blitBase(baseCache.under);
     drawMovers(world, realm, L, now);
+    if (A9.rules.topology) drawProjectionOverlay(ctx, A9, world, v, L);
     if (A9.kind().drawDynamic) {
       A9.kind().drawDynamic(ctx, now, v);
     }
@@ -354,6 +358,21 @@
   function drawMovers(world, realm, L, now) {
     if (A9.realms.has(realm)) {
       drawIslands(world, realm, 1, null);
+      const surface = A9.realms.get(realm);
+      if (L.projection && surface.layer === "Surface") {
+        const sky = A9.realms.list().find(other => other.space === surface.space && other.layer === "Sky");
+        if (sky) {
+          const above = rasters[sky.id]?.land;
+          if (above) {
+            ctx.save();
+            ctx.globalAlpha = 0.38;
+            if (A9.realms.isWrapped(realm) && renderer.view.roll) drawRolled(above);
+            else drawCanvasWorld(above, 0, 0, W, H);
+            ctx.restore();
+          }
+          drawIslands(world, sky.id, 0.52, true, true);
+        }
+      }
       return;
     }
     switch (realm) {
@@ -491,14 +510,24 @@
   function drawSurface(realm, L, raster, wrapped) {
     const v = renderer.view;
     const draw = wrapped ? drawRolled : (canvasEl) => drawCanvasWorld(canvasEl, 0, 0, W, H);
+    const areas = A9.app.world.chartAreas?.[realm] || A9.realms.get(realm)?.chartAreas;
+    const tile = !(wrapped && v.roll) && renderer.tiles[realm];
     draw(raster.water);
+    // Both levels of water sit behind chart markings. The land mask and coast
+    // ink then cover them, including when a high-resolution tile arrives.
+    if (areas?.length) {
+      if (tile) drawTile(tile.water, tile.rect);
+      drawChartAreas(ctx, A9, realm, areas, "water", v.s);
+    }
     draw(raster.land);
     if (L.rivers) {
       draw(raster.rivers);
     }
-    if (!(wrapped && v.roll)) {
-      drawTile(realm, L.rivers);
+    if (tile) {
+      if (!areas?.length) drawTile(tile.water, tile.rect);
+      drawTile(tile.land, tile.rect);
     }
+    if (areas?.length) drawChartAreas(ctx, A9, realm, areas, "land", v.s);
   }
   function drawRealmBase(realm, L, winterAlpha) {
     drawSurface(realm, L, rasters[realm], A9.realms.isWrapped(realm));
@@ -531,14 +560,8 @@
     ctx.globalAlpha = 1;
     ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.ox, dpr * v.oy);
   }
-  function drawTile(realm, rivers) {
-    const t = renderer.tiles[realm];
-    if (!t) {
-      return;
-    }
-    const r = t.rect;
-    ctx.drawImage(t.water, r[0], r[1], r[2] - r[0], r[3] - r[1]);
-    ctx.drawImage(t.land, r[0], r[1], r[2] - r[0], r[3] - r[1]);
+  function drawTile(layer, r) {
+    ctx.drawImage(layer, r[0], r[1], r[2] - r[0], r[3] - r[1]);
   }
   // islands of one realm (`realm`), or of every realm tinted by their own (`realm` null)
   function drawIslands(world, realm, alpha, tintByRealm, silhouette) {
@@ -932,12 +955,16 @@
   };
   function drawGeography(world) {
     const layer = realm => el("g", {"data-realm": realm, "pointer-events": "none"}, L.routes);
-    const surface = layer("surface");
-    for (const region of world.surface?.territory?.footprints || []) {
-      const line = el("path", { d: region.boundary, transform: "scale("+world.surface.grid.px+")",
-        fill:"none", stroke:region.biome === "forest" ? "#cbeea7" : "#f3cd93",
-        "stroke-width":0.72, opacity:0.82 }, surface);
-      el("title", {}, line).textContent = A9.rules.entities[region.id].name;
+    for (const realm of A9.realms.ids()) {
+      const territory = world[realm]?.territory;
+      if (!territory) continue;
+      const group = layer(realm);
+      for (const region of territory.footprints) {
+        const line = el("path", { d: region.boundary, transform: "scale("+territory.px+")",
+          fill:"none", stroke:region.biome === "forest" ? "#cbeea7" : "#f3cd93",
+          "stroke-width":0.72, opacity:0.82 }, group);
+        el("title", {}, line).textContent = A9.rules.entities[region.id].name;
+      }
     }
     for (const network of world.routes) {
       const g = layer(network.realm);
@@ -1485,6 +1512,29 @@
   };
 
   // visibility + transforms, recomputed when the view changes
+  // A chart has a physical scale only if the author supplied a usable measurement.
+  function updateScale(view) {
+    const scale = A9.realms.get(view.realm)?.scale;
+    const rate = scale?.kmPerUnit / view.s;
+    if (!Number.isFinite(rate) || rate <= 0) {
+      L.scale?.remove();
+      L.scale = null;
+      return;
+    }
+    if (!L.scale || L.scale.parentNode !== gScreen) {
+      L.scale = el("g", { "pointer-events": "none", fill: "#f1e8cd" }, gScreen);
+      el("rect", { width: 124, height: 36, rx: 6, fill: "#101827cc" }, L.scale);
+      el("path", { stroke: "currentColor", color: "#f1e8cd", fill: "none" }, L.scale);
+      el("text", { x: 62, y: 15, "font-size": 12, "text-anchor": "middle" }, L.scale);
+    }
+    const magnitude = 10 ** Math.floor(Math.log10(rate * 100));
+    const km = [5, 2, 1].find(n => n * magnitude <= rate * 100) * magnitude;
+    const half = km / rate / 2;
+    L.scale.setAttribute("transform", "translate(" + (renderer.size.w - 145) + ",70)");
+    L.scale.children[1].setAttribute("d", "M" + (62 - half) + " 21v5h" + (2 * half) + "v-5");
+    L.scale.lastChild.textContent = "≈ " + Number((km < 1 ? km * 1000 : km).toPrecision(4)) + (km < 1 ? " m" : " km");
+  }
+
   renderer.updateOverlay = function () {
     const v = renderer.view,
       world = A9.app.world;
@@ -1493,6 +1543,7 @@
     }
     const lay = A9.app.state.layers;
     const realm = v.realm;
+    updateScale(v);
     gWorld.setAttribute(
       "transform",
       "matrix(" + v.s + " 0 0 " + v.s + " " + v.ox + " " + v.oy + ")",

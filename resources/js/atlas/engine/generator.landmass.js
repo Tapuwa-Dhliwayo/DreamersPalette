@@ -427,6 +427,56 @@
   }
 
   // ---------------- roles ----------------
+  // A high divide and its shorter offshoots leave connected lowlands between
+  // the ranges. Hand-drawn relief retains its position and its own seed stream.
+  function naturalRelief(L) {
+    const { x, y, rx, ry } = L.anchor;
+    const width = Math.min(rx, ry);
+    const R = L.Rt;
+    const angle = (rx > ry ? 0 : Math.PI / 2) + R.range(-0.9, 0.9);
+    const length = Math.min(1.13 * width, Math.max(rx, ry) * 0.84);
+    const across = R.range(-0.29, 0.29);
+    const spine = [];
+    for (let i = -4; i <= 4; i++) {
+      const along = length * i / 4;
+      const offset = width * (across + R.range(-0.135, 0.135));
+      spine.push([
+        x + Math.cos(angle) * along - Math.sin(angle) * offset,
+        y + Math.sin(angle) * along + Math.cos(angle) * offset,
+      ]);
+    }
+    const relief = L.params.relief;
+    const scale = clamp(width * 0.115, 11, 43);
+    L.ranges.push(mkRange(spine, scale, 0.62 * relief, scale * 2.2));
+    for (let i = 1; i < spine.length - 1; i++) {
+      const heading = angle + R.sign() * R.range(0.52, 1.45);
+      const branch = walkInside(R, L, spine[i], heading, 5, scale * 0.82, 9);
+      if (branch.length > 2) {
+        L.ranges.push(mkRange(branch, scale * 0.47, R.range(0.18, 0.44) * relief, scale * 1.32));
+      }
+    }
+    L.naturalRelief = true;
+    const base = L.elev.bind(L);
+    L.elev = (px, py, F, oct) => {
+      const altitude = base(px, py, F, oct);
+      const crags = L.nT.ridged(px / 39, py / 39, Math.min(5, oct));
+      const undulation = L.nT.fbm(px / 93, py / 101, 3);
+      const folds = 0.12 * undulation + (0.08 + altitude * 0.21) * (crags - 0.46);
+      return Math.max(0.005, altitude + smooth(0, 21, F) * folds * relief);
+    };
+    // F is still the same signed field used by placement, editing and picking.
+    // Shorter waves add rocky outcrops only near the coast. Protected cores,
+    // sea entrances and explicitly enclosed lakes are applied afterwards.
+    const coast = L.F.bind(L);
+    L.F = (px, py, oct) => {
+      const f = coast(px, py, oct);
+      if (Math.abs(f) > 22) return f;
+      const rough = L.nW.n2(px / 96, py / 109);
+      const reach = Math.min(13, width * 0.065) * (1 + 0.56 * rough);
+      return f + reach * smooth(22, 3, Math.abs(f)) * L.nC.fbm(px / 35, py / 31, Math.min(oct, 5));
+    };
+  }
+
   function buildContinentRole(state, def) {
     const L = buildContinent(
       state,
@@ -437,6 +487,7 @@
     );
     L.role = def.role;
     applyRelief(L, def.relief || {});
+    if (def.naturalRelief && L.role === "continent") naturalRelief(L);
     applyClimate(L, def.climate);
     if (def.inlandSeas) {
       carveInlandSeas(
@@ -783,6 +834,114 @@
     return L;
   }
 
+  // Inlet geometry lives in signed distance from the seam. Each cut has its
+  // own meandering centreline, chamber and throat. Reserving the spine and
+  // a strip between chambers keeps the enclosing land connected.
+  function cutInlets(L, spec, random) {
+    const { x: centre, halfSpanX, depth } = L.anchor;
+    const side = spec.edge === "north" ? 1 : -1;
+    const spacing = 2 * halfSpanX / spec.count;
+    const reach = Math.min(depth, spacing);
+    // Broad roots at the divides taper into independently hooked promontories.
+    const arms = new SegList();
+    const tips = [];
+    for (let i = 0; i <= spec.count; i++) {
+      const base = centre - halfSpanX + i * spacing;
+      const hook = random.range(-0.23, 0.23) * reach;
+      const length = random.range(0.86, 1.18) * depth;
+      const path = [
+        [base, depth * 0.36, reach * 0.38],
+        [base - hook * 0.46, depth * 0.63, reach * 0.32],
+        [base + hook * 0.12, depth * 0.71, reach * 0.34],
+        [base + hook, length * 0.89, reach * 0.125],
+        [base + hook * 0.7, length, reach * 0.035],
+      ];
+      arms.chain(path);
+      tips.push(path);
+    }
+    const capes = new Landmass({ segs: arms.f32() });
+    capes.bbox = [centre - halfSpanX - depth, -1, centre + halfSpanX + depth, depth * 1.4];
+    capes.bake(4);
+    const mouths = [];
+    for (let i = 0; i < spec.count; i++) {
+      const inlet = {
+        x: centre + spacing * (i + 0.5 - spec.count / 2),
+        bend: random.range(-0.165, 0.165) * spacing,
+        sweep: random.range(-0.13, 0.13) * spacing,
+        throat: random.range(0.047, 0.072) * spacing * (spec.narrow ? 1 : 1.8),
+        width: random.range(0.19, 0.285) * spacing,
+        head: random.range(0.14, 0.3) * depth,
+        waist: random.range(0.43, 0.63) * depth,
+        lean: random.range(-0.35, 0.35),
+      };
+      mouths.push(inlet);
+      if (spec.ridges) {
+        for (const bank of [-1, 1]) {
+          const shore = inlet.x + bank * spacing * random.range(0.33, 0.41);
+          const tip = tips[bank < 0 ? i : i + 1];
+          const arm = [
+            [shore - bank * spacing * 0.16 + inlet.bend, side * inlet.head * 0.66],
+            [shore + inlet.bend * 0.58, side * depth * 0.38],
+            [shore + bank * spacing * 0.035, side * inlet.waist],
+            [shore - bank * spacing * 0.13, side * depth * 0.74],
+            [tip[3][0] - bank * reach * 0.045, side * tip[3][1]],
+            [tip[4][0], side * tip[4][1]],
+          ];
+          L.ranges.push(mkRange(arm, Math.min(spacing * 0.12, depth * 0.1),
+            random.range(1, 1.48) * L.params.relief, spacing * 0.24));
+        }
+      }
+    }
+    const coast = L.F.bind(L);
+    const opposite = (x, d, oct) => {
+      const wrapped = side * d / 0.78;
+      if (Math.abs(wrapped) >= H / 2) return -Math.abs(d);
+      return coast(x, wrapped < 0 ? H + wrapped : wrapped, oct);
+    };
+    L.wrapBand = Math.min(H / 2, Math.max(L.wrapBand + L.warpAmp, depth * 1.3));
+    L.F = function (x, y, oct) {
+      const d = side * L.fy(y);
+      if (d < -depth * 0.3) return opposite(x, d, oct);
+      const offset = x - centre;
+      const shoulder = Math.abs(offset) - halfSpanX;
+      if (shoulder > depth * 0.45) return -shoulder;
+
+      const weathering = L.nC.fbm(x / 72, d / 64, oct);
+      const bend = L.nW.fbm(x / 141, d / 127, 3);
+      const end = Math.max(0, shoulder) / (depth * 0.39);
+      // The shore closes across the chamber before the arms taper away.
+      // A lower, more broken shoreline leaves unenclosed cuts as open bays.
+      const front = spec.enclosed
+        ? depth * (0.83 + 0.12 * bend + 0.08 * weathering)
+        : depth * (0.61 + 0.15 * bend + 0.105 * weathering);
+      const taper = depth * end * end;
+      const flank = halfSpanX + depth * 0.39 - Math.abs(offset) + 14 * weathering;
+      const body = A9.smin(flank, front - d - taper, depth * 0.25);
+      if (d < 0) {
+        const spine = A9.smin(flank, depth * 0.3 + d, depth * 0.18);
+        const ordinary = A9.smax(spine, opposite(x, d, oct), depth * 0.08);
+        return lerp(body, ordinary, smooth(0, depth * 0.3, -d));
+      }
+
+      const arms = capes.shapeFast(x + 0.046 * reach * bend, d + 0.05 * depth * bend);
+      const land = A9.smax(body, arms + 0.049 * reach * weathering, reach * 0.085);
+      const index = Math.floor((offset + halfSpanX) / spacing);
+      const inlet = mouths[index];
+      if (!inlet) return land;
+      const progress = smooth(inlet.head, depth * 0.81, d);
+      const axis = inlet.x + inlet.bend * (1 - progress) + inlet.sweep * Math.sin(progress * Math.PI) + spacing * 0.07 * bend;
+      const neck = smooth(inlet.waist, depth * 0.7, d);
+      const spread = spec.enclosed ? lerp(inlet.width, inlet.throat, neck) : inlet.width;
+      const width = spread * (1 + 0.42 * weathering) + Math.max(0, d - 0.88 * depth) * 0.45;
+      // Round the blind end without pinching off the water on the way out.
+      const back = d - inlet.head + 0.055 * depth * weathering + (x - axis) * inlet.lean;
+      const channel = A9.smin(back, width - Math.abs(x - axis), Math.min(width, depth * 0.22));
+      const divide = Math.abs(x - inlet.x) / spacing;
+      const influence = smooth(0, inlet.head * 0.8, d) * smooth(0.5, 0.445, divide);
+      return lerp(land, A9.smin(land, -channel, reach * 0.055), influence);
+    };
+  }
+
   // One continent across the seam: the field is evaluated in wrapped y so the top and bottom
   // edges are one coast. The body runs along the seam (y' = 0) with lobes bulging both ways.
   function buildSeamRole(state, def) {
@@ -861,6 +1020,7 @@
     L.bake(6);
     L.Rt = Rt;
     L.ranges = [];
+    if (def.inlets?.count > 0) cutInlets(L, def.inlets, R);
     const relief = def.relief || {};
     // a ring of ridges around the central hollow, then free-running ranges
     if (relief.ring) {
@@ -881,6 +1041,58 @@
     }
     generator.climate.compile(L, def.climate);
     return L;
+  }
+
+  // Work in local coordinates aligned with the seaward bearing. Build two
+  // connected headlands first, then cut the basin and its outlet together.
+  // The island retains its own shoreline, climate, identity and edit target.
+  function shelterIsland(mainland, island) {
+    const { x, y, r } = island.anchor;
+    const dx = x - mainland.anchor.x, dy = y - mainland.anchor.y;
+    const reach = Math.hypot(dx, dy);
+    if (reach < 3 * r) return;
+    const ux = dx / reach, uy = dy / reach;
+    const shores = new SegList();
+    for (const side of [-1, 1]) {
+      const arm = side > 0 ? 1.85 : 2.35;
+      shores.chain([
+        [-reach, 0, r * 1.65],
+        [-2.3 * r, side * 1.85 * r, r * 1.88],
+        [-0.47 * r, side * 2.83 * r, r * 1.52],
+        [1.22 * r, side * 2.74 * r, r * 1.15],
+        [arm * r, side * 1.95 * r, r * 0.61],
+      ]);
+    }
+    const banks = new Landmass({ segs: shores.f32() });
+    banks.bbox = [-reach - 3 * r, -6 * r, 4 * r, 6 * r];
+    banks.bake(Math.max(1, r / 8));
+    const land = mainland.F.bind(mainland);
+    mainland.bbox = [
+      Math.min(mainland.bbox[0], x - 6*r), Math.min(mainland.bbox[1], y - 6*r),
+      Math.max(mainland.bbox[2], x + 6*r), Math.max(mainland.bbox[3], y + 6*r),
+    ];
+    mainland.F = function (px, py, oct) {
+      const original = land(px, py, oct);
+      const along = (px-x)*ux + (py-y)*uy;
+      const across = (py-y)*ux - (px-x)*uy;
+      if (Math.abs(across) > 6*r || along < -reach-2*r) return original;
+      const weather = this.nC.fbm(px/r, py/r, oct);
+      const turn = this.nW.fbm(px/(2*r), py/(2*r), 3);
+      const bank = banks.shapeFast(along, across + 0.42*r*turn) + 0.5*r*weather;
+      const coast = A9.smax(original, bank, 0.55*r);
+      const basin = r * (2.32 + 0.26*weather) - Math.hypot(along*1.07, across);
+      const channel = Math.min(along, r*(0.86 + 0.18*weather) - Math.abs(across - 0.48*r*turn));
+      return A9.smin(coast, -A9.smax(basin, channel, 0.6*r), 0.25*r);
+    };
+    // The default capsule has a fixed reach. Bound its tips relative to the
+    // basin and retain a connected centre even on a heavily eroded seed.
+    const shore = island.F.bind(island);
+    island.F = function (px, py, oct) {
+      const d = Math.hypot(px-x, py-y);
+      const contour = r * (1 + 0.22*this.nC.fbm(px/r, py/r, oct));
+      const core = 0.74*contour - d;
+      return A9.smin(A9.smax(shore(px,py,oct), core, r*0.36), 1.42*contour-d, r*0.25);
+    };
   }
 
   // ---------------- entry points ----------------
@@ -917,6 +1129,11 @@
       .inRealm(realm)
       .filter((def) => generator.SURFACE_ROLES.includes(def.role));
     const masses = defs.map((def) => buildSurfaceLandmass(state, def));
+    for (let i = 0; i < defs.length; i++) {
+      for (const id of defs[i].bays || []) {
+        shelterIsland(masses[i], masses.find(mass => mass.id === id));
+      }
+    }
     if (defs.some(def => def.role === "cavern")) {
       // Overlapping depth projections must not fill another cavern's sea.
       const seas = masses.flatMap(m => m.inlandSeas || []);

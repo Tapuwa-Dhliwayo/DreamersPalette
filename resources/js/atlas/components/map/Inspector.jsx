@@ -86,6 +86,29 @@ function Connections({ entryId }) {
   );
 }
 
+function OtherViews({ entryId, activeKey }) {
+  const app = useAtlas();
+  const seen = new Set([activeKey]);
+  const places = A9.ix.index().filter(({ key }) => {
+    if (seen.has(key) || A9.rules.entities[key]?.entryId !== entryId) return false;
+    seen.add(key);
+    return true;
+  });
+  if (!places.length) return null;
+  return (
+    <div className="insp-sec">
+      <div className="sec-t">Also mapped in</div>
+      <div className="row-btns">
+        {places.map(place => (
+          <button key={place.key} className="btn sm" onClick={() => app.goToSearchResult(place)}>
+            {A9.realms.displayName(place.realm)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function InspectorBody({ hit }) {
   const app = useAtlas();
   // each kind describes its own selections
@@ -97,7 +120,9 @@ function InspectorBody({ hit }) {
     rules: [],
     facts: [],
   };
-  const realmName = A9.rules.realms[entity.realm] ? A9.rules.realms[entity.realm].name : "";
+  const realmName = A9.rules.topology
+    ? A9.realms.displayName(entity.realm)
+    : A9.rules.realms[entity.realm]?.name || "";
   const generated = (
     hit.sub && hit.landmass
       ? [
@@ -126,11 +151,14 @@ function InspectorBody({ hit }) {
           )}
         </div>
       </div>
+      {region && !app.world.frozen && <RegionControls region={region} tunable={described.tunable} />}
+      {app.placementTarget(hit.key) && <PlacementControls place={hit.key} />}
       {entity.entryId && (
         <p className="alias">
           <EntryLink id={entity.entryId}>Encyclopedia entry {entity.entryId}</EntryLink>
         </p>
       )}
+      {A9.rules.topology && entity.entryId && <OtherViews entryId={entity.entryId} activeKey={hit.key} />}
       {polity && (
         <p className="alias">
           Part of{" "}
@@ -198,7 +226,7 @@ function InspectorBody({ hit }) {
           </ul>
         </div>
       )}
-      {region && <RegionControls region={region} tunable={described.tunable} />}
+
       {described.actions && described.actions.length > 0 && (
         <div className="row-btns">
           {described.actions.map((action) => (
@@ -213,6 +241,28 @@ function InspectorBody({ hit }) {
 }
 
 // tunable: what the world's kind allows for this region
+function PlacementControls({ place }) {
+  const app = useAtlas("state", "selection");
+  const target = app.placementTarget(place);
+  if (!target) return null;
+  const moving = app.placing === place;
+  const manual = !!app.state.placements[place];
+  const locked = !!app.state.locks[target.host];
+  return (
+    <div className="insp-sec">
+      <div className="sec-t">{manual ? "Your placement" : "Proposed position"}</div>
+      {target.settlement && <p>Settlements snap to their own land or shoreline.</p>}
+      <div className="row-btns">
+        <button className="btn sm" disabled={locked} onClick={() => app.beginPlacement(moving ? null : place)}>
+          {moving ? "Cancel move" : "Move on map"}
+        </button>
+        {manual && <button className="btn sm" disabled={locked} onClick={() => app.correctPlacement(place, null)}>Use proposal</button>}
+      </div>
+      {locked && <p>Unlock this region to move the place.</p>}
+    </div>
+  );
+}
+
 function RegionControls({ region, tunable = { sliders: false } }) {
   const app = useAtlas();
   const isLocked = !!app.state.locks[region];

@@ -1,0 +1,482 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "places",
+    "facts",
+    "issues",
+    "measurements"
+  ],
+  "properties": {
+    "places": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entry",
+          "name",
+          "kind",
+          "settlement",
+          "nature",
+          "layer",
+          "source",
+          "space",
+          "state",
+          "motion"
+        ],
+        "properties": {
+          "entry": {
+            "type": "integer",
+            "description": "Id of an existing entry that is a geographical or cosmological place."
+          },
+          "name": {
+            "type": "string",
+            "description": "The entry name exactly as given."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "world",
+              "plane",
+              "continent",
+              "supercontinent",
+              "island",
+              "archipelago",
+              "region",
+              "territory",
+              "mountain_range",
+              "hills",
+              "forest",
+              "desert",
+              "plain",
+              "wetland",
+              "ice_field",
+              "volcano",
+              "ocean",
+              "sea",
+              "lake",
+              "river",
+              "bay",
+              "strait",
+              "settlement",
+              "landmark",
+              "underground_area",
+              "sky_area",
+              "star",
+              "planet",
+              "moon",
+              "realm",
+              "dimension",
+              "route",
+              "structure",
+              "space",
+              "area",
+              "gateway"
+            ]
+          },
+          "settlement": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "capital",
+              "city",
+              "town",
+              "village",
+              "port",
+              "fortress",
+              "outpost",
+              null
+            ]
+          },
+          "nature": {
+            "type": "string",
+            "enum": [
+              "physical",
+              "political",
+              "cosmological"
+            ]
+          },
+          "layer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stated local layer: sky, underground, undersea, or a short label copied from the record. Otherwise null."
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "record",
+              "quote"
+            ],
+            "properties": {
+              "record": {
+                "type": "string",
+                "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+              },
+              "quote": {
+                "type": "string",
+                "description": "Exact words copied from that record that state the fact."
+              }
+            }
+          },
+          "space": {
+            "type": "boolean",
+            "description": "True if the place itself is an independent spatial frame, whatever its physical kind."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "current",
+              "historical",
+              "uncertain"
+            ]
+          },
+          "motion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stated movement class, or null."
+          }
+        }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "subject",
+          "subject_name",
+          "object",
+          "object_name",
+          "second_object",
+          "second_object_name",
+          "value",
+          "number",
+          "source",
+          "space",
+          "space_name",
+          "layer",
+          "state",
+          "confidence"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "inside",
+              "member_of",
+              "part_of",
+              "shared_between",
+              "embedded_in",
+              "above",
+              "below",
+              "direction_in",
+              "direction_from",
+              "connection",
+              "adjacent_to",
+              "detached_from",
+              "offshore_of",
+              "coastal_water",
+              "orbits",
+              "movement",
+              "position",
+              "extent"
+            ]
+          },
+          "subject": {
+            "type": "integer"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "object": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "object_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "second_object": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "second_object_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Controlled value for the fact type or short phrase from the record where allowed."
+          },
+          "number": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "record",
+              "quote"
+            ],
+            "properties": {
+              "record": {
+                "type": "string",
+                "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+              },
+              "quote": {
+                "type": "string",
+                "description": "Exact words copied from that record that state the fact."
+              }
+            }
+          },
+          "space": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Id of an explicitly stated spatial scope, if any."
+          },
+          "space_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Exact indexed name of space."
+          },
+          "layer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stated local layer: sky, underground, undersea, or a short label copied from the record. Otherwise null."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "current",
+              "historical",
+              "uncertain"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "uncertain"
+            ]
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "entries",
+          "mention",
+          "detail",
+          "sources"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "contradiction",
+              "ambiguous_reference",
+              "place_without_entry"
+            ]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "mention": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "record",
+                "quote"
+              ],
+              "properties": {
+                "record": {
+                  "type": "string",
+                  "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+                },
+                "quote": {
+                  "type": "string",
+                  "description": "Exact words copied from that record that state the fact."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "measurements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "subject",
+          "subject_name",
+          "object",
+          "object_name",
+          "source",
+          "state",
+          "confidence",
+          "amount",
+          "unit",
+          "mode",
+          "day_quote"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "distance_km",
+              "area_km2",
+              "diameter_km",
+              "travel_hours"
+            ]
+          },
+          "subject": {
+            "type": "integer"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "object": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "object_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "record",
+              "quote"
+            ],
+            "properties": {
+              "record": {
+                "type": "string",
+                "description": "The record that states the fact: entry:<id>, relationship:<id> or calendar:<id>."
+              },
+              "quote": {
+                "type": "string",
+                "description": "Exact words copied from that record that state the fact."
+              }
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "current",
+              "historical",
+              "uncertain"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "uncertain"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "km",
+              "m",
+              "miles",
+              "km2",
+              "m2",
+              "square_miles",
+              "hectares",
+              "hours",
+              "minutes",
+              "days"
+            ]
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "direct",
+              "route",
+              "foot",
+              "road",
+              "sea",
+              "river",
+              "air",
+              "rail",
+              "underground",
+              "crossing",
+              null
+            ]
+          },
+          "day_quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

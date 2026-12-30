@@ -89,7 +89,7 @@ class AtlasLayouts extends Component
             throw ValidationException::withMessages(['conflict' => 'This layout is no longer available.']);
         }
         $manifest = json_decode($geometry->manifestText($layout->manifest), true, flags: JSON_THROW_ON_ERROR);
-        $image = $geometry->preview($layout->manifest, 'surface', ...AtlasJobs::REVIEW);
+        $image = $geometry->preview($layout->manifest, $layout->realms[0], ...AtlasJobs::REVIEW);
         $map->chooseLayout($layout, $manifest, $image, $expectedRevision, auth()->id());
         $jobs->previewVersion($map->refresh()->currentVersion(), auth()->id());
         $this->notice = 'This layout is now your world’s map. The previous map is in Map history.';
@@ -136,7 +136,7 @@ class AtlasLayouts extends Component
         return view('livewire.studio.worlds.atlas-layouts', [
             'map' => $map,
             'established' => $current?->manifest !== null,
-            'picture' => $current?->previews->firstWhere('realm', 'surface'),
+            'picture' => $current?->previews->firstWhere('realm', 'surface') ?? $current?->previews->first(),
             'establishJob' => $establishJob,
             'layouts' => $layouts,
             'layoutJobs' => $layoutJobs,

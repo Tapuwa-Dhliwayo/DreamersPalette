@@ -10,7 +10,9 @@ export default function BottomStrip() {
 
   return (
     <div className="bottom-strip map-ui">
-      {world.views.length > 1 && (
+      {world.rules?.past?.length > 0 && <HistoricalView rules={world.rules} />}
+      {world.rules?.topology && <ProjectionSwitch current={A9.realms.get(realm)} world={world} />}
+      {!world.rules?.topology && world.views.length > 1 && (
         <div className="view-switch" role="group" aria-label="View">
           {world.views.map((view, i) => (
             <button
@@ -43,6 +45,94 @@ export default function BottomStrip() {
       )}
       {world.calendar && <TimeControl calendar={world.calendar} />}
       {!world.calendar && world.features.motion && <MotionControl />}
+    </div>
+  );
+}
+
+function HistoricalView({ rules }) {
+  const period = rules.past[rules.period];
+  function visit(event) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("entry");
+    url.searchParams.delete("revision");
+    if (event.target.value === "") url.searchParams.delete("past");
+    else url.searchParams.set("past", event.target.value);
+    window.location.assign(url);
+  }
+  return (
+    <div className="view-switch projection-switch">
+      <label title={period ? period.quote : "View one past account at a time"}>
+        Time
+        <select aria-label="Geographical time" value={rules.period ?? ""} onChange={visit}>
+          <option value="">Present</option>
+          {rules.past.map(({ name, record }, index) => (
+            <option key={index} value={index}>Past · {name} ({record})</option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function ProjectionSwitch({ current, world }) {
+  const app = useAtlas("state");
+  if (world.realms.length < 2) return null;
+  const spaces = new Map();
+  for (const realm of world.realms) {
+    if (!spaces.has(realm.space)) spaces.set(realm.space, realm);
+  }
+  const layers = world.realms.filter(realm => realm.space === current.space);
+  const passages = [];
+  for (const link of world.rules.topology.links || []) {
+    if (link.from !== current.space && link.to !== current.space) continue;
+    const destination = spaces.get(link.from === current.space ? link.to : link.from);
+    if (destination && destination.space !== current.space) {
+      passages.push({ name: link.name, destination });
+    }
+  }
+  function visit(space) {
+    const matching = world.realms.find(realm => realm.space === space && realm.layer === current.layer);
+    app.setRealm((matching || spaces.get(space)).id);
+  }
+
+  return (
+    <div className="view-switch projection-switch" role="group" aria-label="Map view">
+      {spaces.size > 1 && (
+        <label>
+          Space
+          <select value={current.space} onChange={event => visit(event.target.value)}>
+            {Array.from(spaces, ([space, realm]) => (
+              <option key={space} value={space}>{realm.spaceName}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {layers.length > 1 ? (
+        <label>
+          Layer
+          <select value={current.id} onChange={event => app.setRealm(event.target.value)}>
+            {layers.map(realm => (
+              <option key={realm.id} value={realm.id}>{realm.layer}</option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <span className="current-layer">Layer<strong>{current.layer}</strong></span>
+      )}
+      {current.layer === "Surface" && layers.some(layer => layer.layer === "Sky") && "projection" in app.state.layers && (
+        <button type="button" aria-pressed={app.state.layers.projection}
+          className={clsx("realm-btn sky-projection", app.state.layers.projection && "active")}
+          title="Show the sky in projection above this surface"
+          onClick={() => app.setLayer("projection", !app.state.layers.projection)}>Sky above</button>
+      )}
+      {passages.length > 0 && (
+        <select aria-label="Linked spaces" value="" onChange={event => visit(event.target.value)}>
+          <option value="" disabled>Linked spaces</option>
+          {passages.map(({ name, destination }, index) => (
+            <option key={index} value={destination.space}>{name} · {destination.spaceName}</option>
+          ))}
+        </select>
+      )}
     </div>
   );
 }

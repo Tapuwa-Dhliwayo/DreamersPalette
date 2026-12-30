@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { useAtlas } from "../../hooks/useAtlas.js";
+import { useAtlas, A9 } from "../../hooks/useAtlas.js";
 
 export default function Search() {
   const atlas = useAtlas("world");
@@ -57,7 +57,7 @@ export default function Search() {
         {results.length ? (
           results.map((item, i) => (
             <li
-              key={item.key + item.name}
+              key={[item.realm, item.key, item.name, i].join("|")}
               role="option"
               aria-selected={i === highlighted}
               data-i={i}
@@ -69,7 +69,7 @@ export default function Search() {
             >
               <span>{item.name}</span>
               <em>
-                {item.realm}
+                {A9.rules.topology ? A9.realms.displayName(item.realm) : item.realm}
                 {item.viaAlias ? " · alias" : ""}
               </em>
             </li>

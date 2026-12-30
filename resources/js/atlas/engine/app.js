@@ -109,7 +109,8 @@ app.realmOfRegion = regionRealm;
 // ---------------- document lifecycle ----------------
 let session = null;
 let worldCamera = null;
-const isSkyView = (realm) => realm === "sky" || realm === "skyways";
+const projectionCameras = new Map();
+const isSkyView = (realm) => !A9.rules.topology && (realm === "sky" || realm === "skyways");
 app.mount = function (elements, initialState) {
   if (session) {
     throw new Error("The atlas is already mounted in this document.");
@@ -117,6 +118,7 @@ app.mount = function (elements, initialState) {
   if (!initialState) {
     throw new Error("The atlas needs the host's saved state to mount.");
   }
+  app.placing = null;
   const lifecycle = new window.AbortController();
   const { signal } = lifecycle;
   const cleanups = [];
@@ -190,6 +192,7 @@ app.mount = function (elements, initialState) {
     });
     window.__atlasReady = false;
     worldCamera = null;
+    projectionCameras.clear();
     session = null;
     app.notify(
       "state",
@@ -328,6 +331,7 @@ app.setRealm = function (realm) {
   if (!app.state || !app.definition.views.some((view) => view.id === realm)) {
     return;
   }
+  app.placing = null;
   applyRealm(realm);
 };
 app.activateView = (position) => {
@@ -338,6 +342,13 @@ app.activateView = (position) => {
 };
 function applyRealm(realm) {
   const previous = A9.render.view.realm;
+  if (A9.rules.topology && previous && previous !== realm) {
+    if (app.selection) A9.ix.select(null);
+    const { s, ox, oy, roll } = A9.render.view;
+    projectionCameras.set(previous, { s, ox, oy, roll });
+    Object.assign(A9.render.view, projectionCameras.get(realm) || { roll: false });
+    app.state.view.roll = A9.render.view.roll;
+  }
   if (isSkyView(realm) && !isSkyView(previous)) {
     const { w, h } = A9.render.size;
     worldCamera = [...A9.render.toWorld(w / 2, h / 2), A9.render.view.s];
@@ -353,7 +364,7 @@ function applyRealm(realm) {
     A9.ix.setTool("select");
   }
   // moving between co-located realms reads as a phasing aurora
-  if (A9.realms.ids().length > 1) {
+  if (!A9.rules.topology && A9.realms.ids().length > 1) {
     A9.render.addFx({ type: "aurora", dur: 1400, intensity: 0.6 });
   }
   app.viewChanged();
@@ -402,7 +413,9 @@ app.flashSeam = function () {
   });
 };
 const seamContinent = () =>
-  A9.anchors.landmasses.find((def) => def.role === "seam-continent") || null;
+  A9.anchors.landmasses.find(
+    (def) => def.role === "seam-continent" && (!A9.rules.topology || def.realm === app.view.realm),
+  ) || null;
 app.seamContinent = seamContinent;
 // Draws the seam inset: both map edges stacked so the seam runs through the middle.
 app.drawInset = function (canvas) {
@@ -553,6 +566,11 @@ app.moonfall = function () {
 // the seed a world starts from: its canon's, else the one in its definition
 const originalSeed = () => A9.stateSchema.originalSeed(app.definition);
 app.applySeed = function (seedText) {
+  if (app.world?.frozen) return;
+  if (app.kind.regions().some(id => app.state.locks[id])) {
+    app.toast("Unlock your regions before changing the whole map seed.");
+    return;
+  }
   const seed = seedText.trim() || originalSeed();
   A9.persist.checkpoint(app.state, "seed → " + seed);
   app.state.seed = seed;
@@ -588,11 +606,12 @@ function rebuildScope(affectedRealms) {
   }
   return realms.length === 1 ? realms[0] : null;
 }
-app.regen = function (kind, region) {
+app.regen = function (kind, region, layerOnly = false) {
+  if (app.world?.frozen) return;
   if (kind !== "coast" && kind !== "terrain") {
     throw new Error("Unknown regeneration target: " + kind);
   }
-  const regions = region ? [region] : app.kind.regions();
+  const regions = region ? [region] : app.kind.regions().filter(id => !layerOnly || regionRealm(id) === app.view.realm);
   if (regions.every((regionId) => app.state.locks[regionId])) {
     app.toast("Everything is locked — nothing to regenerate.");
     return;
@@ -620,10 +639,10 @@ app.shuffleUnstable = function () {
 app.resetToCanonical = function () {
   const state = app.state;
   A9.persist.checkpoint(state, "reset to canonical seed");
-  const { seed, gen, params, edits, anchorsOverride, locks, sim } = A9.stateSchema.defaultState(
+  const { seed, gen, params, edits, anchorsOverride, placements, locks, sim } = A9.stateSchema.defaultState(
     app.definition,
   );
-  Object.assign(state, { seed, gen, params, edits, anchorsOverride, locks });
+  Object.assign(state, { seed, gen, params, edits, anchorsOverride, placements, locks });
   state.sim.shuffle = sim.shuffle;
   app.notify("state");
   app.rebuild("all");
@@ -631,7 +650,36 @@ app.resetToCanonical = function () {
 };
 app.canEdit = () => !app.world?.frozen && (A9.world.editableViews || []).includes(A9.render.view.realm);
 app.editRealm = () => A9.render.view.realm;
+app.placementTarget = function (key) {
+  if (!app.canEdit() || !A9.rules.topology) return null;
+  const realm = app.view.realm;
+  const site = app.world.features.settlements.find(s => s.realm === realm && s.entity === key && Array.isArray(s.at));
+  if (site) return { host: site.landmass, settlement: true };
+  if (A9.realms.get(realm)?.labels?.some(label => label.entity === key)) return { host: key };
+  return null;
+};
+app.beginPlacement = function (key) {
+  app.chooseTool("select");
+  app.placing = key;
+  app.notify("selection");
+  if (key) app.toast("Choose a position on the map. Esc cancels.");
+};
+app.correctPlacement = function (key, point) {
+  const target = app.placementTarget(key);
+  if (!target || app.state.locks[target.host]) return;
+  if (point && (point.x < 0 || point.x > A9.W || point.y < 0 || point.y > A9.H)) {
+    app.toast("Choose a point inside the map.");
+    return;
+  }
+  A9.persist.checkpoint(app.state, "place " + A9.rules.entities[key].name);
+  if (point) app.state.placements[key] = point;
+  else delete app.state.placements[key];
+  app.placing = null;
+  app.notify("selection", "state");
+  return app.rebuild(app.view.realm);
+};
 app.chooseTool = function (tool) {
+  app.placing = null;
   if (tool !== "select" && !app.canEdit()) {
     if ((A9.world.editableViews || []).length) {
       app.toast("Switch to an editable view to reshape the land.");
@@ -861,6 +909,7 @@ const generativeSnapshot = () =>
     p: app.state.params,
     s: app.state.seed,
     a: app.state.anchorsOverride,
+    placements: app.state.placements,
   });
 app.undo = async function (isRedo) {
   const before = generativeSnapshot();
@@ -884,6 +933,8 @@ app.undo = async function (isRedo) {
 
 // ---------------- regions (inspector) ----------------
 app.toggleLock = function (region) {
+  if (app.world?.frozen) return;
+  A9.persist.checkpoint(app.state, "region lock");
   const locks = app.state.locks;
   locks[region] = !locks[region];
   app.notify("state", "selection");
@@ -894,6 +945,7 @@ app.toggleLock = function (region) {
   );
 };
 app.setRegionParam = function (region, parameter, value) {
+  if (app.world?.frozen || app.state.locks[region]) return;
   A9.persist.checkpoint(app.state, parameter + " · " + region);
   app.state.params[region] = Object.assign({}, app.state.params[region] || {}, {
     [parameter]: value,

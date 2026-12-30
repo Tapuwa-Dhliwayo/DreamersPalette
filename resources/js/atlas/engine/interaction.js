@@ -191,6 +191,12 @@
       A9.app.commitStroke(s);
       return;
     }
+    if (drag && !hasPointerMoved && A9.app.placing && e.type === "pointerup") {
+      drag = null;
+      const [x, y] = A9.render.toWorld(...p);
+      A9.app.correctPlacement(A9.app.placing, { x, y: A9.render.unroll(A9.app.view.realm, y) });
+      return;
+    }
     if (drag && !hasPointerMoved) {
       const hit = interaction.pick(p[0], p[1], pressedTarget);
       interaction.select(hit);
@@ -250,6 +256,7 @@
         A9.emit("focusSearch");
         return;
       case "Escape":
+        if (A9.app.placing) return A9.app.beginPlacement(null);
         interaction.select(null);
         interaction.setTool("select");
         return;
@@ -359,13 +366,13 @@
     const name = normalise(item.name);
     return name === q ? 0 : name.startsWith(q) ? 1 : 2;
   };
-  // Up to nine places whose name or older spelling contains the query.
+  // Retain every manifestation in a topology, including places with the same name.
   interaction.search = function (query) {
     const q = normalise(query.trim());
     if (!q) {
       return [];
     }
-    return interaction
+    const matches = interaction
       .index()
       .map((item) => {
         const nameMatches = normalise(item.name).indexOf(q) >= 0;
@@ -373,8 +380,8 @@
         return nameMatches || aliasMatches ? Object.assign({ viaAlias: aliasMatches }, item) : null;
       })
       .filter(Boolean)
-      .sort((a, b) => rank(a, q) - rank(b, q))
-      .slice(0, 9);
+      .sort((a, b) => rank(a, q) - rank(b, q));
+    return A9.rules.topology ? matches : matches.slice(0, 9);
   };
   // Switch to the place's realm, fly to it and select it.
   interaction.goTo = function (item) {

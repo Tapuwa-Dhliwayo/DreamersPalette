@@ -733,6 +733,24 @@
   };
 
   // ---------------- hydrology ----------------
+  function extendOutlet(grid, outlet, radius) {
+    const [x, y] = outlet;
+    if (generator.sampleGrid(grid, x, y)?.F <= 0) return;
+    const i = Math.floor((x - grid.x0) / grid.px);
+    const j = Math.floor((y - grid.y0) / grid.px);
+    let best = Infinity;
+    for (let row = j - radius; row <= j + radius; row++) {
+      for (let col = i - radius; col <= i + radius; col++) {
+        if (col < 0 || row < 0 || col >= grid.w || row >= grid.h || grid.F[row * grid.w + col] > 0) continue;
+        const distance = (i - col) ** 2 + (j - row) ** 2;
+        if (distance >= best) continue;
+        best = distance;
+        outlet[0] = grid.x0 + (col + 0.5) * grid.px;
+        outlet[1] = grid.y0 + (row + 0.5) * grid.px;
+      }
+    }
+  }
+
   // Priority-flood from the sea inward: every land cell receives a
   // downstream pointer, depressions become lakes, flow accumulates downhill,
   // and rivers are traced only where accumulation is large — so every river
@@ -838,20 +856,42 @@
         heap.push(filled[k], k);
       }
     }
+    // Cells contribute rainfall, not just area, where relief supplies a
+    // precipitation field. Snowmelt and dry-season base flow keep some runoff.
+    const cellW = grid.px * down;
+    const rain = ctx.landmasses.map(mass => mass.rainAt);
+    const variableRunoff = rain.some(Boolean);
     // accumulation (reverse topological sequence)
     const acc = new Float32Array(n);
     for (let t = on - 1; t >= 0; t--) {
       const k = visitOrder[t];
-      acc[k] += 1;
+      const sample = rain[lid[k]];
+      acc[k] += sample
+        ? 0.11 + 1.88 * sample(grid.x0 + (k % w + 0.5) * cellW, grid.y0 + (Math.floor(k / w) + 0.5) * cellW)
+        : 1;
       const d = dir[k];
       if (d >= 0 && land[d]) {
         acc[d] += acc[k];
       }
     }
+    // Two converging ranges can trap a procedural lake across an entire
+    // headland. Keep the stated barriers intact. This affects only synthetic
+    // runoff, never an inland waterbody carved into the coastal field.
+    const headlands = ctx.landmasses.map(mass => {
+      const def = A9.anchors.landmass(mass.id);
+      if (!def?.inlets?.ridges) return null;
+      const { depth, x, halfSpanX } = mass.anchor;
+      const cell = grid.px * down;
+      return { left: (x-halfSpanX-depth*0.4)/cell, right: (x+halfSpanX+depth*0.4)/cell,
+        top: def.inlets.edge === "north" ? 0 : h-depth*1.25/cell,
+        bottom: def.inlets.edge === "north" ? depth*1.25/cell : h };
+    });
     // lakes: filled depressions of meaningful size
     const lake = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       if (land[k] && filled[k] - hh[k] > 0.012) {
+        const zone = headlands[lid[k]];
+        if (zone && k % w >= zone.left && k % w <= zone.right && k/w >= zone.top && k/w <= zone.bottom) continue;
         lake[k] = 1;
       }
     }
@@ -906,7 +946,6 @@
       lf = nx;
     }
     // rivers
-    const cellW = grid.px * down;
     const T = ctx.riverThreshold || 160;
     const noRivers = ctx.noRivers || {};
     const isRiver = new Uint8Array(n);
@@ -931,10 +970,21 @@
       grid.x0 + ((k % w) + 0.5) * cellW,
       grid.y0 + (((k / w) | 0) + 0.5) * cellW,
     ];
+    const sources = [];
     for (let k = 0; k < n; k++) {
-      if (!isRiver[k] || hasUp[k]) {
-        continue;
+      if (isRiver[k] && !hasUp[k]) sources.push(k);
+    }
+    // Trace the longest catchments first, so tributaries join an established
+    // channel instead of a minor branch masking the main stem.
+    if (variableRunoff) {
+      const distances = new Uint32Array(n);
+      for (let i = 0; i < on; i++) {
+        const k = visitOrder[i];
+        distances[k] = lake[k] ? 0 : distances[dir[k]] + 1;
       }
+      sources.sort((a, b) => distances[b] - distances[a]);
+    }
+    for (const k of sources) {
       let c = k;
       const pts = [],
         fl = [];
@@ -946,6 +996,12 @@
         pts.push(p);
         fl.push(acc[c]);
         if (!land[c] || lake[c]) {
+          if (rain[lid[k]] && pts.length > 1) {
+            // A coarse coastal cell can be mostly sea while its centre is
+            // still land. Terminate the channel at a sampled wet cell.
+            if (!land[c]) extendOutlet(grid, p, down);
+            fl[fl.length - 1] = fl[fl.length - 2];
+          }
           break;
         }
         if (used[c]) {
@@ -954,12 +1010,14 @@
         used[c] = 1;
         c = dir[c];
       }
-      if (pts.length >= Math.max(3, Math.round(4 * generator.cellScale()))) {
-        rivers.push({ pts: pts, flow: fl });
+      const natural = !!rain[lid[k]];
+      if (pts.length >= (natural ? 2 : Math.max(3, Math.round(4 * generator.cellScale())))) {
+        rivers.push({ pts: pts, flow: fl, ...(natural && { natural }) });
       }
     }
     // smooth + meander
     const nM = new A9.Noise(A9.hashStr("meander" + (ctx.seed || "")));
+    const junctions = new Map();
     rivers.forEach((r) => {
       let p = A9.chaikin(r.pts, 2, false);
       p = p.map((q, i) =>
@@ -970,6 +1028,17 @@
               q[1] + 2.2 * nM.n2(q[0] / 15 + 9, q[1] / 15),
             ],
       );
+      if (r.natural) {
+        // Meandering moves the main stem off the original flood cell. Snap
+        // subsequent tributaries to the same smoothed vertex at every zoom.
+        const key = ([x, y]) => x + "|" + y;
+        const meeting = junctions.get(key(r.pts.at(-1)));
+        if (meeting) p[p.length - 1] = meeting;
+        r.pts.forEach((point, index) => {
+          const at = key(point);
+          if (!junctions.has(at)) junctions.set(at, p[index * 4]);
+        });
+      }
       const fl = p.map((q, i) => r.flow[Math.min(r.flow.length - 1, Math.floor(i / 4))]);
       r.pts = p;
       r.flow = fl;
@@ -1495,7 +1564,7 @@
     }
     simp[0] = [ax + (offset && 0), ay]; // keep true endpoints
     simp[simp.length - 1] = [bx + offset * c, by];
-    const smooth = simp.length > 2 ? A9.catmull(simp, false, 8) : simp;
+    const smooth = opts.smooth !== false && simp.length > 2 ? A9.catmull(simp, false, 8) : simp;
     return { pts: smooth, wraps: offset !== 0, cost: g[t] };
   };
 

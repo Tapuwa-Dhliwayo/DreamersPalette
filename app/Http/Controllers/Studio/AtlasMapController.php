@@ -7,6 +7,7 @@ use App\Http\Requests\Studio\SaveAtlasMapRequest;
 use App\Models\World;
 use App\Models\WorldMap;
 use App\Models\WorldRelationship;
+use App\Services\Worldbuilding\AtlasCompiler;
 use App\Services\Worldbuilding\AtlasJobs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,14 +26,29 @@ class AtlasMapController extends Controller
             ? $atlas->versions()->where('revision', $request->integer('revision'))->whereNotNull('manifest')->firstOrFail()
             : null;
 
+        $definition = $atlas->editorDefinition();
+        $past = $request->has('past') && ! $retained;
+        if ($past) {
+            $index = filter_var($request->query('past'), FILTER_VALIDATE_INT);
+            abort_if($index === false || $index < 0 || ! isset($definition['rules']['past'][$index]), 404);
+            $view = app(AtlasCompiler::class)->historicalView($world, $definition, $index);
+            if (! $view) {
+                $record = $definition['rules']['past'][$index];
+
+                return response()->view('atlas.past-unresolved', ['record' => $record, 'present' => $request->url()])
+                    ->header('Cache-Control', 'private, no-store');
+            }
+            $definition = $view;
+        }
+
         return response()->view('atlas.editor', [
             'title' => $atlas->title,
             'boot' => [
-                'title' => $atlas->title, 'definition' => $atlas->editorDefinition(), 'state' => $atlas->atlas_state, 'revision' => $atlas->revision, 'needsFirstSave' => ! $atlas->image_path,
-                'saveUrl' => route('studio.world.map.atlas.save', [$world, $atlas->id]),
+                'title' => $atlas->title, 'definition' => $definition, 'past' => $past, 'state' => $past ? null : $atlas->atlas_state, 'revision' => $atlas->revision, 'needsFirstSave' => ! $atlas->image_path,
+                'saveUrl' => $past ? null : route('studio.world.map.atlas.save', [$world, $atlas->id]),
                 'backUrl' => route('studio.world.maps', ['world' => $world, 'kind' => 'atlas', 'selected' => $atlas->id]),
-                'links' => $this->links($world, $atlas->atlas_definition),
-                'foundation' => $this->foundation($world, $atlas, $retained?->manifest ?? $atlas->currentManifest()),
+                'links' => $this->links($world, $definition),
+                'foundation' => $past ? null : $this->foundation($world, $atlas, $retained?->manifest ?? $atlas->currentManifest()),
                 'viewing' => $retained?->revision,
             ],
         ])->header('Cache-Control', 'private, no-store');

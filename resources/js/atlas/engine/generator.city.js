@@ -363,8 +363,24 @@
       docks.forEach((p) => claim(p, district));
     }
     // the rest grow outward from spread-out seeds into named quarters
-    const quarterCount = Math.max(1, settings.districts - districts.length);
     const seedPatches = [];
+    // A named district grows from a ward on its recorded side. Streets and
+    // building lots still use the same procedural city and lock counters.
+    for (const place of settings.places) {
+      if (!["region", "territory"].includes(place.kind)) continue;
+      const direction = SIDES[place.side] || [0, 0];
+      const x = layout.centre.x + direction[0] * radius * 0.58;
+      const y = layout.centre.y + direction[1] * radius * (settings.coast === "north" ? -0.58 : 0.58);
+      const distance = p => Math.hypot(p.site[0] - x, p.site[1] - y);
+      const site = inner.filter(p => !p.district && !p.water).sort((a, b) => distance(a) - distance(b))[0];
+      if (!site) continue;
+      const district = make("residential", place.name);
+      district.name = place.name;
+      district.entry = place.entry;
+      claim(site, district);
+      seedPatches.push(site);
+    }
+    const quarterCount = Math.max(seedPatches.length ? 0 : 1, settings.districts - districts.length);
     for (let k = 0; k < quarterCount; k++) {
       const candidates = inner
         .filter((p) => !p.district)
@@ -839,6 +855,7 @@
     // places the records put inside the city, each in a ward on its stated side, clear of the market
     const taken = new Set(marketDistrict.patches);
     settings.places.forEach((place) => {
+      if (districts.some(d => d.entry === place.entry)) return;
       const ward = wardOnSide(layout, marketDistrict, place, taken, mirrored);
       if (ward) {
         taken.add(ward.index);

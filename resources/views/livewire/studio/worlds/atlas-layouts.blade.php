@@ -10,14 +10,14 @@
     @elseif($established)
     <p class="atlas-established">
         <flux:icon.lock-closed variant="micro" />
-        <span><strong>Established map.</strong> Land, seas and places stay where they are. New records are added around them.</span>
+        <span><strong>Established map.</strong> Land, seas and places stay where they are.</span>
     </p>
     @else
     <div class="atlas-establish">
-        @if($picture)<img src="{{ route('studio.world.map.preview', ['world' => $world, 'map' => $map->id, 'preview' => $picture->id]) }}" width="{{ $picture->width }}" height="{{ $picture->height }}" alt="This map's surface">@endif
+        @if($picture)<img src="{{ route('studio.world.map.preview', ['world' => $world, 'map' => $map->id, 'preview' => $picture->id]) }}" width="{{ $picture->width }}" height="{{ $picture->height }}" alt="Current layout">@endif
         <div>
             <h3>Make this your world’s map</h3>
-            <p>Establishing keeps this map’s land, seas and places where they are. New records are then added around them, and nothing already on the map moves.</p>
+            <p>Establishing keeps this map’s land, seas and places where they are. The current revision stays in map history.</p>
             @if($picture?->approximate)<p class="compile-source-note">The picture is how today’s map engine draws it, and is what will be kept. Map history can establish an earlier revision instead.</p>@endif
             @can('update', $world)
             <div class="atlas-proposal-actions">
@@ -43,7 +43,7 @@
                     <div class="atlas-layout-picture atlas-history-drawing">{{ str_starts_with($job?->stage ?? '', 'render') ? 'Drawing' : 'Shaping the world' }}</div>
                     @break
                 @case(\App\Enums\AtlasLayoutStatus::Ready)
-                    <img class="atlas-layout-picture" src="{{ route('studio.world.map.foundation-image', ['world' => $world, 'map' => $map->id, 'manifest' => $layout->manifest, 'realm' => 'surface']) }}" width="1024" height="640" alt="Layout {{ $loop->iteration }}" loading="lazy">
+                    <img class="atlas-layout-picture" src="{{ route('studio.world.map.foundation-image', ['world' => $world, 'map' => $map->id, 'manifest' => $layout->manifest, 'realm' => $layout->realms[0]]) }}" width="1024" height="640" alt="Layout {{ $loop->iteration }}" loading="lazy">
                     @break
                 @case(\App\Enums\AtlasLayoutStatus::Failed)
                     <div class="atlas-layout-picture atlas-layout-problem">{{ $layout->problem }}</div>

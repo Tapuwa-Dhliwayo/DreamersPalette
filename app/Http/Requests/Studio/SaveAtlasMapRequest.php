@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class SaveAtlasMapRequest extends FormRequest
 {
-    private const STATE_KEYS = ['version', 'seed', 'gen', 'params', 'locks', 'edits', 'anchorsOverride', 'celestial', 'sim', 'layers', 'view'];
+    private const STATE_KEYS = ['version', 'seed', 'gen', 'params', 'locks', 'edits', 'anchorsOverride', 'placements', 'celestial', 'sim', 'layers', 'view'];
 
     private const MAX_STROKES = 2000;
 
@@ -52,6 +52,21 @@ class SaveAtlasMapRequest extends FormRequest
         }
         if ($unknown = array_diff(array_keys($state), self::STATE_KEYS)) {
             return 'The map state has unknown sections: '.implode(', ', $unknown).'.';
+        }
+
+        if (array_key_exists('placements', $state)) {
+            if (! is_array($state['placements'])) {
+                return 'Map placements must be keyed by place.';
+            }
+            foreach ($state['placements'] as $key => $point) {
+                if (! is_string($key) || ! preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/D', $key)
+                    || in_array($key, ['constructor', 'prototype'], true)
+                    || ! is_array($point) || count($point) !== 2
+                    || ! self::isFiniteNumber($point['x'] ?? null) || ! self::isFiniteNumber($point['y'] ?? null)
+                    || $point['x'] < 0 || $point['x'] > 2048 || $point['y'] < 0 || $point['y'] > 1280) {
+                    return 'Each map placement must have a place identifier and a point inside the map.';
+                }
+            }
         }
 
         return self::problemWithEdits($state['edits'] ?? []);

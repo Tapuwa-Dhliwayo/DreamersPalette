@@ -27,6 +27,7 @@
       gen: {},
       params: {},
       locks: {},
+      placements: {},
       edits: Object.fromEntries(editRealms(world).map((view) => [view, []])),
       anchorsOverride: {},
     };
@@ -177,6 +178,15 @@
         expect(isNumber(value), parameterPath + " must be a number"),
       ),
     );
+    if (state.placements !== undefined) {
+      eachEntry(state.placements, "placements", (point, path, key) =>
+        expect(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(key) && !["constructor", "prototype"].includes(key)
+          && isObject(point) && Object.keys(point).length === 2
+          && isNumber(point.x) && point.x >= 0 && point.x <= A9.W
+          && isNumber(point.y) && point.y >= 0 && point.y <= A9.H,
+          path + " must be a point inside the map"),
+      );
+    }
     eachEntry(state.locks, "locks", expectBoolean);
     eachEntry(state.layers, "layers", expectBoolean);
     checkEdits(state.edits, problems, editRealms(world));

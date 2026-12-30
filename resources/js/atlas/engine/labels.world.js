@@ -204,9 +204,9 @@
       api.add({
         ...base,
         id: spec.id + i,
-        text: spec.text.replace("{letter}", "ABCDEFGH"[i]),
+        text: spec.text.replace("{letter}", p.label || String.fromCharCode(65 + i % 26) + (i < 26 ? "" : Math.floor(i / 26) + 1)),
         x: p.x,
-        y: p.y + island.L.size * 2.1 + spec.at.dy,
+        y: p.y + island.L.size * 2.1 + (spec.at.dy || 0),
       }),
     );
   }
@@ -280,7 +280,7 @@
     );
     outpostSymbols(features.outposts, api);
     features.markers.forEach((marker) => markerSymbols(marker, api));
-    settlementSymbols(features.settlements, api);
+    settlementSymbols(features.settlements, api, world);
     entranceSymbols(features.entrances, api);
     features.volcanoes.forEach((volcano) =>
       api.glyph({
@@ -323,11 +323,14 @@
   };
   A9.LANDMARK_ZOOM = LANDMARK_ZOOM;
 
-  function settlementSymbols(settlements, api) {
+  function settlementSymbols(settlements, api, world) {
+    const density = new Map();
+    for (const place of settlements) density.set(place.realm, (density.get(place.realm) || 0) + 1);
     settlements.forEach((place) => {
       const style = A9.settlementStyle(place.kind);
       const name = (A9.rules.entities[place.entity] || {}).name || place.id;
-      const minS = place.minS === undefined ? style.minS : place.minS;
+      const sparse = A9.rules.topology && density.get(place.realm) <= 10;
+      const minS = place.minS ?? (sparse ? 0 : style.minS);
       const where = place.aerial ? { dyn: () => A9.sim.aerialPos(place.aerial, place.isle) } : {};
       api.glyph({
         id: "g-" + place.id,
@@ -343,6 +346,7 @@
       api.add({
         id: "l-" + place.id,
         text: name,
+        site: true,
         key: place.entity,
         x: place.x,
         y: place.y,
@@ -359,8 +363,8 @@
           id: "l-" + place.id + "-" + landmark,
           text: (A9.rules.entities[landmark] || {}).name || landmark,
           key: landmark,
-          x: place.x,
-          y: place.y,
+          x: world.placements?.[landmark]?.x ?? place.x,
+          y: world.placements?.[landmark]?.y ?? place.y,
           cls: "lbl-landmark",
           size: 9.5,
           pri: 40,
@@ -701,6 +705,50 @@
 
   A9.worldLabels = function (world, api) {
     if (A9.rules.geography) geographyLabels(world, api);
+    for (const { id, layer, labels, landings } of A9.realms.list()) {
+      if (layer === "Surface") {
+        for (const { key, at } of landings || []) {
+          const point = world.placements?.[key] || at;
+          api.add({ id: "landing-" + key, key, realm: id, layer: "projection", x: point.x, y: point.y,
+            text: A9.rules.entities[key].name + " · possible landing", cls: "lbl-feature",
+            pri: 76, size: 13, offsets: [[0, 25], [0, -25]] });
+        }
+      }
+      for (const spec of labels || []) {
+        const text = spec.text || A9.rules.entities[spec.entity].name;
+        const route = world.passages?.find(r => (r.land || r.air) && r.id === spec.entity);
+        if (route?.land && !route.line) continue;
+        const mid = route?.line?.[Math.floor(route.line.length / 2)];
+        const point = mid ? { x: mid[0], y: mid[1] } : world.placements?.[spec.entity] || spec.at;
+        const site = { key: spec.entity, realm: id, x: point.x, y: point.y };
+        // A place assigned to a particular moving member travels with it.
+        const local = A9.rules.entities[spec.entity]?.localSite;
+        const host = local && !A9.app?.state?.placements?.[spec.entity] && A9.rules.entities[local.host]?.position;
+        const home = host ? world.placements?.[local.host] || host : point;
+        const carrier = world.islands.find(isle => isle.realm === id && isle.orbit
+          && Math.hypot(home.x - isle.home.x, home.y - isle.home.y) < 0.15);
+        if (carrier) site.dyn = () => {
+          const pos = A9.sim.islandPos(carrier, A9.sim.time);
+          return { x: pos.x + point.x - home.x, y: pos.y + point.y - home.y };
+        };
+        api.glyph({ ...site, id: "g-" + spec.entity, kind: "site", layer: "labels", label: text });
+        api.add({
+          ...site,
+          id: spec.id || spec.entity,
+          site: true,
+          text,
+          cls: classOf(spec.class || "feature", id) + " lbl-site",
+          size: Math.max(spec.size ?? 12, 14),
+          pri: spec.pri ?? 50,
+          offsets: spec.offsets || (local ? [[0, 28], [0, -28]] : []),
+        });
+        const entity = A9.rules.entities[spec.entity];
+        if (entity?.type && A9.rules.topology) {
+          api.add({ ...site, id: "type-" + spec.entity, text: entity.type, cls: "lbl-feature",
+            size: 11, minS: 2.4, pri: 15, offsets: [[0, 34], [0, -34]] });
+        }
+      }
+    }
     A9.anchors.landmasses.forEach((def) => {
       landmassLabels(def, world, api);
       landmassSymbols(def, world, api);

@@ -24,6 +24,7 @@
             gen: state.gen,
             params: state.params,
             locks: state.locks,
+            placements: state.placements,
             edits: state.edits,
             anchorsOverride: state.anchorsOverride,
             celestial: state.celestial,
